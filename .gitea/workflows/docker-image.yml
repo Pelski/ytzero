@@ -74,38 +74,69 @@ jobs:
         id: registry
         shell: bash
         env:
-          # The runner's server URL is its registration address (often an
-          # internal http:// host); the repository URL carries Gitea's public
-          # ROOT_URL, which is where the container registry is served.
+          # The repository URL carries Gitea's public ROOT_URL: the name hosts
+          # pull the image by. The runner's server URL is its registration
+          # address, which reaches Gitea directly. Pushing there bypasses the
+          # public proxy (Cloudflare rejects request bodies over 100 MB, and
+          # BuildKit uploads each layer in a single request).
           REPOSITORY_URL: ${{ github.event.repository.html_url }}
         run: |
           set -euo pipefail
-          # Gitea Packages requires lowercase owner names in image references.
-          host="${REPOSITORY_URL#*://}"
-          host="${host%%/*}"
-          if [[ -z "${host}" ]]; then
-            echo "Cannot resolve the Gitea host from the event repository URL." >&2
+          public_host="${REPOSITORY_URL#*://}"
+          public_host="${public_host%%/*}"
+          push_host="${GITHUB_SERVER_URL#*://}"
+          push_host="${push_host%%/*}"
+          if [[ -z "${public_host}" || -z "${push_host}" ]]; then
+            echo "Cannot resolve the Gitea hosts from the repository and server URLs." >&2
             exit 1
           fi
+          push_http="false"
+          if [[ "${GITHUB_SERVER_URL}" == http://* ]]; then
+            push_http="true"
+          fi
+          # Gitea Packages requires lowercase owner names in image references.
           owner="${GITHUB_REPOSITORY_OWNER,,}"
-          echo "host=${host}" >> "${GITHUB_OUTPUT}"
-          echo "image=${host}/${owner}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "public_host=${public_host}" >> "${GITHUB_OUTPUT}"
+          echo "push_host=${push_host}" >> "${GITHUB_OUTPUT}"
+          echo "push_http=${push_http}" >> "${GITHUB_OUTPUT}"
+          echo "public_image=${public_host}/${owner}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
+          echo "push_image=${push_host}/${owner}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
 
+      # docker login goes through the Docker daemon, which refuses plain-HTTP
+      # registries it was not configured for. Buildx reads the credentials from
+      # the client config, so write them for both hosts directly.
       - name: Log in to Gitea Packages
-        uses: docker/login-action@v3
-        with:
-          registry: ${{ steps.registry.outputs.host }}
-          username: ${{ gitea.actor }}
-          password: ${{ secrets.REGISTRY_TOKEN }}
+        shell: bash
+        env:
+          REGISTRY_USER: ${{ gitea.actor }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          PUBLIC_HOST: ${{ steps.registry.outputs.public_host }}
+          PUSH_HOST: ${{ steps.registry.outputs.push_host }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${REGISTRY_TOKEN}" ]]; then
+            echo "REGISTRY_TOKEN is not set. Define it as a Gitea Actions secret with package write access." >&2
+            exit 1
+          fi
+          auth="$(printf '%s:%s' "${REGISTRY_USER}" "${REGISTRY_TOKEN}" | base64 -w0)"
+          mkdir -p "${HOME}/.docker"
+          jq -n --arg auth "${auth}" --arg public "${PUBLIC_HOST}" --arg push "${PUSH_HOST}" \
+            '{auths: {($public): {auth: $auth}, ($push): {auth: $auth}}}' > "${HOME}/.docker/config.json"
+          chmod 600 "${HOME}/.docker/config.json"
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+        with:
+          buildkitd-config-inline: |
+            [registry."${{ steps.registry.outputs.push_host }}"]
+              http = ${{ steps.registry.outputs.push_http }}
+              insecure = ${{ steps.registry.outputs.push_http }}
 
       - name: Generate image tags
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ steps.registry.outputs.image }}
+          images: ${{ steps.registry.outputs.push_image }}
           # main → edge
           # release YYYY.MM.N → YYYY.MM.N, YYYY.MM, YYYY, latest
           tags: |
@@ -127,15 +158,16 @@ jobs:
             YTZERO_VERSION=${{ steps.build-version.outputs.version }}
             YTZERO_COMMIT=${{ steps.build-version.outputs.commit }}
 
+      # Inspect through the public host: the name deployments pull by.
       - name: Verify the published release image tags
         if: steps.build-version.outputs.is_release == 'true'
         run: |
-          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.version }}"
-          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.release_year_month }}"
-          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.release_year }}"
-          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:latest"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:${{ steps.build-version.outputs.version }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:${{ steps.build-version.outputs.release_year_month }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:${{ steps.build-version.outputs.release_year }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:latest"
 
       - name: Verify the published edge image tag
         if: steps.build-version.outputs.is_edge == 'true'
         run: |
-          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:edge"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:edge"
