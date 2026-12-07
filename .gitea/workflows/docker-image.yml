@@ -73,12 +73,20 @@ jobs:
       - name: Resolve the Gitea Packages image
         id: registry
         shell: bash
+        env:
+          # The runner's server URL is its registration address (often an
+          # internal http:// host); the repository URL carries Gitea's public
+          # ROOT_URL, which is where the container registry is served.
+          REPOSITORY_URL: ${{ github.event.repository.html_url }}
         run: |
           set -euo pipefail
-          # Gitea Packages serves the container registry on the instance host
-          # and requires lowercase owner names in image references.
-          host="${GITHUB_SERVER_URL#*://}"
+          # Gitea Packages requires lowercase owner names in image references.
+          host="${REPOSITORY_URL#*://}"
           host="${host%%/*}"
+          if [[ -z "${host}" ]]; then
+            echo "Cannot resolve the Gitea host from the event repository URL." >&2
+            exit 1
+          fi
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "host=${host}" >> "${GITHUB_OUTPUT}"
           echo "image=${host}/${owner}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
