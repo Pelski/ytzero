@@ -4,6 +4,7 @@ import { feedBuilderMessages } from "./feedBuilder";
 import { clusterMessages } from "./cluster";
 import { notificationMessages } from "./notifications";
 import { tvPairingMessages } from "./tvPairing";
+import { remoteNavigationMessages } from "./remoteNavigation";
 import type { Locale } from "../types";
 
 export const es: Locale = {
@@ -13,6 +14,7 @@ export const es: Locale = {
     ...clusterMessages.es,
     ...notificationMessages.es,
     ...tvPairingMessages.es,
+    ...remoteNavigationMessages.es,
     navToday: "Inicio",
     navSocial: "Social",
     navDiscovery: "Descubrir",

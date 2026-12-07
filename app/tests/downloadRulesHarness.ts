@@ -1,5 +1,5 @@
 const { db } = await import("../src/db");
-const { automaticDownloadCandidates, createDownloadRule, listDownloadRules, migrateLegacyDownloadAutomation, previewDownloadRule, updateDownloadRule } = await import("../src/downloadRules");
+const { restoreDownloadRules, automaticDownloadCandidates, createDownloadRule, listDownloadRules, migrateLegacyDownloadAutomation, previewDownloadRule, updateDownloadRule } = await import("../src/downloadRules");
 
 db.prepare("INSERT INTO channels(channel_id,title,url) VALUES(?,?,?)").run("UC-rule", "Rule Channel", "");
 db.prepare("INSERT INTO channels(channel_id,title,url) VALUES(?,?,?)").run("UC-other", "Other Channel", "");
@@ -28,6 +28,11 @@ db.prepare("INSERT INTO user_channels(user_id,channel_id,followed) VALUES(1,'UC-
 db.prepare("INSERT INTO user_channels(user_id,channel_id,followed) VALUES(1,'UC-other',1)").run();
 db.prepare("UPDATE user_channels SET added_at=datetime('now','-1 hour') WHERE user_id=1 AND channel_id='UC-rule'").run();
 
+db.prepare("INSERT INTO channels(channel_id,title,url) VALUES(?,?,?)").run("UC-dur", "Duration Channel", "");
+for (const [id, duration] of [["dur-short", "4:59"], ["dur-five", "5:00"], ["dur-mid", "20:00"], ["dur-limit", "30:00"], ["dur-long", "30:01"], ["dur-hours", "1:00:00"], ["dur-unknown", null]] as const) {
+  db.prepare("INSERT INTO videos(video_id,channel_id,title,description,thumbnail,published_at,created_at,is_short,members_only,duration) VALUES(?,?,?,?,?,datetime('now'),datetime('now','-1 day'),0,0,?)").run(id, "UC-dur", "Durtest " + id, "", "", duration);
+}
+
 const input = {
   name: "Gameplay, no trailers",
   enabled: true,
@@ -40,11 +45,21 @@ const input = {
   match_field: "title" as const,
   include_shorts: false,
   include_members_only: false,
-  min_duration_seconds: 0,
+  min_duration_seconds: 0, max_duration_seconds: 0,
   backfill_mode: "all" as const,
   lookback_hours: 48,
 };
 
+const durationRule = { ...input, channel_ids: ["UC-dur"], include_keywords: [], exclude_keywords: [] };
+const durationIds = async (bounds: { min_duration_seconds?: number; max_duration_seconds?: number }) =>
+  (await previewDownloadRule(1, { ...durationRule, ...bounds })).sample.map((video: { video_id: string }) => video.video_id).sort();
+const durationResults = {
+  noLimit: await durationIds({}),
+  max: await durationIds({ max_duration_seconds: 1800 }),
+  combined: await durationIds({ min_duration_seconds: 300, max_duration_seconds: 1800 }),
+};
+const messageOf = async (run: () => Promise<unknown>) => { try { await run(); return ""; } catch (error) { return error instanceof Error ? error.message : String(error); } };
+const invalidDurationRange = await messageOf(() => createDownloadRule(1, { ...durationRule, name: "Bad range", min_duration_seconds: 600, max_duration_seconds: 300 }));
 const preview = await previewDownloadRule(1, input);
 const futurePreview = await previewDownloadRule(1, {
   ...input,
@@ -76,6 +91,14 @@ const rules = await listDownloadRules(1);
 let invalidRuleError = "";
 try { await createDownloadRule(1, { name: "Invalid", source_mode: "selected" }); }
 catch (error) { invalidRuleError = error instanceof Error ? error.message : String(error); }
+const withMax = await updateDownloadRule(1, created.id, { max_duration_seconds: 1800 });
+// A backup written before the maximum existed has no such field: restoring it must clear the limit.
+const { max_duration_seconds: _omitted, ...legacyBackupRule } = withMax!;
+await restoreDownloadRules(1, [legacyBackupRule]);
+const maxAfterLegacyRestore = (await listDownloadRules(1))[0].max_duration_seconds;
+await restoreDownloadRules(1, [{ ...legacyBackupRule, max_duration_seconds: 1800 }]);
+const maxAfterCurrentRestore = (await listDownloadRules(1))[0].max_duration_seconds;
+await updateDownloadRule(1, created.id, { max_duration_seconds: 0 });
 const subscriptionExceptions = await previewDownloadRule(1, { ...input, source_mode: "subscriptions", channel_ids: ["UC-rule"] });
 db.prepare("DELETE FROM download_rules").run();
 db.prepare("UPDATE channels SET auto_download_min_duration_override=300 WHERE channel_id='UC-rule'").run();
@@ -84,5 +107,5 @@ db.prepare("INSERT INTO download_settings(user_id,key,value) VALUES(1,'download_
 await migrateLegacyDownloadAutomation();
 const legacyRules = await listDownloadRules(1);
 
-console.log("RESULT " + JSON.stringify({ preview, pendingExcludedFromPreview, futurePreview, futureSelectedPreview, created, candidates, candidatesWithoutShorts, candidatesWithShorts, liveArchivePreview, candidatesWithLiveArchives, updatedPreview, rules, invalidRuleError, subscriptionExceptions, legacyRules }));
+console.log("RESULT " + JSON.stringify({ maxAfterLegacyRestore, maxAfterCurrentRestore, durationResults, invalidDurationRange, preview, pendingExcludedFromPreview, futurePreview, futureSelectedPreview, created, candidates, candidatesWithoutShorts, candidatesWithShorts, liveArchivePreview, candidatesWithLiveArchives, updatedPreview, rules, invalidRuleError, subscriptionExceptions, legacyRules }));
 db.close();

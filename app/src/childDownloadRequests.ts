@@ -132,6 +132,21 @@ async function notifyParents(request: { id: number; childId: number }, videoId: 
   }
 }
 
+/**
+ * An approval only stands while the child still owns a download that has not
+ * been removed. Retention, a manual delete, or the file leaving with its last
+ * owner all end it: the request is history from then on, and the child has to
+ * ask again under the normal rules.
+ */
+async function ownsUsableDownload(childId: number, videoId: string): Promise<boolean> {
+  const row = await database.prepare(`
+    SELECT 1 FROM download_owners owner
+    JOIN downloads d ON d.video_id = owner.video_id
+    WHERE owner.user_id = ? AND owner.video_id = ? AND d.status != 'deleted'
+  `).get(childId, videoId);
+  return Boolean(row);
+}
+
 export interface CreatedChildDownloadRequest {
   id: number;
   status: "pending" | "approved";
@@ -139,7 +154,8 @@ export interface CreatedChildDownloadRequest {
 
 /**
  * Record a child's request for one video. A pending request for the same video
- * is reused so repeated taps cannot flood the parent's list.
+ * is reused so repeated taps cannot flood the parent's list, and so is an
+ * approved one while the child still owns the download it granted.
  */
 export async function createChildDownloadRequest(childId: number, videoId: string): Promise<CreatedChildDownloadRequest> {
   await database.prepare(
@@ -149,6 +165,8 @@ export async function createChildDownloadRequest(childId: number, videoId: strin
     "SELECT id FROM child_download_requests WHERE user_id = ? AND video_id = ? AND status = 'pending'",
   ).get<{ id: number }>(childId, videoId);
   if (existing) return { id: Number(existing.id), status: "pending" };
+  const granted = await latestChildDownloadRequest(childId, videoId);
+  if (granted?.status === "approved") return { id: Number(granted.id), status: "approved" };
 
   // A rule may only settle the request once the download is really under way.
   // If nothing could be queued the request waits for a parent instead of
@@ -177,11 +195,17 @@ export async function createChildDownloadRequest(childId: number, videoId: strin
   return { id, status: auto ? "approved" : "pending" };
 }
 
-/** The most recent request for one video, whatever its outcome. */
+/**
+ * The request that currently decides what the child sees for one video. An
+ * approval whose download the child no longer owns is spent, so it reads as no
+ * request at all and the child may ask again.
+ */
 export async function latestChildDownloadRequest(childId: number, videoId: string) {
-  return await database.prepare(
+  const request = await database.prepare(
     "SELECT id, status, created_at FROM child_download_requests WHERE user_id = ? AND video_id = ? ORDER BY id DESC LIMIT 1",
   ).get<{ id: number; status: string; created_at: string }>(childId, videoId);
+  if (request?.status === "approved" && !await ownsUsableDownload(childId, videoId)) return undefined;
+  return request;
 }
 
 const REQUEST_COLUMNS = `

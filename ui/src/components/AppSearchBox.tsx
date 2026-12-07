@@ -65,7 +65,7 @@ export default function AppSearchBox({ value, onChange }: { value: string; onCha
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing) return;
-    if (event.key === "Escape") { setOpen(false); setSelected(-1); return; }
+    if (event.key === "Escape") { if (open) event.preventDefault(); setOpen(false); setSelected(-1); return; }
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       if (!options.length) return;
       event.preventDefault();

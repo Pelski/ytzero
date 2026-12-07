@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import "./FeedPage.css";
 import { emit, subscribe } from "../events";
 import { Link } from "react-router-dom";
@@ -20,9 +20,16 @@ import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
 import { filterChannelsByTags } from "./feedChannelFilter";
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
+import { groupFeedByDay } from "./feedDayGroups";
 
 type AvatarChannel = Channel & { watch_count?: number; is_live?: number };
 type FeedSort = "published" | "arrival";
+
+const FEED_WEEKDAY_KEYS = [
+  "feedDayWeekday0", "feedDayWeekday1", "feedDayWeekday2", "feedDayWeekday3",
+  "feedDayWeekday4", "feedDayWeekday5", "feedDayWeekday6",
+] as const;
+const FEED_DAY_KEYS = { today: "feedDayToday", yesterday: "feedDayYesterday", beforeYesterday: "feedDayBeforeYesterday", earlier: "feedDayEarlier" } as const;
 
 function FeedOnboarding() {
   const { t } = useI18n();
@@ -132,15 +139,17 @@ export default function FeedPage({
   showToast,
   feedSort,
   keepWatchedInFeed,
+  feedDayDividers,
   showTopChannels,
 }: {
   onPlay: PlayVideo;
   showToast: (m: string) => void;
   feedSort: FeedSort;
   keepWatchedInFeed: boolean;
+  feedDayDividers: boolean;
   showTopChannels: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, timeZone } = useI18n();
   useDocumentTitle();
   const [videos, setVideos] = useState<Video[]>([]);
   const [queued, setQueued] = useState<Video[]>([]);
@@ -423,9 +432,24 @@ export default function FeedPage({
   const inProgressIds = new Set(continueVideos.map((video) => video.video_id));
   const feedVideos = videos.filter((video) => !inProgressIds.has(video.video_id));
   const showQueuedSection = dueQueuedVideos.length > 0 && selectedTags.length === 0;
-  const showFeedPreludeDivider = continueVideos.length > 0 || showQueuedSection;
+  const feedDayGroups = feedDayDividers
+    ? groupFeedByDay(feedVideos, (video) => feedSort === "arrival" ? video.found_at : video.published_at, new Date(), timeZone)
+    : null;
+  // A labelled day divider already separates the prelude shelves from the feed.
+  const showFeedPreludeDivider = (continueVideos.length > 0 || showQueuedSection) && !feedDayGroups?.length;
   const inProgressQueue: PlaybackQueueContext = { version: 1, kind: "in-progress" };
   const dueQueuedQueue: PlaybackQueueContext = { version: 1, kind: "watchlist", sort: "schedule", dueOnly: true };
+  const renderFeedCard = (v: Video) => (
+    <VideoCard
+      key={v.video_id}
+      video={v}
+      onPlay={handleFeedPlay}
+      onChanged={handleFeedCardChanged}
+      keepAfter={keepWatchedInFeed ? WATCHED_FEEDBACK : undefined}
+      entering={v.video_id === enteringFeedVideoId}
+      showFoundTime={feedSort === "arrival"}
+    />
+  );
 
   if (!loading && !subscriptionStateLoading && instanceHasData === false) {
     return (
@@ -562,19 +586,14 @@ export default function FeedPage({
         )
       ) : (
         <>
-          <div className={`video-grid video-grid--${gridSize}`}>
-            {feedVideos.map((v) => (
-              <VideoCard
-                key={v.video_id}
-                video={v}
-                onPlay={handleFeedPlay}
-                onChanged={handleFeedCardChanged}
-                keepAfter={keepWatchedInFeed ? WATCHED_FEEDBACK : undefined}
-                entering={v.video_id === enteringFeedVideoId}
-                showFoundTime={feedSort === "arrival"}
-              />
-            ))}
-          </div>
+          {feedDayGroups ? feedDayGroups.map((group) => (
+            <Fragment key={group.key}>
+              <Divider label={t(group.label.kind === "weekday" ? FEED_WEEKDAY_KEYS[group.label.weekday] : FEED_DAY_KEYS[group.label.kind])} />
+              <div className={`video-grid video-grid--${gridSize}`}>{group.items.map(renderFeedCard)}</div>
+            </Fragment>
+          )) : (
+            <div className={`video-grid video-grid--${gridSize}`}>{feedVideos.map(renderFeedCard)}</div>
+          )}
           {loadingMore && <VideoGridSkeleton count={4} gridSize={gridSize} />}
           {hasMore && !loadingMore && (
             <div className="load-more">

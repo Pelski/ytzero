@@ -2,7 +2,11 @@
 // English text is the stable key so these screens use the same typed i18n catalogue as the rest of the UI.
 import { publicSharingMessages } from "./publicSharing";
 import { localChannelMessages } from "./localChannels";
+import { feedDayDividerMessages } from "./feedDayDividers";
 const en = {
+  "Maximum duration": "Maximum duration",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.",
+  "The maximum duration must not be shorter than the minimum duration.": "The maximum duration must not be shorter than the minimum duration.",
   " This backup came from this installation.": " This backup came from this installation.",
   " will enter the queue": " will enter the queue",
   "{p0} excluded": "{p0} excluded",
@@ -305,6 +309,9 @@ const en = {
 } as const;
 
 const pl = {
+  "Maximum duration": "Maksymalna długość",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 oznacza brak limitu długości. Dłuższe filmy nie są pobierane automatycznie, ale pozostają w kanale.",
+  "The maximum duration must not be shorter than the minimum duration.": "Maksymalna długość nie może być krótsza niż minimalna.",
   " This backup came from this installation.": " Ta kopia pochodzi z tej instalacji.",
   " will enter the queue": " trafi do kolejki",
   "{p0} excluded": "{p0} wykluczonych",
@@ -607,6 +614,9 @@ const pl = {
 } satisfies Record<keyof typeof en, string>;
 
 const de = {
+  "Maximum duration": "Maximale Länge",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 bedeutet kein Längenlimit. Längere Videos werden nicht automatisch heruntergeladen, bleiben aber im Feed.",
+  "The maximum duration must not be shorter than the minimum duration.": "Die maximale Länge darf nicht kürzer als die Mindestlänge sein.",
   " This backup came from this installation.": " Dieses Backup stammt von dieser Installation.",
   " will enter the queue": " kommen in die Warteschlange",
   "{p0} excluded": "{p0} ausgeschlossen",
@@ -909,6 +919,9 @@ const de = {
 } satisfies Record<keyof typeof en, string>;
 
 const fr = {
+  "Maximum duration": "Durée maximale",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 signifie aucune limite de durée. Les vidéos plus longues ne sont pas téléchargées automatiquement mais restent dans votre flux.",
+  "The maximum duration must not be shorter than the minimum duration.": "La durée maximale ne doit pas être inférieure à la durée minimale.",
   " This backup came from this installation.": " Cette sauvegarde provient de cette installation.",
   " will enter the queue": " entrera dans la file d'attente",
   "{p0} excluded": "{p0} exclu",
@@ -1211,6 +1224,9 @@ const fr = {
 } satisfies Record<keyof typeof en, string>;
 
 const es = {
+  "Maximum duration": "Duración máxima",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 significa que no hay límite de duración. Los vídeos más largos no se descargan automáticamente, pero permanecen en tu feed.",
+  "The maximum duration must not be shorter than the minimum duration.": "La duración máxima no puede ser menor que la duración mínima.",
   " This backup came from this installation.": " Esta copia de seguridad provino de esta instalación.",
   " will enter the queue": " entrará en la cola",
   "{p0} excluded": "{p0} excluido",
@@ -1513,6 +1529,9 @@ const es = {
 } satisfies Record<keyof typeof en, string>;
 
 const ptBR = {
+  "Maximum duration": "Duração máxima",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 significa sem limite de duração. Vídeos mais longos não são baixados automaticamente, mas continuam no seu feed.",
+  "The maximum duration must not be shorter than the minimum duration.": "A duração máxima não pode ser menor que a duração mínima.",
   " This backup came from this installation.": " Este backup veio desta instalação.",
   " will enter the queue": " vai entrar na fila",
   "{p0} excluded": "{p0} excluído",
@@ -1815,6 +1834,9 @@ const ptBR = {
 } satisfies Record<keyof typeof en, string>;
 
 const ru = {
+  "Maximum duration": "Максимальная продолжительность",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 означает отсутствие ограничения продолжительности. Более длинные видео не загружаются автоматически, но остаются в ленте.",
+  "The maximum duration must not be shorter than the minimum duration.": "Максимальная продолжительность не должна быть меньше минимальной.",
   " This backup came from this installation.": " Эта резервная копия получена из этой установки.",
   " will enter the queue": " встану в очередь",
   "{p0} excluded": "{p0} исключено",
@@ -2117,6 +2139,9 @@ const ru = {
 } satisfies Record<keyof typeof en, string>;
 
 const ja = {
+  "Maximum duration": "最大期間",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 は期間制限がないことを意味します。これより長い動画は自動ダウンロードされませんが、フィードには表示されたままです。",
+  "The maximum duration must not be shorter than the minimum duration.": "最大期間を最小期間より短くすることはできません。",
   " This backup came from this installation.": " このバックアップはこのインストールから取得されました。",
   " will enter the queue": " 列に並びます",
   "{p0} excluded": "{p0} は除外されます",
@@ -2419,6 +2444,9 @@ const ja = {
 } satisfies Record<keyof typeof en, string>;
 
 const hu = {
+  "Maximum duration": "Maximális időtartam",
+  "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "A 0 azt jelenti, hogy nincs időtartamkorlát. A hosszabb videók nem töltődnek le automatikusan, de a hírfolyamban megmaradnak.",
+  "The maximum duration must not be shorter than the minimum duration.": "A maximális időtartam nem lehet rövidebb a minimálisnál.",
   " This backup came from this installation.": " Ez a biztonsági másolat ebből a telepítésből származik.",
   " will enter the queue": " bekerül a sorba",
   "{p0} excluded": "{p0} kizárva",
@@ -2721,13 +2749,13 @@ const hu = {
 } satisfies Record<keyof typeof en, string>;
 
 export const surfaceMessages = {
-  en: { ...en, ...publicSharingMessages.en, ...localChannelMessages.en },
-  pl: { ...pl, ...publicSharingMessages.pl, ...localChannelMessages.pl },
-  de: { ...de, ...publicSharingMessages.de, ...localChannelMessages.de },
-  fr: { ...fr, ...publicSharingMessages.fr, ...localChannelMessages.fr },
-  es: { ...es, ...publicSharingMessages.es, ...localChannelMessages.es },
-  "pt-BR": { ...ptBR, ...publicSharingMessages["pt-BR"], ...localChannelMessages["pt-BR"] },
-  ru: { ...ru, ...publicSharingMessages.ru, ...localChannelMessages.ru },
-  ja: { ...ja, ...publicSharingMessages.ja, ...localChannelMessages.ja },
-  hu: { ...hu, ...publicSharingMessages.hu, ...localChannelMessages.hu },
+  en: { ...en, ...publicSharingMessages.en, ...localChannelMessages.en, ...feedDayDividerMessages.en },
+  pl: { ...pl, ...publicSharingMessages.pl, ...localChannelMessages.pl, ...feedDayDividerMessages.pl },
+  de: { ...de, ...publicSharingMessages.de, ...localChannelMessages.de, ...feedDayDividerMessages.de },
+  fr: { ...fr, ...publicSharingMessages.fr, ...localChannelMessages.fr, ...feedDayDividerMessages.fr },
+  es: { ...es, ...publicSharingMessages.es, ...localChannelMessages.es, ...feedDayDividerMessages.es },
+  "pt-BR": { ...ptBR, ...publicSharingMessages["pt-BR"], ...localChannelMessages["pt-BR"], ...feedDayDividerMessages["pt-BR"] },
+  ru: { ...ru, ...publicSharingMessages.ru, ...localChannelMessages.ru, ...feedDayDividerMessages.ru },
+  ja: { ...ja, ...publicSharingMessages.ja, ...localChannelMessages.ja, ...feedDayDividerMessages.ja },
+  hu: { ...hu, ...publicSharingMessages.hu, ...localChannelMessages.hu, ...feedDayDividerMessages.hu },
 } as const;

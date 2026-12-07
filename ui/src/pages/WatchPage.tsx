@@ -378,7 +378,7 @@ export default function WatchPage() {
                   downloadLabel={t("downloadLocally")}
                 />
               ) : playerKind === "youtube" ? (
-                <div ref={ytWrapRef} className="watch-player-yt" tabIndex={-1} aria-label={video?.title} />
+                <div ref={ytWrapRef} className="watch-player-yt" tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
               ) : playerKind === "loading" ? (
                 <div className="wp-panel" style={video ? { backgroundImage: `url(${videoThumbnail(video.thumbnail)})` } : undefined}>
                   <div className="wp-panel-scrim" />

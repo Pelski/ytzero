@@ -330,10 +330,17 @@ archive with no such capability restores with public sharing denied.
   Schemas 1–10 remain readable: merge retains the target value when the key is
   absent, while replace uses the disabled application default.
   `watch_autoplay_on_load` is portable per-profile playback configuration in
-  `profile.settings` schema v13. It defaults to off; when enabled the web
-  player attempts playback on opening a video, subject to browser policy.
-  Schemas 1–12 remain readable: replace uses the disabled default when the
-  key is absent, and merge retains the target's existing value.
+  `profile.settings` schema v13. It defaults to on, matching the watch page's
+  behaviour before the preference existed; the web player attempts playback on
+  opening a video, subject to browser policy. Schemas 1–12 remain readable:
+  replace uses the enabled default when the key is absent, and merge retains
+  the target's existing value.
+  `feed_day_dividers` is portable per-profile feed presentation configuration
+  in `profile.settings` schema v14. It defaults to off; when enabled the main
+  feed is split under day labels for the past week and one Earlier group.
+  Restore normalizes any value other than `1` to off. Schemas 1–13 remain
+  readable: replace uses the disabled default when the key is absent, and merge
+  retains the target's existing value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same
@@ -535,7 +542,9 @@ archive with no such capability restores with public sharing denied.
   download threshold override.
 - `download_rules`: portable per-profile automation configuration. Rules use
   stable UUIDs and stable YouTube channel/playlist identifiers. Required and
-  excluded keywords are configuration; rule previews and queue decisions are
+  excluded keywords and the optional minimum/maximum duration bounds
+  (`max_duration_seconds`, 0 = no limit; absent in older backups, restored as
+  no limit) are configuration; rule previews and queue decisions are
   transient. Merge restore updates matching UUIDs idempotently within the
   mapped profile.
 - profile avatars after MIME, size, and image validation. Uploaded and restored
@@ -685,6 +694,13 @@ archive with no such capability restores with public sharing denied.
   machine-bound playback convenience, namespaced by the active profile. It
   remains local to that browser and origin, is not written to profile settings,
   and is never included in a portable or exact server-side backup.
+
+- The remote-control navigation switch (`ytzero.remoteNavigation` in browser
+  `localStorage`: `1` = on, absent = off, the default) is a machine-bound input
+  preference: it describes the keyboard or remote in front of this browser, not
+  the user. It is never written to profile settings or sent to the server, and
+  is excluded from portable and exact server-side backups; restoring a backup
+  leaves it unchanged. While it is off no navigation key handler is installed.
 
 - passwords and PIN hashes
 - environment-owned authentication overrides and the `YTZERO_AUTH_PASSWORD`

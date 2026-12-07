@@ -168,6 +168,7 @@ CREATE TABLE IF NOT EXISTS download_rules (
   include_shorts       INTEGER NOT NULL DEFAULT 0,
   include_members_only INTEGER NOT NULL DEFAULT 0,
   min_duration_seconds INTEGER NOT NULL DEFAULT 0,
+  max_duration_seconds INTEGER NOT NULL DEFAULT 0,
   backfill_mode        TEXT NOT NULL DEFAULT 'future' CHECK (backfill_mode IN ('future', 'recent', 'all')),
   lookback_hours       INTEGER NOT NULL DEFAULT 48,
   created_at           TEXT NOT NULL DEFAULT (datetime('now')),

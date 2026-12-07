@@ -1,5 +1,6 @@
 import { cloneElement, isValidElement, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { cx } from "./utils";
+import { remoteNavigationOn } from "../../remoteNavigationMode";
 import { isInPopoverBranch, PopoverBranchContext } from "./PopoverTree";
 import { chooseVerticalPopoverPlacement, type VerticalPopoverPlacement } from "./popoverPlacement";
 import "./Popover.css";
@@ -68,6 +69,8 @@ export function Popover({ trigger, children, title, align = "end", placement = "
       return;
     }
     if (!present) return;
+    // Focus inside the closing surface returns to its trigger so keyboard and remote users keep their place.
+    if (remoteNavigationOn() && contentRef.current?.contains(document.activeElement)) (rootRef.current?.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });
     setClosing(true);
     const timer = window.setTimeout(() => setPresent(false), 160);
     return () => window.clearTimeout(timer);

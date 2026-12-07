@@ -64,6 +64,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     isPrimary,
     keyboardSeekSeconds,
     keepWatchedInFeed,
+    feedDayDividers,
+    toggleFeedDayDividers,
     language,
     load,
     membersOnlyVisibility,
@@ -285,6 +287,10 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
 
           <SettingRow label={t("keepWatchedInFeed")} description={t("keepWatchedInFeedHint")}>
             <Switch checked={keepWatchedInFeed} onCheckedChange={toggleKeepWatchedInFeed} />
+          </SettingRow>
+
+          <SettingRow label={t("feedDayDividers")} description={t("feedDayDividersHint")}>
+            <Switch checked={feedDayDividers} onCheckedChange={toggleFeedDayDividers} />
           </SettingRow>
 
           <SettingRow label={t("membersOnlyVisibility")} description={t("membersOnlyVisibilityHint")}>

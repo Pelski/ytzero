@@ -1,6 +1,7 @@
 import { cloneElement, createElement, isValidElement, useContext, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { cx } from "./utils";
+import { remoteNavigationOn } from "../../remoteNavigationMode";
 import { isInPopoverBranch, PopoverBranchContext } from "./PopoverTree";
 import { chooseVerticalPopoverPlacement, type VerticalPopoverPlacement } from "./popoverPlacement";
 import "./FloatingPopover.css";
@@ -47,6 +48,7 @@ export function FloatingPopover({ trigger, children, open, onOpenChange, align =
       return;
     }
     if (!present) return;
+    if (remoteNavigationOn() && contentRef.current?.contains(document.activeElement)) (triggerRef.current?.firstElementChild as HTMLElement | null)?.focus({ preventScroll: true });
     setClosing(true);
     const timer = window.setTimeout(() => setPresent(false), 160);
     return () => window.clearTimeout(timer);

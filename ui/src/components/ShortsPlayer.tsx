@@ -294,7 +294,7 @@ export default function ShortsPlayer({
   }, [video, isLiked]);
 
   return (
-    <div className="sp-overlay">
+    <div className="sp-overlay" data-remote-layer data-remote-native-keys>
       <button className="sp-close" onClick={onClose} aria-label={t("close")}><X size={22} /></button>
       <div className="sp-actions">
         <button

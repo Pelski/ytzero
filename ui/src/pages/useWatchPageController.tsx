@@ -37,6 +37,7 @@ import { canUseWatchAudioMode } from "./watchAudioMode";
 import { useWatchPlaybackPosition } from "./useWatchPlaybackPosition";
 import { useYouTubeMediaSession } from "./useYouTubeMediaSession";
 import { resolveShortcutBindings, SHORTCUT_CLOSE_EVENT, shortcutActionMatches } from "../keyboardShortcuts";
+import { remoteNavigationOn } from "../remoteNavigationMode";
 import { normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { resolvePlaybackLanguage } from "../../../shared/uiLanguages";
 
@@ -749,11 +750,16 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     nextPlaylistPath || queueEndAction !== "stop",
   );
   const canPlayPreviousVideo = !watchTogetherRoomId && Boolean(previousPlaylistPath || hasPreviousQueueVideo);
-  const closeWatchMode = useCallback(() => {
+  const cinemaModeRef = useRef(cinemaMode);
+  cinemaModeRef.current = cinemaMode;
+  /** Closes the innermost open mode; false when there was nothing to close (Back may then leave the page). */
+  const closeWatchMode = useCallback((): boolean => {
     if (document.querySelector(".ui-dialog")) document.dispatchEvent(new Event(SHORTCUT_CLOSE_EVENT));
     else if (document.fullscreenElement) void document.exitFullscreen?.();
     else if ((document as any).pictureInPictureElement) void (document as any).exitPictureInPicture?.();
-    else setCinemaMode(false);
+    else if (cinemaModeRef.current) setCinemaMode(false);
+    else return false;
+    return true;
   }, []);
 
   const toggleFeedAutoplay = useCallback((next: boolean) => {
@@ -1204,7 +1210,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       if (matches("toggleTheater", e)) { e.preventDefault(); if (!e.repeat) setCinemaMode((v) => !v); }
       else if (matches("previousVideo", e)) { e.preventDefault(); if (!e.repeat && canPlayPreviousVideo) playPreviousVideo(); }
       else if (matches("nextVideo", e)) { e.preventDefault(); if (!e.repeat && canPlayNextVideo) playNextVideo(); }
-      else if (matches("close", e)) { e.preventDefault(); closeWatchMode(); }
+      else if (matches("close", e)) { if (closeWatchMode() || !remoteNavigationOn()) e.preventDefault(); }
       else if (matches("toggleFullscreen", e) && playerKind !== "local" && playerKind !== "stream" && playerKind !== "direct") {
         e.preventDefault();
         if (!e.repeat) {

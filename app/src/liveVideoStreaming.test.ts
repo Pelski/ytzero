@@ -25,7 +25,7 @@ test("live relay shares extraction, advances the playlist and isolates stale ses
     }) as unknown as typeof Bun.spawn,
     fetchImpl: (async (input: string) => {
       requests.push(String(input));
-      if (String(input).includes("manifest.googlevideo.com")) return new Response(`#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:${sequence}\n#EXTINF:6,\nhttps://r1.googlevideo.com/itag/95/sq/${sequence}\n#EXTINF:6,\nhttps://r1.googlevideo.com/itag/95/sq/${sequence + 1}\n`);
+      if (new URL(String(input)).hostname === "manifest.googlevideo.com") return new Response(`#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-MEDIA-SEQUENCE:${sequence}\n#EXTINF:6,\nhttps://r1.googlevideo.com/itag/95/sq/${sequence}\n#EXTINF:6,\nhttps://r1.googlevideo.com/itag/95/sq/${sequence + 1}\n`);
       return new Response("muxed-media", { headers: { "Content-Type": "video/mp2t" } });
     }) as typeof fetch,
   });

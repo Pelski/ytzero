@@ -6,12 +6,14 @@ import { clusterMessages } from "./cluster";
 import { notificationMessages } from "./notifications";
 import { feedBuilderMessages } from "./feedBuilder";
 import { tvPairingMessages } from "./tvPairing";
+import { remoteNavigationMessages } from "./remoteNavigation";
 export const de: Locale = {
   messages: {
     ...surfaceMessages.de,
     ...clusterMessages.de,
     ...notificationMessages.de,
     ...tvPairingMessages.de,
+    ...remoteNavigationMessages.de,
     ...feedBuilderMessages.de,
     navToday: "Start",
     navSocial: "Social",

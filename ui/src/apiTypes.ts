@@ -299,6 +299,7 @@ export interface AppSettings {
   /** days | weeks | months | years, or "off" to show videos of any age. */
   feed_max_age_unit: string;
   keep_watched_in_feed: string;
+  feed_day_dividers: string;
   hide_live_from_feed: string;
   watch_show_related: string;
   watch_show_comments: WatchCommentsSetting;
@@ -540,6 +541,7 @@ export interface DownloadRuleInput {
   include_shorts: boolean;
   include_members_only: boolean;
   min_duration_seconds: number;
+  max_duration_seconds: number;
   backfill_mode: "future" | "recent" | "all";
   lookback_hours: number;
 }

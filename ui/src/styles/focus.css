@@ -1,0 +1,30 @@
+/* Focus foundation for remote (D-pad) navigation. The root attribute is set by the
+ * remote navigation controller while the device-local switch is on; the ring stays
+ * legible from TV viewing distance and wins over component-level outlines (important
+ * declarations of earlier layers win). */
+html[data-remote-nav="on"] :focus-visible {
+  outline: 4px solid var(--accent) !important;
+  outline-offset: 3px !important;
+  scroll-margin: 120px 40px;
+}
+
+/* Stops that fill clipped containers draw the ring inside. */
+html[data-remote-nav="on"] [data-remote-player]:focus-visible {
+  outline-offset: -5px !important;
+}
+
+/* Thumbnails paint their own layers above the link's outline, so the ring is an overlay instead. */
+html[data-remote-nav="on"] [data-remote-primary]:focus-visible {
+  outline: none !important;
+  position: relative;
+}
+html[data-remote-nav="on"] [data-remote-primary]:focus-visible::after {
+  border: 4px solid var(--accent);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 2px rgb(0 0 0 / .55);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 5;
+}

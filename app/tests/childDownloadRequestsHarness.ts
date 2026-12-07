@@ -1,3 +1,6 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
 const { createChildDownloadRequest, latestChildDownloadRequest, listChildDownloadRequests, resolveChildDownloadRequest } = await import("../src/childDownloadRequests");
 const { db, setUserSetting } = await import("../src/db");
 const { setProfileDownloadsEnabled } = await import("../src/downloadSettingsStore");
@@ -69,6 +72,93 @@ db.prepare("UPDATE videos SET is_private=1 WHERE video_id='kid-stranger-4'").run
 const unavailable = await resolveChildDownloadRequest(autoWithoutDownloads.id, "approve", 1);
 const afterUnavailable = db.prepare("SELECT status FROM child_download_requests WHERE id=?").get(autoWithoutDownloads.id);
 
+// ---------- reopening a video after the child's download is gone (#247) ----------
+const { getDownload, removeDownload, enqueueDownload } = await import("../src/downloader");
+for (const videoId of ["kid-reopen-auto", "kid-reopen-manual", "kid-reopen-adult", "kid-reopen-adult-manual", "kid-reopen-shared"]) {
+  db.prepare("INSERT INTO videos(video_id,channel_id,title,thumbnail) VALUES(?,'UC-stranger',?,'')").run(videoId, videoId);
+}
+const downloadsDir = process.env.DOWNLOADS_DIR!;
+mkdirSync(downloadsDir, { recursive: true });
+/** Pretend yt-dlp finished: the file exists and the row is done. */
+function finishDownload(videoId: string) {
+  const path = join(downloadsDir, `${videoId}.mp4`);
+  writeFileSync(path, "video");
+  db.prepare("UPDATE downloads SET status='done', path=?, size_bytes=5, finished_at=datetime('now') WHERE video_id=?").run(path, videoId);
+  return path;
+}
+const requestRows = (videoId: string) => db.prepare("SELECT status, auto FROM child_download_requests WHERE user_id=? AND video_id=? ORDER BY id").all(child.id, videoId);
+const childOwns = (videoId: string) => Boolean(db.prepare("SELECT 1 FROM download_owners WHERE user_id=? AND video_id=?").get(child.id, videoId));
+// Approving also made the approving adult an owner, so the file only goes once
+// the last owner has let go of it.
+async function expireEverywhere(videoId: string) {
+  await removeDownload(child.id, videoId);
+  await removeDownload(1, videoId);
+}
+const downloadRow = (videoId: string) => db.prepare("SELECT status, path FROM downloads WHERE video_id=?").get(videoId);
+
+// Auto-approval: the child's own approved request stays valid while they own the file ...
+await setUserSetting(child.id, "child_download_auto_approve", "all");
+const reopenAutoFirst = await createChildDownloadRequest(child.id, "kid-reopen-auto");
+finishDownload("kid-reopen-auto");
+const reopenAutoWhileOwned = await createChildDownloadRequest(child.id, "kid-reopen-auto");
+const reopenAutoOwnedView = await latestChildDownloadRequest(child.id, "kid-reopen-auto");
+const reopenAutoRowsWhileOwned = requestRows("kid-reopen-auto");
+// ... and is spent once retention takes the video away from them.
+await expireEverywhere("kid-reopen-auto");
+const reopenAutoViewAfterRemoval = await latestChildDownloadRequest(child.id, "kid-reopen-auto") ?? null;
+const reopenAutoAgain = await createChildDownloadRequest(child.id, "kid-reopen-auto");
+const reopenAutoOwnsAgain = childOwns("kid-reopen-auto");
+const reopenAutoDownloadAgain = downloadRow("kid-reopen-auto");
+const reopenAutoViewAgain = await latestChildDownloadRequest(child.id, "kid-reopen-auto");
+const reopenAutoRowsAgain = requestRows("kid-reopen-auto");
+
+// Another profile still owns the file: the child is added to it, nothing is downloaded.
+const reopenSharedFirst = await createChildDownloadRequest(child.id, "kid-reopen-shared");
+const sharedPath = finishDownload("kid-reopen-shared");
+await removeDownload(child.id, "kid-reopen-shared");
+const reopenSharedViewAfterRemoval = await latestChildDownloadRequest(child.id, "kid-reopen-shared") ?? null;
+const reopenSharedAgain = await createChildDownloadRequest(child.id, "kid-reopen-shared");
+const reopenSharedChildAfter = await getDownload(child.id, "kid-reopen-shared");
+
+// Manual approval: reopening asks the parent again instead of showing "approved".
+await setUserSetting(child.id, "child_download_auto_approve", "off");
+const reopenManualFirst = await createChildDownloadRequest(child.id, "kid-reopen-manual");
+await resolveChildDownloadRequest(reopenManualFirst.id, "approve", 1);
+finishDownload("kid-reopen-manual");
+await expireEverywhere("kid-reopen-manual");
+const reopenManualViewAfterRemoval = await latestChildDownloadRequest(child.id, "kid-reopen-manual") ?? null;
+const reopenManualAgain = await createChildDownloadRequest(child.id, "kid-reopen-manual");
+const reopenManualOwnsBeforeApproval = childOwns("kid-reopen-manual");
+const reopenManualViewAgain = await latestChildDownloadRequest(child.id, "kid-reopen-manual");
+const reopenManualApproval = await resolveChildDownloadRequest(reopenManualAgain.id, "approve", 1);
+const reopenManualOwnsAfterApproval = childOwns("kid-reopen-manual");
+
+// An adult downloaded the video while the child's old approval was spent: the
+// existing file is claimed for the child, never downloaded a second time.
+await setUserSetting(child.id, "child_download_auto_approve", "all");
+await createChildDownloadRequest(child.id, "kid-reopen-adult");
+await expireEverywhere("kid-reopen-adult");
+await enqueueDownload(1, "kid-reopen-adult", "manual");
+const adultFilePath = finishDownload("kid-reopen-adult");
+const adultChildBefore = await getDownload(child.id, "kid-reopen-adult");
+const adultViewBefore = await latestChildDownloadRequest(child.id, "kid-reopen-adult") ?? null;
+const adultReopen = await createChildDownloadRequest(child.id, "kid-reopen-adult");
+const adultChildAfter = await getDownload(child.id, "kid-reopen-adult");
+const adultDownloadAfter = downloadRow("kid-reopen-adult");
+
+await setUserSetting(child.id, "child_download_auto_approve", "off");
+await createChildDownloadRequest(child.id, "kid-reopen-adult-manual");
+await resolveChildDownloadRequest(
+  (await latestChildDownloadRequest(child.id, "kid-reopen-adult-manual"))!.id, "approve", 1,
+);
+await expireEverywhere("kid-reopen-adult-manual");
+await enqueueDownload(1, "kid-reopen-adult-manual", "manual");
+finishDownload("kid-reopen-adult-manual");
+const adultManualReopen = await createChildDownloadRequest(child.id, "kid-reopen-adult-manual");
+const adultManualApproval = await resolveChildDownloadRequest(adultManualReopen.id, "approve", 1);
+const adultManualChildAfter = await getDownload(child.id, "kid-reopen-adult-manual");
+const adultManualDownloadAfter = downloadRow("kid-reopen-adult-manual");
+
 console.log("RESULT " + JSON.stringify({
   childId: child.id, watchingParentId: watchingParent.id,
   first, duplicate, pendingRows, notificationRows, childView,
@@ -76,5 +166,12 @@ console.log("RESULT " + JSON.stringify({
   deniedRow, deniedOwner,
   autoFollowed, autoFollowedOwner, autoStranger, autoNotifications, autoAll, historyRows,
   withoutDownloads, afterFailedApproval, autoWithoutDownloads, unavailable, afterUnavailable,
+  reopenAutoFirst, reopenAutoWhileOwned, reopenAutoOwnedView, reopenAutoRowsWhileOwned, reopenAutoViewAfterRemoval,
+  reopenAutoAgain, reopenAutoOwnsAgain, reopenAutoDownloadAgain, reopenAutoViewAgain, reopenAutoRowsAgain,
+  reopenSharedFirst, sharedPath, reopenSharedViewAfterRemoval, reopenSharedAgain, reopenSharedChildAfter,
+  reopenManualFirst, reopenManualViewAfterRemoval, reopenManualAgain, reopenManualOwnsBeforeApproval,
+  reopenManualViewAgain, reopenManualApproval, reopenManualOwnsAfterApproval,
+  adultFilePath, adultChildBefore, adultViewBefore, adultReopen, adultChildAfter, adultDownloadAfter,
+  adultManualReopen, adultManualApproval, adultManualChildAfter, adultManualDownloadAfter,
 }));
 db.close();

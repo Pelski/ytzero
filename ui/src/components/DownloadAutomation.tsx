@@ -20,6 +20,7 @@ const EMPTY_RULE: DownloadRuleInput = {
   include_shorts: false,
   include_members_only: false,
   min_duration_seconds: 0,
+  max_duration_seconds: 0,
   backfill_mode: "future",
   lookback_hours: 48,
 };
@@ -54,7 +55,8 @@ export default function DownloadAutomation({ shortsEnabled }: { shortsEnabled: b
   const sourceReady = draft.source_mode === "subscriptions" || draft.channel_ids.length > 0 || draft.playlist_ids.length > 0;
   const readyCount = preview?.ready ?? 0;
   const readyDisplay = preview?.limited ? t("at least {count}", { count: readyCount }) : String(readyCount);
-  const saveDisabled = saving || !sourceReady || !draft.name.trim() || (draft.enabled && (previewing || !preview));
+  const durationRangeInvalid = draft.max_duration_seconds > 0 && draft.max_duration_seconds < draft.min_duration_seconds;
+  const saveDisabled = saving || !sourceReady || durationRangeInvalid || !draft.name.trim() || (draft.enabled && (previewing || !preview));
   useEffect(() => {
     const requestId = ++previewRequest.current;
     setPreviewError("");
@@ -168,6 +170,10 @@ export default function DownloadAutomation({ shortsEnabled }: { shortsEnabled: b
         <SettingRow htmlFor="download-rule-min-duration" label={t("Minimum duration")} description={t("0 means no duration limit.")}>
           <InputGroup suffix="min"><Input id="download-rule-min-duration" type="number" min={0} max={1440} value={Math.floor(draft.min_duration_seconds / 60)} onChange={(event) => setDraft({ ...draft, min_duration_seconds: Math.max(0, Number(event.target.value) || 0) * 60 })} /></InputGroup>
         </SettingRow>
+        <SettingRow htmlFor="download-rule-max-duration" label={t("Maximum duration")} description={t("0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.")}>
+          <InputGroup suffix="min"><Input id="download-rule-max-duration" type="number" min={0} max={1440} value={Math.floor(draft.max_duration_seconds / 60)} onChange={(event) => setDraft({ ...draft, max_duration_seconds: Math.max(0, Number(event.target.value) || 0) * 60 })} /></InputGroup>
+        </SettingRow>
+        {durationRangeInvalid && <Alert variant="warning" icon={<AlertTriangle />}>{t("The maximum duration must not be shorter than the minimum duration.")}</Alert>}
       </SettingsSection>
 
       <SettingsSection title={t("Starting point")} description={t("Choose whether the first run may add older videos to the queue.")}>

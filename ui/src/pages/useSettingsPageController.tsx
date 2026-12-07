@@ -182,6 +182,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [feedMaxAgeValue, setFeedMaxAgeValue] = useState("6");
   const [feedMaxAgeUnit, setFeedMaxAgeUnit] = useState<FeedMaxAgeUnit>("months");
   const [keepWatchedInFeed, setKeepWatchedInFeed] = useState(false);
+  const [feedDayDividers, setFeedDayDividers] = useState(false);
   const [feedAutoplayEnabled, setFeedAutoplayEnabled] = useState(false);
   const [feedAutoplayBehavior, setFeedAutoplayBehavior] = useState<"autoplay" | "prompt">("autoplay");
   const [feedAutoplayDirection, setFeedAutoplayDirection] = useState<"oldest" | "newest">("newest");
@@ -459,6 +460,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setFeedMaxAgeValue(r.settings.feed_max_age_value || "6");
       setFeedMaxAgeUnit(isFeedMaxAgeUnit(r.settings.feed_max_age_unit) ? r.settings.feed_max_age_unit : "off");
       setKeepWatchedInFeed(r.settings.keep_watched_in_feed === "1");
+      setFeedDayDividers(r.settings.feed_day_dividers === "1");
       setFeedAutoplayEnabled(r.settings.feed_autoplay_enabled === "1");
       setFeedAutoplayBehavior(r.settings.feed_autoplay_behavior === "prompt" ? "prompt" : "autoplay");
       setFeedAutoplayDirection(r.settings.feed_autoplay_direction === "newest" ? "newest" : "oldest");
@@ -725,6 +727,19 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       showToast(t("displaySettingsSaved"));
     } catch (error) {
       setKeepWatchedInFeed(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
+  };
+
+  const toggleFeedDayDividers = async () => {
+    const previous = feedDayDividers;
+    setFeedDayDividers(!previous);
+    try {
+      await api.updateSettings({ feed_day_dividers: previous ? "0" : "1" });
+      emit("feed-visibility-settings-changed");
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setFeedDayDividers(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1283,6 +1298,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     isPrimary,
     keyboardSeekSeconds,
     keepWatchedInFeed,
+    feedDayDividers,
+    toggleFeedDayDividers,
     language,
     load,
     loadFollowedPlaylists,

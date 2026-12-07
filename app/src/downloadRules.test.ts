@@ -65,6 +65,29 @@ describe("download automation rules", () => {
     expect(result.updatedPreview.sample.map((video: any) => video.video_id).sort()).toEqual(["rule-main", "rule-members"]);
   });
 
+  test("maximum duration skips longer videos but keeps at-limit and shorter ones", () => {
+    const all = ["dur-five", "dur-hours", "dur-limit", "dur-long", "dur-mid", "dur-short", "dur-unknown"];
+    expect(result.durationResults.noLimit).toEqual(all);
+    expect(result.durationResults.max).toEqual(["dur-five", "dur-limit", "dur-mid", "dur-short"]);
+  });
+
+  test("minimum and maximum duration combine into a range", () => {
+    expect(result.durationResults.combined).toEqual(["dur-five", "dur-limit", "dur-mid"]);
+  });
+
+  test("videos with unknown duration fail a configured maximum like the minimum", () => {
+    expect(result.durationResults.max).not.toContain("dur-unknown");
+  });
+
+  test("restores older backups without a maximum as no limit and current ones as stored", () => {
+    expect(result.maxAfterLegacyRestore).toBe(0);
+    expect(result.maxAfterCurrentRestore).toBe(1800);
+  });
+
+  test("rejects a maximum shorter than the minimum", () => {
+    expect(result.invalidDurationRange).toBe("maximum duration must not be shorter than the minimum duration");
+  });
+
   test("stores a stable portable identity", () => {
     expect(result.rules).toHaveLength(1);
     expect(result.rules[0].portable_uuid).toMatch(/^[0-9a-f-]{36}$/i);

@@ -5,6 +5,7 @@ import { feedBuilderMessages } from "./feedBuilder";
 import { clusterMessages } from "./cluster";
 import { notificationMessages } from "./notifications";
 import { tvPairingMessages } from "./tvPairing";
+import { remoteNavigationMessages } from "./remoteNavigation";
 
 export const ru: Locale = {
   messages: {
@@ -13,6 +14,7 @@ export const ru: Locale = {
     ...clusterMessages.ru,
     ...notificationMessages.ru,
     ...tvPairingMessages.ru,
+    ...remoteNavigationMessages.ru,
     "navToday": "Главная",
     "navSocial": "Общение",
     "navDiscovery": "Открытия",

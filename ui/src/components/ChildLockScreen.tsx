@@ -107,6 +107,9 @@ export default function ChildLockScreen({ status }: { status: ChildStatus }) {
         <div className="profile-pin-backdrop" onClick={() => setPinFor(null)}>
           <form
             className="profile-pin-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-label={pinFor.name}
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
               e.preventDefault();
@@ -114,7 +117,7 @@ export default function ChildLockScreen({ status }: { status: ChildStatus }) {
               else setPinError(true);
             }}
           >
-            <IconButton className="profile-pin-close" label={t("close")} onClick={() => setPinFor(null)}>
+            <IconButton className="profile-pin-close" label={t("close")} onClick={() => setPinFor(null)} data-remote-close>
               <X size={18} />
             </IconButton>
             <ProfileAvatar profile={pinFor} size={56} />

@@ -283,8 +283,8 @@ export default function ProfileMenu({ isAdmin, isChildProfile, profilePermission
 
       {reloginFor && createPortal(
         <div className="profile-pin-backdrop" onClick={() => setReloginFor(null)}>
-          <div className="profile-pin-modal" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="profile-pin-close" aria-label={t("close")} onClick={() => setReloginFor(null)}>
+          <div className="profile-pin-modal" role="dialog" aria-modal="true" aria-label={t("switchNeedsLogoutTitle")} onClick={(e) => e.stopPropagation()}>
+            <button type="button" className="profile-pin-close" data-remote-close aria-label={t("close")} onClick={() => setReloginFor(null)}>
               <X size={18} />
             </button>
             <ProfileAvatar profile={reloginFor} size={56} />
@@ -302,8 +302,8 @@ export default function ProfileMenu({ isAdmin, isChildProfile, profilePermission
           backdrop-filter containing block (otherwise it clips to the topbar). */}
       {pinFor && createPortal(
         <div className="profile-pin-backdrop" onClick={() => setPinFor(null)}>
-          <form className="profile-pin-modal" onClick={(e) => e.stopPropagation()} onSubmit={submitPin}>
-            <button type="button" className="profile-pin-close" aria-label={t("close")} onClick={() => setPinFor(null)}>
+          <form className="profile-pin-modal" role="dialog" aria-modal="true" aria-label={pinFor.name} onClick={(e) => e.stopPropagation()} onSubmit={submitPin}>
+            <button type="button" className="profile-pin-close" data-remote-close aria-label={t("close")} onClick={() => setPinFor(null)}>
               <X size={18} />
             </button>
             <ProfileAvatar profile={pinFor} size={56} />

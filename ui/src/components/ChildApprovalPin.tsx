@@ -40,10 +40,13 @@ export default function ChildApprovalPin({ profile, title, onCancel, onConfirm }
     <div className="profile-pin-backdrop" onClick={onCancel}>
       <form
         className="profile-pin-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
         onClick={(event) => event.stopPropagation()}
         onSubmit={(event) => { event.preventDefault(); void confirm(pin); }}
       >
-        <IconButton className="profile-pin-close" label={t("close")} onClick={onCancel}>
+        <IconButton className="profile-pin-close" label={t("close")} onClick={onCancel} data-remote-close>
           <X size={18} />
         </IconButton>
         <ProfileAvatar profile={profile} size={56} />

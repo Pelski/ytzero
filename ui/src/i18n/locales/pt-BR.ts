@@ -5,6 +5,7 @@ import { feedBuilderMessages } from "./feedBuilder";
 import { clusterMessages } from "./cluster";
 import { notificationMessages } from "./notifications";
 import { tvPairingMessages } from "./tvPairing";
+import { remoteNavigationMessages } from "./remoteNavigation";
 
 export const ptBR: Locale = {
   messages: {
@@ -13,6 +14,7 @@ export const ptBR: Locale = {
     ...clusterMessages["pt-BR"],
     ...notificationMessages["pt-BR"],
     ...tvPairingMessages["pt-BR"],
+    ...remoteNavigationMessages["pt-BR"],
     "navToday": "Principal",
     "navSocial": "Social",
     "navDiscovery": "Descoberta",

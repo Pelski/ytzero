@@ -94,4 +94,57 @@ describe("child download requests", () => {
     expect(result.unavailable).toEqual({ ok: false, error: "video-unavailable" });
     expect(result.afterUnavailable).toEqual({ status: "pending" });
   });
+
+  test("keeps an approved request as the single answer while the child still owns the download", () => {
+    expect(result.reopenAutoFirst.status).toBe("approved");
+    expect(result.reopenAutoWhileOwned).toEqual({ id: result.reopenAutoFirst.id, status: "approved" });
+    expect(result.reopenAutoOwnedView.status).toBe("approved");
+    expect(result.reopenAutoRowsWhileOwned).toHaveLength(1);
+  });
+
+  test("lets a child ask again after retention removed an auto-approved video", () => {
+    // The spent approval no longer reads as "approved" on the player's panel.
+    expect(result.reopenAutoViewAfterRemoval).toBe(null);
+    expect(result.reopenAutoAgain.status).toBe("approved");
+    expect(result.reopenAutoAgain.id).not.toBe(result.reopenAutoFirst.id);
+    expect(result.reopenAutoOwnsAgain).toBe(true);
+    expect(result.reopenAutoDownloadAgain.status).toBe("queued");
+    expect(result.reopenAutoViewAgain.id).toBe(result.reopenAutoAgain.id);
+    expect(result.reopenAutoRowsAgain).toHaveLength(2);
+  });
+
+  test("adds the child to a file another profile still owns instead of downloading it again", () => {
+    expect(result.reopenSharedViewAfterRemoval).toBe(null);
+    expect(result.reopenSharedAgain.status).toBe("approved");
+    expect(result.reopenSharedAgain.id).not.toBe(result.reopenSharedFirst.id);
+    expect(result.reopenSharedChildAfter.status).toBe("done");
+    expect(result.reopenSharedChildAfter.path).toBe(result.sharedPath);
+  });
+
+  test("sends a reopened video back to a parent when approval is manual", () => {
+    expect(result.reopenManualViewAfterRemoval).toBe(null);
+    expect(result.reopenManualAgain.status).toBe("pending");
+    expect(result.reopenManualAgain.id).not.toBe(result.reopenManualFirst.id);
+    expect(result.reopenManualOwnsBeforeApproval).toBe(false);
+    expect(result.reopenManualViewAgain.status).toBe("pending");
+    expect(result.reopenManualApproval.ok).toBe(true);
+    expect(result.reopenManualOwnsAfterApproval).toBe(true);
+  });
+
+  test("claims a file an adult downloaded meanwhile instead of downloading it again", () => {
+    expect(result.adultChildBefore).toBe(null);
+    expect(result.adultViewBefore).toBe(null);
+    expect(result.adultReopen.status).toBe("approved");
+    // The player streams from the child's own ownership row.
+    expect(result.adultChildAfter.status).toBe("done");
+    expect(result.adultChildAfter.path).toBe(result.adultFilePath);
+    expect(result.adultDownloadAfter).toEqual({ status: "done", path: result.adultFilePath });
+  });
+
+  test("a parent's approval claims an existing file for the child without re-downloading", () => {
+    expect(result.adultManualReopen.status).toBe("pending");
+    expect(result.adultManualApproval.ok).toBe(true);
+    expect(result.adultManualChildAfter.status).toBe("done");
+    expect(result.adultManualDownloadAfter.status).toBe("done");
+  });
 });

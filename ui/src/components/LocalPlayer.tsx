@@ -12,6 +12,7 @@ import { isPlayerFullscreen, togglePlayerFullscreen } from "../playerFullscreen"
 import { suppressPlayerTooltips } from "../playerTooltips";
 import { stepPlaybackRate } from "../playbackSpeedStep";
 import { resolveShortcutBindings, shortcutActionMatches } from "../keyboardShortcuts";
+import { remoteNavigationOn } from "../remoteNavigationMode";
 import {
   isMatchingLocalPlayerDoubleTap,
   LOCAL_PLAYER_DOUBLE_TAP_MS,
@@ -319,6 +320,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     hideTimerRef.current = window.setTimeout(() => {
       const v = videoRef.current;
+      // A control focused with the keyboard or a remote must stay visible while it has focus.
+      if (remoteNavigationOn() && document.activeElement?.closest(".lp-controls")) return;
       if (v && !v.paused && !v.ended) setControlsVisible(false);
     }, CONTROLS_HIDE_MS);
   }, []);
@@ -774,6 +777,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     <div
       ref={rootRef}
       className={`lp-root${controlsVisible || !playing ? "" : " lp-hide-cursor"}${transportLocked ? " lp-transport-locked" : ""}`}
+      tabIndex={-1}
+      data-remote-player
+      data-remote-focusable
+      onFocusCapture={() => { if (remoteNavigationOn()) showControls(); }}
+      onBlurCapture={(event) => { if (remoteNavigationOn() && !event.currentTarget.contains(event.relatedTarget as Node | null)) showControls(); }}
       onDoubleClick={onVideoDoubleClick}
       onMouseMove={showControls}
       onMouseLeave={() => { if (playing) setControlsVisible(false); }}

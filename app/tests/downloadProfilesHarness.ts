@@ -37,7 +37,7 @@ const keepRequestOwner = db.prepare("SELECT pinned FROM download_owners WHERE us
 const ruleInput = {
   name: "Secondary rule", enabled: true, source_mode: "selected", channel_ids: ["UC-dl-scope"], playlist_ids: [],
   include_keywords: [], exclude_keywords: [], keyword_mode: "any", match_field: "title", include_shorts: false,
-  include_members_only: false, min_duration_seconds: 0, backfill_mode: "future", lookback_hours: 48,
+  include_members_only: false, min_duration_seconds: 0, max_duration_seconds: 0, backfill_mode: "future", lookback_hours: 48,
 };
 await body(secondary.id, "/downloads/automation", { method: "POST", body: JSON.stringify(ruleInput) });
 const primaryRules = await body(1, "/downloads/automation");

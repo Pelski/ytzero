@@ -21,6 +21,7 @@ export interface DownloadRuleInput {
   include_shorts: boolean;
   include_members_only: boolean;
   min_duration_seconds: number;
+  max_duration_seconds: number;
   backfill_mode: DownloadRuleBackfill;
   lookback_hours: number;
 }
@@ -50,6 +51,7 @@ interface RuleRow {
   include_shorts: number;
   include_members_only: number;
   min_duration_seconds: number;
+  max_duration_seconds: number;
   backfill_mode: DownloadRuleBackfill;
   lookback_hours: number;
   created_at: string;
@@ -95,6 +97,7 @@ function normalizeRule(value: Partial<DownloadRuleInput>): DownloadRuleInput {
     include_shorts: value.include_shorts === true,
     include_members_only: value.include_members_only === true,
     min_duration_seconds: Math.max(0, Math.min(24 * 60 * 60, Math.floor(Number(value.min_duration_seconds) || 0))),
+    max_duration_seconds: Math.max(0, Math.min(24 * 60 * 60, Math.floor(Number(value.max_duration_seconds) || 0))),
     backfill_mode: backfillMode,
     lookback_hours: Math.max(1, Math.min(24 * 365, Math.floor(Number(value.lookback_hours) || 48))),
   };
@@ -105,6 +108,9 @@ function assertValidRule(value: Partial<DownloadRuleInput>): void {
   const rule = normalizeRule(value);
   if (rule.source_mode === "selected" && rule.channel_ids.length === 0 && rule.playlist_ids.length === 0) {
     throw new DownloadRuleValidationError("at least one channel or playlist is required");
+  }
+  if (rule.max_duration_seconds > 0 && rule.max_duration_seconds < rule.min_duration_seconds) {
+    throw new DownloadRuleValidationError("maximum duration must not be shorter than the minimum duration");
   }
 }
 
@@ -125,6 +131,7 @@ function fromRow(row: RuleRow): DownloadRule {
       include_shorts: row.include_shorts === 1,
       include_members_only: row.include_members_only === 1,
       min_duration_seconds: row.min_duration_seconds,
+      max_duration_seconds: row.max_duration_seconds,
       backfill_mode: row.backfill_mode,
       lookback_hours: row.lookback_hours,
     }),
@@ -147,14 +154,14 @@ export async function createDownloadRule(userId: number, value: Partial<Download
     INSERT INTO download_rules (
       portable_uuid, user_id, name, enabled, source_mode, channel_ids_json, playlist_ids_json,
       include_keywords_json, exclude_keywords_json, keyword_mode, match_field,
-      include_shorts, include_members_only, min_duration_seconds, backfill_mode, lookback_hours
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
+      include_shorts, include_members_only, min_duration_seconds, max_duration_seconds, backfill_mode, lookback_hours
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *
   `).get(
     crypto.randomUUID(), userId, rule.name, rule.enabled ? 1 : 0, rule.source_mode,
     JSON.stringify(rule.channel_ids), JSON.stringify(rule.playlist_ids),
     JSON.stringify(rule.include_keywords), JSON.stringify(rule.exclude_keywords),
     rule.keyword_mode, rule.match_field, rule.include_shorts ? 1 : 0,
-    rule.include_members_only ? 1 : 0, rule.min_duration_seconds,
+    rule.include_members_only ? 1 : 0, rule.min_duration_seconds, rule.max_duration_seconds,
     rule.backfill_mode, rule.lookback_hours,
   ) as RuleRow;
   return fromRow(row);
@@ -170,7 +177,7 @@ export async function updateDownloadRule(userId: number, id: number, value: Part
     UPDATE download_rules SET
       name=?, enabled=?, source_mode=?, channel_ids_json=?, playlist_ids_json=?,
       include_keywords_json=?, exclude_keywords_json=?, keyword_mode=?, match_field=?,
-      include_shorts=?, include_members_only=?, min_duration_seconds=?, backfill_mode=?,
+      include_shorts=?, include_members_only=?, min_duration_seconds=?, max_duration_seconds=?, backfill_mode=?,
       lookback_hours=?, updated_at=datetime('now')
     WHERE id=? AND user_id=? RETURNING *
   `).get(
@@ -178,7 +185,7 @@ export async function updateDownloadRule(userId: number, id: number, value: Part
     JSON.stringify(rule.channel_ids), JSON.stringify(rule.playlist_ids),
     JSON.stringify(rule.include_keywords), JSON.stringify(rule.exclude_keywords),
     rule.keyword_mode, rule.match_field, rule.include_shorts ? 1 : 0,
-    rule.include_members_only ? 1 : 0, rule.min_duration_seconds,
+    rule.include_members_only ? 1 : 0, rule.min_duration_seconds, rule.max_duration_seconds,
     rule.backfill_mode, rule.lookback_hours, id, userId,
   ) as RuleRow;
   return fromRow(row);
@@ -274,7 +281,9 @@ export async function previewDownloadRule(userId: number, value: Partial<Downloa
     if (!rule.include_shorts && row.is_short !== 0) return false;
     if (!rule.include_members_only && row.members_only === 1) return false;
     const seconds = parseDurationSeconds(row.duration);
+    // Unknown durations fail any configured bound, so neither limit can be bypassed by missing metadata.
     if (rule.min_duration_seconds > 0 && (seconds == null || seconds < rule.min_duration_seconds)) return false;
+    if (rule.max_duration_seconds > 0 && (seconds == null || seconds > rule.max_duration_seconds)) return false;
     return matchesKeywords(rule, row.title, row.description);
   });
   const existing = matching.filter((row) => row.download_status != null).length;
@@ -331,6 +340,7 @@ export async function migrateLegacyDownloadAutomation(): Promise<void> {
       match_field: "title",
       include_shorts: legacySettings.download_shorts === 1,
       include_members_only: false,
+      max_duration_seconds: 0,
       min_duration_seconds: Math.max(0, legacySettings.feed_min_duration_minutes * 60),
       backfill_mode: "recent",
       lookback_hours: Math.max(1, legacySettings.feed_max_age_hours),
@@ -357,6 +367,7 @@ export async function migrateLegacyDownloadAutomation(): Promise<void> {
         include_shorts: legacySettings.download_shorts === 1,
         include_members_only: false,
         min_duration_seconds: seconds,
+        max_duration_seconds: 0,
         backfill_mode: "recent",
         lookback_hours: Math.max(1, legacySettings.feed_max_age_hours),
       });
@@ -371,7 +382,11 @@ export async function restoreDownloadRules(userId: number, values: unknown): Pro
   for (const value of values.slice(0, 500)) {
     if (!value || typeof value !== "object") continue;
     const original = value as Partial<DownloadRule>;
-    const input = { ...original, channel_ids: Array.isArray(original.channel_ids)
+    // Backups made before the maximum existed omit it: that means no limit,
+    // never the value currently stored for a matching rule.
+    const maxDuration = Math.max(0, Math.floor(Number(original.max_duration_seconds) || 0));
+    const minDuration = Math.max(0, Math.floor(Number(original.min_duration_seconds) || 0));
+    const input = { ...original, max_duration_seconds: maxDuration >= minDuration ? maxDuration : 0, channel_ids: Array.isArray(original.channel_ids)
       ? original.channel_ids.filter((id) => typeof id === "string" && !id.startsWith("local:")) : [] };
     if (input.source_mode === "selected" && input.channel_ids.length === 0 && !input.playlist_ids?.length) continue;
     const uuid = typeof input.portable_uuid === "string" && /^[0-9a-f-]{36}$/i.test(input.portable_uuid)
@@ -387,14 +402,14 @@ export async function restoreDownloadRules(userId: number, values: unknown): Pro
       INSERT INTO download_rules (
         portable_uuid, user_id, name, enabled, source_mode, channel_ids_json, playlist_ids_json,
         include_keywords_json, exclude_keywords_json, keyword_mode, match_field,
-        include_shorts, include_members_only, min_duration_seconds, backfill_mode, lookback_hours
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        include_shorts, include_members_only, min_duration_seconds, max_duration_seconds, backfill_mode, lookback_hours
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       uuid, userId, rule.name, rule.enabled ? 1 : 0, rule.source_mode,
       JSON.stringify(rule.channel_ids), JSON.stringify(rule.playlist_ids),
       JSON.stringify(rule.include_keywords), JSON.stringify(rule.exclude_keywords),
       rule.keyword_mode, rule.match_field, rule.include_shorts ? 1 : 0,
-      rule.include_members_only ? 1 : 0, rule.min_duration_seconds,
+      rule.include_members_only ? 1 : 0, rule.min_duration_seconds, rule.max_duration_seconds,
       rule.backfill_mode, rule.lookback_hours,
     );
   }

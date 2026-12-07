@@ -25,7 +25,7 @@ export function ShortcutInput({ value, defaultValue, label, captureLabel, clearL
     onChange(digitFamily && /^Digit[0-9]$/.test(event.code) ? chord.replace(/Digit[0-9]$/, "Digit0-9") : chord);
     setRecording(false);
   };
-  return <div ref={rootRef} className={cx("ui-shortcut-input", recording && "is-recording", invalid && "is-invalid")} onKeyDown={record}>
+  return <div ref={rootRef} className={cx("ui-shortcut-input", recording && "is-recording", invalid && "is-invalid")} data-remote-native-keys={recording || undefined} onKeyDown={record}>
     <Button className="ui-shortcut-input__capture" size="sm" aria-label={label} aria-pressed={recording} disabled={disabled} onClick={() => setRecording(true)}>
       {recording ? captureLabel : formatShortcutChord(value)}
     </Button>

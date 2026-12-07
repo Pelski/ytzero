@@ -662,6 +662,7 @@ export function VideoCard({
       <div
         ref={cardRef}
         {...bind()}
+        data-remote-group
         className={`video-card${watched ? " video-card--watched" : ""}${searchResultLayout ? " video-card--search-result" : ""}${actionPreview ? ` video-card-action-preview${actionPreview.mode === "bar_always" ? " is-bar" : ""}` : ""}`}
         style={{
           transform: `translateX(${swipeX}px) ${cardTilt} ${cardFadeScale}`,
@@ -699,6 +700,7 @@ export function VideoCard({
           <Link
             to={videoHref}
             className="thumb-link"
+            data-remote-primary
             onClick={playFromLink}
             onDragStart={(e) => e.preventDefault()}
             aria-label={displayTitle}
@@ -838,7 +840,7 @@ export function VideoCard({
         {searchResultLayout ? (
           <div className="card-body">
             <Tooltip text={displayTitle} pos="top" delay={450} className="tooltip-wrap--block tooltip-wrap--title tooltip-wrap--card-title">
-              <Link to={videoHref} className="v-title" onClick={playFromLink}>{displayTitle}</Link>
+              <Link to={videoHref} className="v-title" data-remote-skip onClick={playFromLink}>{displayTitle}</Link>
             </Tooltip>
             {(video.views != null || publishedTime) && (
               <div className="v-search-meta">
@@ -875,7 +877,7 @@ export function VideoCard({
             )}
             <div className="card-info">
               <Tooltip text={displayTitle} pos="top" delay={450} className="tooltip-wrap--block tooltip-wrap--title tooltip-wrap--card-title">
-                <Link to={videoHref} className="v-title" onClick={playFromLink}>
+                <Link to={videoHref} className="v-title" data-remote-skip onClick={playFromLink}>
                   {displayTitle}
                 </Link>
               </Tooltip>

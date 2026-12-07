@@ -3,7 +3,8 @@ import { api } from "../../api";
 import { emit } from "../../events";
 import { useI18n, type I18nKey } from "../../i18n";
 import { DEFAULT_SHORTCUTS, resolveShortcutBindings, serializeShortcutBindings, SHORTCUT_ACTIONS, shortcutConflicts, type ShortcutAction, type ShortcutBindings, type ShortcutCategory } from "../../keyboardShortcuts";
-import { Button, Divider, SectionHeader, SettingRow, ShortcutInput } from "../ui";
+import { Button, Divider, SectionHeader, SettingRow, ShortcutInput, Switch } from "../ui";
+import { useRemoteNavigationEnabled } from "../../remoteNavigationMode";
 import "./KeyboardShortcutSettings.css";
 import { scheduleSettingWrite } from "../../settingsWriteQueue";
 
@@ -21,6 +22,7 @@ export function KeyboardShortcutSettings({ showToast }: { showToast: (message: s
   const { t } = useI18n();
   const [bindings, setBindings] = useState<ShortcutBindings>(DEFAULT_SHORTCUTS);
   const [ready, setReady] = useState(false);
+  const [remoteNavigation, setRemoteNavigation] = useRemoteNavigationEnabled();
   const conflicts = useMemo(() => shortcutConflicts(bindings), [bindings]);
   useEffect(() => { let active = true; api.settings().then(({ settings }) => { if (active) { setBindings(resolveShortcutBindings(settings.keyboard_shortcuts)); setReady(true); } }).catch(() => setReady(true)); return () => { active = false; }; }, []);
   const persist = (next: ShortcutBindings) => {
@@ -30,6 +32,9 @@ export function KeyboardShortcutSettings({ showToast }: { showToast: (message: s
   };
   return <div className="keyboard-shortcut-settings">
     <SectionHeader title={t("keyboardShortcuts")} description={t("keyboardShortcutsHint")} level={3} />
+    <SettingRow label={t("remoteNavigation")} description={t("remoteNavigationHint")}>
+      <Switch checked={remoteNavigation} onCheckedChange={setRemoteNavigation} ariaLabel={t("remoteNavigation")} />
+    </SettingRow>
     {(["playback", "subtitles", "general"] as const).map((category) => <div className="keyboard-shortcut-settings__group" key={category}>
       <Divider label={t(CATEGORY_KEYS[category])} className="keyboard-shortcut-settings__category" />
       {SHORTCUT_ACTIONS.filter(([, actionCategory]) => actionCategory === category).map(([action, , , defaultValue]) => <SettingRow key={action} label={t(ACTION_KEYS[action])} description={conflicts.has(action) ? t("shortcutConflict") : undefined} className={conflicts.has(action) ? "keyboard-shortcut-settings__conflict" : undefined}>

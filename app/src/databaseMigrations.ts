@@ -594,6 +594,22 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
     ],
   },
+  {
+    version: 121,
+    name: "download-rule-max-duration",
+    schemaHashes: {
+      "app/src/schema.sql": "e25fd93d4328f13fd40acb64ccac6e3e1119297cd678ced164217af7d5139d92",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {

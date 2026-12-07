@@ -78,7 +78,7 @@
   white-space: nowrap;
 }
 
-.time-section { margin-bottom: 8px; }
+.time-section { margin-bottom: 0; }
 .time-section-header {
   display: flex; align-items: center; gap: 8px;
   font-size: 14px; font-weight: 600; margin-bottom: 14px; color: var(--text-2);
@@ -140,7 +140,7 @@
 }
 
 /* ---------- continue watching ---------- */
-.continue-watching-section { margin-bottom: 24px; }
+.continue-watching-section { margin-bottom: 8px; }
 .continue-title {
   margin-top: 6px; font-size: 12px; font-weight: 500; line-height: 1.3;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;

@@ -6,4 +6,5 @@
 @import "./styles/reset.css" layer(reset);
 @import "./styles/typography.css" layer(base);
 @import "./styles/scrollbars.css" layer(base);
+@import "./styles/focus.css" layer(base);
 @import "./styles/utilities.css" layer(utilities);

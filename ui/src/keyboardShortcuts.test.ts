@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { DEFAULT_SHORTCUTS, parseShortcutOverrides, resolveShortcutBindings, serializeShortcutBindings, shortcutChordFromEvent, shortcutConflicts, shortcutMatches } from "./keyboardShortcuts";
+import { DEFAULT_SHORTCUTS, parseShortcutOverrides, resolveShortcutBindings, serializeShortcutBindings, shortcutChordFromEvent, shortcutConflicts, shortcutKeyboardEventInit, shortcutMatches } from "./keyboardShortcuts";
 
 const key = (code: string, modifiers: Partial<KeyboardEvent> = {}) => ({ code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...modifiers });
 
@@ -19,5 +19,13 @@ describe("keyboard shortcut settings", () => {
   test("reports collisions in the same player context", () => {
     expect(shortcutConflicts(DEFAULT_SHORTCUTS).size).toBe(0);
     expect(shortcutConflicts({ ...DEFAULT_SHORTCUTS, toggleMute: "KeyK" }).get("toggleMute")).toEqual(["togglePlay"]);
+  });
+  test("builds a synthetic key event that matches the chord it came from", () => {
+    for (const chord of ["KeyK", "ArrowLeft", "Shift+KeyP", "Alt+ArrowRight", "Space"]) {
+      expect(shortcutMatches(shortcutKeyboardEventInit(chord)! as ReturnType<typeof key>, chord)).toBe(true);
+    }
+    expect(shortcutKeyboardEventInit("KeyK")?.key).toBe("k");
+    expect(shortcutKeyboardEventInit(null)).toBe(null);
+    expect(shortcutKeyboardEventInit("Digit0-9")).toBe(null);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { type Video } from "../api";
 import AppRoutes from "../AppRoutes";
@@ -19,6 +19,8 @@ import { useNavigationActivity } from "./useNavigationActivity";
 import { usePluginRoutes } from "./usePluginRoutes";
 import { useProfileSession } from "./useProfileSession";
 import { useSidebarVisibility } from "./sidebarVisibility";
+import { useRemoteNavigationBindings } from "./RemoteNavigation";
+import { resolveShortcutBindings } from "../keyboardShortcuts";
 import { useI18n } from "../i18n";
 import { normalizeChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 import { createWatchRoutePreview } from "../pages/watchRuntime";
@@ -35,6 +37,7 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
   const { showToast, toast } = useAppToast();
 
   useSidebarVisibility(location.pathname);
+  useRemoteNavigationBindings(useMemo(() => resolveShortcutBindings(preferences.appSettings?.keyboard_shortcuts), [preferences.appSettings?.keyboard_shortcuts]));
 
   const play = useCallback((video: Video, playbackQueue?: PlaybackQueueContext) => navigate(
     `/watch/${video.video_id}`,
@@ -88,13 +91,14 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
               newCompletedDownloads={activity.newCompletedDownloads}
               onPlay={play}
             />
-            <main className="main">
+            <main className="main" data-remote-start>
               <div className="content">
                 <AppRoutes appIconColor={preferences.appIconColor} childStatus={profile.childStatus}
                   channelOpenSync={normalizeChannelOpenSyncMode(preferences.appSettings?.channel_open_sync)}
                   enabledPluginRoutes={plugins.enabledPluginRoutes}
                   feedSort={preferences.feedSort}
                   keepWatchedInFeed={preferences.appSettings?.keep_watched_in_feed === "1"}
+                  feedDayDividers={preferences.appSettings?.feed_day_dividers === "1"}
                   isAdmin={isAdmin}
                   onPlay={play}
                   profilePermissions={preferences.profilePermissions}

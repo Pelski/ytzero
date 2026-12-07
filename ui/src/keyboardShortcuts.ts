@@ -76,6 +76,19 @@ export function shortcutMatches(event: Pick<KeyboardEvent, "altKey" | "ctrlKey" 
   return eventChord === chord;
 }
 
+/**
+ * The synthetic `keydown` that triggers `chord`, so other input methods (the remote-control
+ * layer) can run a player action through the same handlers as the physical key.
+ */
+export function shortcutKeyboardEventInit(chord: string | null): KeyboardEventInit | null {
+  const normalized = chord ? normalizeShortcutChord(chord) : null;
+  if (!normalized || normalized.endsWith("Digit0-9")) return null;
+  const parts = normalized.split("+");
+  const code = parts[parts.length - 1];
+  const key = /^Key[A-Z]$/.test(code) ? code.slice(3).toLowerCase() : code === "Space" ? " " : code;
+  return { code, key, ctrlKey: parts.includes("Ctrl"), altKey: parts.includes("Alt"), shiftKey: parts.includes("Shift"), metaKey: parts.includes("Meta"), bubbles: true, cancelable: true };
+}
+
 export function shortcutActionMatches(action: ShortcutAction, event: Pick<KeyboardEvent, "altKey" | "ctrlKey" | "metaKey" | "shiftKey" | "code">, bindings: ShortcutBindings): boolean {
   return shortcutMatches(event, bindings[action]);
 }

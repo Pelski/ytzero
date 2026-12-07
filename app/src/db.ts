@@ -208,6 +208,7 @@ try { db.exec("ALTER TABLE downloads ADD COLUMN requested_quality TEXT CHECK (re
 try { db.exec("ALTER TABLE downloads ADD COLUMN automation_rule_id INTEGER"); } catch {}
 try { db.exec("ALTER TABLE downloads ADD COLUMN requested_by_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL"); } catch {}
 try { db.exec("ALTER TABLE download_rules ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE"); } catch {}
+try { db.exec("ALTER TABLE download_rules ADD COLUMN max_duration_seconds INTEGER NOT NULL DEFAULT 0"); } catch {}
 try { db.exec("ALTER TABLE videos ADD COLUMN chapters_fetched_at TEXT"); } catch {}
 try { db.exec("ALTER TABLE videos ADD COLUMN creators_fetched_at TEXT"); } catch {}
 try { db.exec("ALTER TABLE video_creators ADD COLUMN handle TEXT NOT NULL DEFAULT ''"); } catch {}
@@ -243,7 +244,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Portable per-profile additions shown in every playback-speed selector.
   player_speed_options: "[]",
   // Portable per-profile preference; browsers may still block autoplay.
-  watch_autoplay_on_load: "0",
+  // On by default: the watch page autoplayed before this became optional.
+  watch_autoplay_on_load: "1",
   keyboard_seek_seconds: "5", keyboard_shortcuts: '{"version":1,"bindings":{}}',
   // Browser-extension integration for enhancing the embedded YouTube iframe.
   // These are portable presentation preferences and contain no instance secrets.
@@ -282,6 +284,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Keep completed videos in the chronological feed. Watched state remains
   // independent from inbox/archive state; this only changes feed visibility.
   keep_watched_in_feed: "0",
+  // Day labels (today, yesterday, weekdays, earlier) between feed rows.
+  feed_day_dividers: "0",
   hide_live_from_feed: "0",
   // "More like this" on the watch page. Off keeps a session strictly to what the
   // viewer chose to open, with no suggested next thing.

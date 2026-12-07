@@ -209,7 +209,7 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
       if (!volumeControlRef.current?.contains(event.target as Node)) setVolumeOpen(false);
     };
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setVolumeOpen(false);
+      if (event.key === "Escape") { event.preventDefault(); setVolumeOpen(false); }
     };
     document.addEventListener("pointerdown", closeOnOutsidePointer, true);
     document.addEventListener("keydown", closeOnEscape);

@@ -528,6 +528,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "watch_autoplay_on_load", "1");
     setUserSetting(1, "feed_sort", "arrival");
     setUserSetting(1, "keep_watched_in_feed", "1");
+    setUserSetting(1, "feed_day_dividers", "1");
     setUserSetting(1, "youtube_title_language", "fr");
     setUserSetting(1, "player_hl", "profile");
     setUserSetting(1, "player_cc_lang", "fr");
@@ -558,8 +559,8 @@ describe("portable backup classification and restore", () => {
     setSetting("profile_admin_only_areas", '["channels","plugins"]');
     setSetting("timezone", "Europe/London");
     const ruleUuid = crypto.randomUUID();
-    db.prepare(`INSERT INTO download_rules(portable_uuid,user_id,name,source_mode,channel_ids_json,include_keywords_json,exclude_keywords_json,backfill_mode)
-      VALUES(?, 1, 'Portable downloads', 'selected', '["UCportable"]', '["episode"]', '["trailer"]', 'all')`).run(ruleUuid);
+    db.prepare(`INSERT INTO download_rules(portable_uuid,user_id,name,source_mode,channel_ids_json,include_keywords_json,exclude_keywords_json,backfill_mode,min_duration_seconds,max_duration_seconds)
+      VALUES(?, 1, 'Portable downloads', 'selected', '["UCportable"]', '["episode"]', '["trailer"]', 'all', 300, 1800)`).run(ruleUuid);
     const playlistUuid = crypto.randomUUID();
     const playlist = db.prepare("INSERT INTO user_playlists(name,user_id,portable_uuid,offline_policy,download_quality) VALUES('Portable playlist',1,?,'keep','1080') RETURNING id").get(playlistUuid) as { id: number };
     db.prepare("INSERT INTO user_playlist_videos(playlist_id,video_id,added_at,position) VALUES(?,'portable001','2024-02-03 04:05:06',7)").run(playlist.id);
@@ -577,10 +578,11 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(13);
+    expect(profileSettingsSection.schemaVersion).toBe(14);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.feed_day_dividers).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_hl).toBe("profile");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_cc_lang).toBe("fr");
@@ -606,6 +608,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "watch_autoplay_on_load", "0");
     setUserSetting(1, "feed_sort", "published");
     setUserSetting(1, "keep_watched_in_feed", "0");
+    setUserSetting(1, "feed_day_dividers", "0");
     setUserSetting(1, "youtube_title_language", "profile");
     setUserSetting(1, "player_hl", "en");
     setUserSetting(1, "player_cc_lang", "en");
@@ -654,6 +657,7 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "watch_autoplay_on_load")).toBe("1");
     expect(getUserSetting(1, "feed_sort")).toBe("arrival");
     expect(getUserSetting(1, "keep_watched_in_feed")).toBe("1");
+    expect(getUserSetting(1, "feed_day_dividers")).toBe("1");
     expect(getUserSetting(1, "youtube_title_language")).toBe("fr");
     expect(getUserSetting(1, "player_hl")).toBe("profile");
     expect(getUserSetting(1, "player_cc_lang")).toBe("fr");
@@ -703,7 +707,7 @@ describe("portable backup classification and restore", () => {
     expect((db.prepare("SELECT value FROM settings WHERE key='profile_admin_only_areas'").get() as { value: string }).value)
       .toBe("[]");
     expect(getSetting("timezone")).toBe("Europe/London");
-    expect(db.prepare("SELECT name, include_keywords_json, exclude_keywords_json FROM download_rules WHERE portable_uuid=?").get(ruleUuid)).toEqual({ name: "Portable downloads", include_keywords_json: '["episode"]', exclude_keywords_json: '["trailer"]' });
+    expect(db.prepare("SELECT name, include_keywords_json, exclude_keywords_json, min_duration_seconds, max_duration_seconds FROM download_rules WHERE portable_uuid=?").get(ruleUuid)).toEqual({ name: "Portable downloads", include_keywords_json: '["episode"]', exclude_keywords_json: '["trailer"]', min_duration_seconds: 300, max_duration_seconds: 1800 });
     expect((db.prepare("SELECT COUNT(*) AS n FROM download_rules WHERE portable_uuid=?").get(ruleUuid) as { n: number }).n).toBe(1);
     expect(db.prepare(`SELECT upv.added_at,upv.position FROM user_playlist_videos upv
       JOIN user_playlists up ON up.id=upv.playlist_id WHERE up.portable_uuid=? AND upv.video_id='portable001'`).get(playlistUuid))

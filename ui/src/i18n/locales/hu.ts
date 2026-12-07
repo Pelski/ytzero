@@ -5,6 +5,7 @@ import { feedBuilderMessages } from "./feedBuilder";
 import { clusterMessages } from "./cluster";
 import { notificationMessages } from "./notifications";
 import { tvPairingMessages } from "./tvPairing";
+import { remoteNavigationMessages } from "./remoteNavigation";
 import type { Locale } from "../types";
 
 export const hu: Locale = {
@@ -14,6 +15,7 @@ export const hu: Locale = {
     ...clusterMessages.hu,
     ...notificationMessages.hu,
     ...tvPairingMessages.hu,
+    ...remoteNavigationMessages.hu,
     navToday: "Kezdőlap",
     navSocial: "Közösség",
     navDiscovery: "Felfedezés",
