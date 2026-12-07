@@ -307,12 +307,19 @@ export default function FeedPage({
   const toggleShowAll = () => {
     setLoading(true);
     setPage(0);
-    setShowAll((s) => {
-      const next = !s;
-      if (next) sessionStorage.setItem("feedShowAll", "1");
-      else sessionStorage.removeItem("feedShowAll");
-      return next;
-    });
+    const next = !showAll;
+    setShowAll(next);
+    if (next) sessionStorage.setItem("feedShowAll", "1");
+    else {
+      sessionStorage.removeItem("feedShowAll");
+      // Hidden tags are only offered while everything is shown; a selection left on one would filter invisibly.
+      const hiddenIds = new Set(tags.filter((tag) => tag.hidden_from_filters).map((tag) => tag.id));
+      const visibleSelection = selectedTags.filter((id) => !hiddenIds.has(id));
+      if (visibleSelection.length !== selectedTags.length) {
+        setSelectedTags(visibleSelection);
+        sessionStorage.setItem("feedTags", JSON.stringify(visibleSelection));
+      }
+    }
   };
 
   const clearTags = () => {
@@ -467,7 +474,7 @@ export default function FeedPage({
       <ChildDownloadRequestBanner />
       <div className="toolbar" ref={hScrollWrapRef}>
         <TagFilterBar
-          tags={tags.filter((t) => !t.hidden_from_filters)}
+          tags={showAll ? tags : tags.filter((t) => !t.hidden_from_filters)}
           selected={selectedTags}
           onToggle={toggleTag}
           onClearAll={clearTags}
