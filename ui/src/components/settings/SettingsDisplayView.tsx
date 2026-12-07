@@ -66,6 +66,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     keepWatchedInFeed,
     feedDayDividers,
     toggleFeedDayDividers,
+    scheduledProgressPlacement,
+    changeScheduledProgressPlacement,
     language,
     load,
     membersOnlyVisibility,
@@ -291,6 +293,19 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
 
           <SettingRow label={t("feedDayDividers")} description={t("feedDayDividersHint")}>
             <Switch checked={feedDayDividers} onCheckedChange={toggleFeedDayDividers} />
+          </SettingRow>
+
+          <SettingRow label={t("scheduledProgressPlacement")} description={t("scheduledProgressPlacementHint")}>
+            <SelectMenu
+              label={t("scheduledProgressPlacement")}
+              value={scheduledProgressPlacement}
+              onChange={changeScheduledProgressPlacement}
+              options={[
+                { value: "scheduled", label: t("scheduledProgressScheduled") },
+                { value: "continue", label: t("scheduledProgressContinue") },
+                { value: "both", label: t("scheduledProgressBoth") },
+              ]}
+            />
           </SettingRow>
 
           <SettingRow label={t("membersOnlyVisibility")} description={t("membersOnlyVisibilityHint")}>

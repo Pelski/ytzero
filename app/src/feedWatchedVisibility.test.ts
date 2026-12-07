@@ -103,6 +103,28 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       }
     });
 
+    test("a started scheduled video joins Continue watching only when the profile places it there", async () => {
+      db.prepare("INSERT INTO videos(video_id,channel_id,title,is_short,published_at,is_unavailable) VALUES('queued-partial','UCfeed','Queued partial',0,'2099-01-10',0)").run();
+      db.prepare("INSERT INTO user_videos(user_id,video_id,status,watch_position,watch_duration) VALUES(1,'queued-partial','queued',120,600)").run();
+      db.prepare("INSERT INTO history(user_id,video_id,watched_at) VALUES(1,'queued-partial','2097-01-01')").run();
+      const ids = async () => ((await (await request("/in-progress")).json()) as { videos: Array<{ video_id: string }> }).videos.map((video) => video.video_id);
+      // Queue order is most recently watched first, so the older queued video follows inbox-partial.
+      const queue = () => resolveAdjacentPlaybackVideoId(1, "inbox-partial", { version: 1, kind: "in-progress" }, "newest");
+      db.prepare("INSERT INTO history(user_id,video_id,watched_at) VALUES(1,'inbox-partial','2098-01-01')").run();
+      try {
+        for (const [placement, listed] of [["scheduled", false], ["continue", true], ["both", true], ["unknown", false]] as const) {
+          setUserSetting(1, "scheduled_progress_placement", placement);
+          expect((await ids()).includes("queued-partial")).toBe(listed);
+          expect(await queue()).toBe(listed ? "queued-partial" : null);
+        }
+      } finally {
+        setUserSetting(1, "scheduled_progress_placement", "scheduled");
+        db.prepare("DELETE FROM history WHERE user_id=1 AND video_id IN ('queued-partial','inbox-partial')").run();
+        db.prepare("DELETE FROM user_videos WHERE user_id=1 AND video_id='queued-partial'").run();
+        db.prepare("DELETE FROM videos WHERE video_id='queued-partial'").run();
+      }
+    });
+
     test("hides watched videos by default", async () => {
       await keepWatched(false);
       expect(visibleIds()).toEqual(["inbox-later", "inbox-partial", "inbox-unwatched"]);

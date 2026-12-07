@@ -341,6 +341,13 @@ archive with no such capability restores with public sharing denied.
   Restore normalizes any value other than `1` to off. Schemas 1–13 remain
   readable: replace uses the disabled default when the key is absent, and merge
   retains the target's existing value.
+  `scheduled_progress_placement` is portable per-profile feed presentation
+  configuration in `profile.settings` schema v15: where a scheduled video that
+  was started but not finished is listed on the main feed — `scheduled` (the
+  Scheduled shelf only, the default and historical behaviour), `continue`
+  (Continue watching only) or `both`. Restore normalizes an unknown value to
+  `scheduled`. Schemas 1–14 remain readable: replace uses the `scheduled`
+  default when the key is absent, and merge retains the target's existing value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

@@ -3,6 +3,7 @@ import { childHidesLive } from "./childTime";
 import { feedSortSql, filterOnlySql, followedExists, followedPlaylistExists, profileVideoOwnershipExists, tagFilterSql } from "./feedQueryFragments";
 import { feedMaxAgeCutoff } from "./feedMaxAge";
 import { pluginEnabled } from "./plugins";
+import { normalizeScheduledProgressPlacement } from "../../shared/scheduledProgressPlacement";
 
 export { feedSortSql, filterOnlySql, followedExists, followedPlaylistExists, profileVideoOwnershipExists, tagFilterSql };
 
@@ -26,6 +27,14 @@ export type ShortsFeedMode = "disabled" | "0" | "selected" | "1";
 // feed and the cleanup view so "what a feed shows" stays one rule.
 export function keepsWatchedInFeed(userId: number): boolean {
   return getUserSetting(userId, "keep_watched_in_feed") === "1";
+}
+
+// Statuses the Continue watching shelf and its playback queue draw from. A started scheduled
+// video joins them unless the profile keeps it on the Scheduled shelf only.
+export function continueWatchingStatusSql(userId: number): string {
+  return normalizeScheduledProgressPlacement(getUserSetting(userId, "scheduled_progress_placement")) === "scheduled"
+    ? "COALESCE(uv.status, 'inbox') = 'inbox'"
+    : "COALESCE(uv.status, 'inbox') IN ('inbox', 'queued')";
 }
 
 export function shortsFeedMode(userId: number): ShortsFeedMode {

@@ -37,7 +37,7 @@ export const SETTING_PERMISSION_AREAS: Readonly<Record<string, ProfilePermission
   show_shorts: "feed", feed_max_age_value: "feed", feed_max_age_unit: "feed", keep_watched_in_feed: "feed",
   hide_live_from_feed: "feed", channel_posts_tab: "feed", channel_open_sync: "feed",
   hide_members_only_from_feed: "feed", hide_members_only_on_channel: "feed",
-  feed_sort: "feed", feed_day_dividers: "feed",
+  feed_sort: "feed", feed_day_dividers: "feed", scheduled_progress_placement: "feed",
   shorts_tab: "navigation", show_top_channels: "navigation", sidebar_nav: "navigation",
   // This only controls visibility of the profile's own monitoring shortcut.
   child_watching_monitor_enabled: "navigation",

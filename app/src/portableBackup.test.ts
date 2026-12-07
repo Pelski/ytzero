@@ -529,6 +529,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "feed_sort", "arrival");
     setUserSetting(1, "keep_watched_in_feed", "1");
     setUserSetting(1, "feed_day_dividers", "1");
+    setUserSetting(1, "scheduled_progress_placement", "both");
     setUserSetting(1, "youtube_title_language", "fr");
     setUserSetting(1, "player_hl", "profile");
     setUserSetting(1, "player_cc_lang", "fr");
@@ -578,11 +579,12 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(14);
+    expect(profileSettingsSection.schemaVersion).toBe(15);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.feed_day_dividers).toBe("1");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.scheduled_progress_placement).toBe("both");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_hl).toBe("profile");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_cc_lang).toBe("fr");
@@ -609,6 +611,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "feed_sort", "published");
     setUserSetting(1, "keep_watched_in_feed", "0");
     setUserSetting(1, "feed_day_dividers", "0");
+    setUserSetting(1, "scheduled_progress_placement", "scheduled");
     setUserSetting(1, "youtube_title_language", "profile");
     setUserSetting(1, "player_hl", "en");
     setUserSetting(1, "player_cc_lang", "en");
@@ -658,6 +661,7 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "feed_sort")).toBe("arrival");
     expect(getUserSetting(1, "keep_watched_in_feed")).toBe("1");
     expect(getUserSetting(1, "feed_day_dividers")).toBe("1");
+    expect(getUserSetting(1, "scheduled_progress_placement")).toBe("both");
     expect(getUserSetting(1, "youtube_title_language")).toBe("fr");
     expect(getUserSetting(1, "player_hl")).toBe("profile");
     expect(getUserSetting(1, "player_cc_lang")).toBe("fr");

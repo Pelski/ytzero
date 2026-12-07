@@ -300,6 +300,7 @@ export interface AppSettings {
   feed_max_age_unit: string;
   keep_watched_in_feed: string;
   feed_day_dividers: string;
+  scheduled_progress_placement: string;
   hide_live_from_feed: string;
   watch_show_related: string;
   watch_show_comments: WatchCommentsSetting;

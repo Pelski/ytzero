@@ -7,6 +7,7 @@ import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppV
 import { parseCustomPlaybackSpeeds } from "../../../shared/playbackSpeeds";
 import { normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
 import { normalizeChannelOpenSyncMode, type ChannelOpenSyncMode } from "../../../shared/channelSyncModes";
+import { normalizeScheduledProgressPlacement, type ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 import AuthSettings from "../components/AuthSettings";
 import { NAV_ITEMS, normalizeNav, parseNavConfig, type NavConfigEntry } from "../nav";
 import { img } from "../img";
@@ -183,6 +184,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [feedMaxAgeUnit, setFeedMaxAgeUnit] = useState<FeedMaxAgeUnit>("months");
   const [keepWatchedInFeed, setKeepWatchedInFeed] = useState(false);
   const [feedDayDividers, setFeedDayDividers] = useState(false);
+  const [scheduledProgressPlacement, setScheduledProgressPlacement] = useState<ScheduledProgressPlacement>("scheduled");
   const [feedAutoplayEnabled, setFeedAutoplayEnabled] = useState(false);
   const [feedAutoplayBehavior, setFeedAutoplayBehavior] = useState<"autoplay" | "prompt">("autoplay");
   const [feedAutoplayDirection, setFeedAutoplayDirection] = useState<"oldest" | "newest">("newest");
@@ -461,6 +463,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setFeedMaxAgeUnit(isFeedMaxAgeUnit(r.settings.feed_max_age_unit) ? r.settings.feed_max_age_unit : "off");
       setKeepWatchedInFeed(r.settings.keep_watched_in_feed === "1");
       setFeedDayDividers(r.settings.feed_day_dividers === "1");
+      setScheduledProgressPlacement(normalizeScheduledProgressPlacement(r.settings.scheduled_progress_placement));
       setFeedAutoplayEnabled(r.settings.feed_autoplay_enabled === "1");
       setFeedAutoplayBehavior(r.settings.feed_autoplay_behavior === "prompt" ? "prompt" : "autoplay");
       setFeedAutoplayDirection(r.settings.feed_autoplay_direction === "newest" ? "newest" : "oldest");
@@ -740,6 +743,19 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       showToast(t("displaySettingsSaved"));
     } catch (error) {
       setFeedDayDividers(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
+  };
+
+  const changeScheduledProgressPlacement = async (next: ScheduledProgressPlacement) => {
+    const previous = scheduledProgressPlacement;
+    setScheduledProgressPlacement(next);
+    try {
+      await api.updateSettings({ scheduled_progress_placement: next });
+      emit("feed-visibility-settings-changed");
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setScheduledProgressPlacement(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1300,6 +1316,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     keepWatchedInFeed,
     feedDayDividers,
     toggleFeedDayDividers,
+    scheduledProgressPlacement,
+    changeScheduledProgressPlacement,
     language,
     load,
     loadFollowedPlaylists,

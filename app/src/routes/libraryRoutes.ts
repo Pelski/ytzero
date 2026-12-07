@@ -7,7 +7,7 @@ import { cancelAutoDownloadIfUnwanted } from "../downloader";
 import { refreshDiscoveryInBackground } from "../plugins";
 import { searchYouTube } from "../youtube";
 import { searchQuerySuggestions } from "../searchSuggestions";
-import { feedSortSql, shortsUiVisibilitySql } from "../feedQuery";
+import { continueWatchingStatusSql, feedSortSql, shortsUiVisibilitySql } from "../feedQuery";
 import { buildCleanupWhere, countCleanupMatches, listCleanupVideoIds, snapshotUserVideoState, applyCleanupAction, restoreUserVideoState, saveBulkUndo, loadBulkUndo, clearBulkUndo, type CleanupFilter } from "../cleanup";
 import { videoSelect, type VideoRow } from "../videoRoutesSupport";
 
@@ -92,7 +92,7 @@ api.get("/in-progress", async (c) => {
       AND uv.watch_position >= 3
       AND COALESCE(uv.watched, 0) = 0
       AND CAST(uv.watch_position AS REAL) / uv.watch_duration < 0.92
-      AND COALESCE(uv.status, 'inbox') = 'inbox'
+      AND ${continueWatchingStatusSql(uid)}
       AND ${shortsUiVisibilitySql(uid)}
     ORDER BY lw.last_watched DESC
     LIMIT 20

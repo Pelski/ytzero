@@ -21,8 +21,16 @@ import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
 import { filterChannelsByTags } from "./feedChannelFilter";
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
 import { groupFeedByDay } from "./feedDayGroups";
+import type { ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 
 type AvatarChannel = Channel & { watch_count?: number; is_live?: number };
+
+/**
+ * Last Scheduled and Continue watching shelves seen in this app session. Returning to the feed
+ * shows them at once while a fresh request runs in the background. Switching profiles reloads
+ * the app, so the cache never carries one profile's shelves into another.
+ */
+const shelfCache: { queued: Video[] | null; inProgress: Video[] | null } = { queued: null, inProgress: null };
 type FeedSort = "published" | "arrival";
 
 const FEED_WEEKDAY_KEYS = [
@@ -140,6 +148,7 @@ export default function FeedPage({
   feedSort,
   keepWatchedInFeed,
   feedDayDividers,
+  scheduledProgressPlacement,
   showTopChannels,
 }: {
   onPlay: PlayVideo;
@@ -147,13 +156,16 @@ export default function FeedPage({
   feedSort: FeedSort;
   keepWatchedInFeed: boolean;
   feedDayDividers: boolean;
+  scheduledProgressPlacement: ScheduledProgressPlacement;
   showTopChannels: boolean;
 }) {
   const { t, timeZone } = useI18n();
   useDocumentTitle();
   const [videos, setVideos] = useState<Video[]>([]);
-  const [queued, setQueued] = useState<Video[]>([]);
-  const [inProgress, setInProgress] = useState<Video[]>([]);
+  const [queued, setQueued] = useState<Video[]>(() => shelfCache.queued ?? []);
+  const [inProgress, setInProgress] = useState<Video[]>(() => shelfCache.inProgress ?? []);
+  useEffect(() => { shelfCache.queued = queued; }, [queued]);
+  useEffect(() => { shelfCache.inProgress = inProgress; }, [inProgress]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [selectedTags, setSelectedTags] = useState<number[]>(() => {
     try { return JSON.parse(sessionStorage.getItem("feedTags") ?? "[]"); } catch { return []; }
@@ -420,10 +432,12 @@ export default function FeedPage({
     }).catch(console.error);
   };
 
-  // Time-based queued sections — only show videos that have unlocked.
+  // Time-based queued sections — only show videos that have unlocked. A started one moves to
+  // Continue watching instead when the profile lists it there only.
   const now = new Date();
+  const startedIds = scheduledProgressPlacement === "continue" ? new Set(inProgress.map((video) => video.video_id)) : null;
   const dueQueuedVideos = queued
-    .filter((v) => v.bucket && (!v.show_from || parseAppTimestamp(v.show_from) <= now))
+    .filter((v) => v.bucket && (!v.show_from || parseAppTimestamp(v.show_from) <= now) && !startedIds?.has(v.video_id))
     .sort((a, b) => {
       const bucketDiff = BUCKET_ORDER.indexOf(a.bucket!) - BUCKET_ORDER.indexOf(b.bucket!);
       if (bucketDiff !== 0) return bucketDiff;

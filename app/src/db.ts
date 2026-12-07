@@ -286,6 +286,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   keep_watched_in_feed: "0",
   // Day labels (today, yesterday, weekdays, earlier) between feed rows.
   feed_day_dividers: "0",
+  // Where a started scheduled video is listed: scheduled | continue | both.
+  scheduled_progress_placement: "scheduled",
   hide_live_from_feed: "0",
   // "More like this" on the watch page. Off keeps a session strictly to what the
   // viewer chose to open, with no suggested next thing.
