@@ -3,6 +3,8 @@
  * focusable elements of the active scope, Enter activates, and Back closes the topmost
  * overlay, leaves fullscreen or goes back in history. The rules live in `spatialNavigation.ts`
  * and `remoteNavigationPolicy.ts`; this file only reads the page and applies the result.
+ * A text field reached by navigation is armed (`data-remote-armed`): focused, but keys keep
+ * navigating until Enter starts editing; Escape while editing arms it again.
  *
  * Markup contract (all optional):
  * - `data-remote-focusable`  make a non-interactive element a stop (tabindex -1 is enough).
@@ -16,10 +18,9 @@
  * - `data-remote-close`      the control that closes a custom modal on Back.
  */
 import { shortcutKeyboardEventInit, type ShortcutAction, type ShortcutBindings } from "./keyboardShortcuts";
-import { classifyRemoteKey, remoteKeyApplies, reservedLetterCodes, resolveBack, resolveTextFieldKey } from "./remoteNavigationPolicy";
+import { classifyRemoteKey, remoteKeyApplies, reservedLetterCodes, resolveArmedFieldKey, resolveBack, resolveTextFieldKey } from "./remoteNavigationPolicy";
 import { readRemoteNavigationEnabled, subscribeRemoteNavigationEnabled } from "./remoteNavigationMode";
 import {
-  pickNearest,
   resolveGroupEntry,
   resolveGroupExit,
   resolveMove,
@@ -41,6 +42,8 @@ const LAZY_POLL_MS = 100;
 const NON_TEXT_INPUTS = new Set(["button", "submit", "reset", "checkbox", "radio", "range", "file", "color", "image", "hidden"]);
 const NATIVE_ACTIVATION = 'button, a[href], input, select, textarea, summary, [contenteditable=""], [contenteditable="true"]';
 const CLICKABLE_ROLES = '[data-remote-focusable], [role="button"], [role="link"], [role="menuitem"], [role="option"], [role="tab"], [role="switch"], [role="checkbox"], [role="radio"]';
+/** Marks a field that has focus from remote navigation but is not being typed into yet. */
+const ARMED_ATTRIBUTE = "data-remote-armed";
 
 export type RemoteNavigationHost = {
   /** Go back in history (-1) or to a path. */
@@ -130,6 +133,10 @@ function isEditing(element: Element | null): boolean {
   return element instanceof HTMLTextAreaElement || element instanceof HTMLSelectElement || element.isContentEditable;
 }
 
+function isArmed(element: Element | null): boolean {
+  return element instanceof HTMLElement && element.hasAttribute(ARMED_ATTRIBUTE);
+}
+
 function isSlider(element: Element): boolean {
   return (element instanceof HTMLInputElement && element.type === "range") || element.getAttribute("role") === "slider";
 }
@@ -169,8 +176,17 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
   const reserved = () => reservedLetterCodes(host.bindings(), playerPresent());
 
   const focusStop = (element: HTMLElement) => {
+    // A field reached by navigation only takes focus; Enter starts typing into it.
+    if (isEditing(element)) element.setAttribute(ARMED_ATTRIBUTE, "");
     element.focus({ preventScroll: true });
     element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  };
+
+  const startEditing = (field: Element) => {
+    field.removeAttribute(ARMED_ATTRIBUTE);
+    if (field instanceof HTMLSelectElement) {
+      try { field.showPicker(); } catch { /* the picker needs a user gesture some browsers do not grant; arrows still change the value */ }
+    }
   };
 
   const dispatchAction = (action: ShortcutAction, target: Element): boolean => {
@@ -232,18 +248,6 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
     else if (origin !== document.body) void continueBeyondEdge(direction, origin, mine);
   };
 
-  /** Escape out of a field: focus the nearest stop (the search button next to the box), else just blur. */
-  const leaveTextField = (element: HTMLElement) => {
-    const shot = snapshot();
-    const id = shot.ids.get(element);
-    const rect = shot.items.find((candidate) => candidate.id === id)?.rect ?? element.getBoundingClientRect();
-    const scope = topmostLayer(shot.openLayers);
-    const pool = shot.items.filter((candidate) => candidate.layer === scope && candidate.id !== id && (!candidate.group || candidate.primary));
-    const target = shot.elements.get(pickNearest(rect, pool)?.id ?? "");
-    if (target) focusStop(target);
-    else element.blur();
-  };
-
   const enterOrLeaveGroup = () => {
     const shot = snapshot();
     const current = activeStop(shot);
@@ -276,14 +280,35 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
     move(direction);
   };
 
+  /** Back on an armed field is a navigation key; its native default (deleting text) was prevented on purpose. */
+  let armedBack = false;
+
   const onKeyDownCapture = (event: KeyboardEvent) => {
     if (!event.isTrusted || event.isComposing) return;
     token += 1;
+    armedBack = false;
     layerOpenAtKeyDown = snapshot().openLayers.length > 0;
     if (event.defaultPrevented) return;
     const target = document.activeElement ?? document.body;
     const key = classifyRemoteKey(event, reserved());
-    if (!remoteKeyApplies(key, isEditing(target)) || nativeKeysRegion()) return;
+    if (isArmed(target) && !nativeKeysRegion()) {
+      const printable = event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey;
+      const action = resolveArmedFieldKey(key, printable);
+      if (action === "native") return;
+      if (action === "block") { event.preventDefault(); return; }
+      if (action === "edit") {
+        event.preventDefault();
+        event.stopPropagation();
+        startEditing(target);
+        return;
+      }
+      if (key?.type === "back") {
+        event.preventDefault();
+        armedBack = true;
+        return;
+      }
+    }
+    if (!remoteKeyApplies(key, isEditing(target) && !isArmed(target)) || nativeKeysRegion()) return;
 
     if (key.type === "direction") handleDirection(event, key.direction, key.letter, target);
     else if (key.type === "options") {
@@ -300,20 +325,21 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
   const onKeyDown = (event: KeyboardEvent) => {
     if (!event.isTrusted || event.isComposing) return;
     const target = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    if (isEditing(target)) {
-      // Typing owns the keyboard; Escape is the one way out, after the field's own handlers ran.
-      if (target?.isConnected && resolveTextFieldKey(event.key, event.defaultPrevented) === "leave") {
+    if (isEditing(target) && !isArmed(target)) {
+      // Typing owns the keyboard; Escape stops editing, after the field's own handlers ran, and arms the field.
+      if (target?.isConnected && resolveTextFieldKey(event.key, event.defaultPrevented) === "arm") {
         event.preventDefault();
-        leaveTextField(target);
+        target.setAttribute(ARMED_ATTRIBUTE, "");
       }
       return;
     }
     const key = classifyRemoteKey(event);
     if (!key || nativeKeysRegion()) return;
+    const prevented = event.defaultPrevented && !armedBack;
 
     if (key.type === "back") {
-      if (event.key === "Escape" && layerOpenAtKeyDown) { if (!event.defaultPrevented) closeTopLayer(); return; }
-      let handled = event.defaultPrevented;
+      if (event.key === "Escape" && layerOpenAtKeyDown) { if (!prevented) closeTopLayer(); return; }
+      let handled = prevented;
       if (layerOpenAtKeyDown) {
         event.preventDefault();
         (target ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
@@ -334,7 +360,7 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
       else if (action === "exit-fullscreen") void document.exitFullscreen?.();
       else if (action === "history-back") host.navigate(-1);
       else host.navigate("/");
-    } else if (key.type === "activate" && target && !event.defaultPrevented) {
+    } else if (key.type === "activate" && target && !prevented) {
       const native = target.matches(NATIVE_ACTIVATION);
       const checkable = target instanceof HTMLInputElement && (target.type === "checkbox" || target.type === "radio");
       const link = target instanceof HTMLAnchorElement && event.key === " ";
@@ -345,6 +371,14 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
     }
   };
 
+  /** Arming lasts while the field keeps focus; a pointer press on it starts typing as usual. */
+  const onFocusIn = (event: FocusEvent) => {
+    for (const field of document.querySelectorAll(`[${ARMED_ATTRIBUTE}]`)) if (field !== event.target) field.removeAttribute(ARMED_ATTRIBUTE);
+  };
+  const onPointerDown = (event: PointerEvent) => {
+    if (event.target instanceof Element) event.target.closest(`[${ARMED_ATTRIBUTE}]`)?.removeAttribute(ARMED_ATTRIBUTE);
+  };
+
   /** Handlers exist only while the preference is on, so switching it off restores stock behaviour exactly. */
   let detach: (() => void) | null = null;
   const apply = () => {
@@ -352,10 +386,15 @@ export function startRemoteNavigation(host: RemoteNavigationHost): () => void {
     if (enabled && !detach) {
       window.addEventListener("keydown", onKeyDownCapture, true);
       window.addEventListener("keydown", onKeyDown);
+      document.addEventListener("focusin", onFocusIn);
+      document.addEventListener("pointerdown", onPointerDown, true);
       document.documentElement.dataset.remoteNav = "on";
       detach = () => {
         window.removeEventListener("keydown", onKeyDownCapture, true);
         window.removeEventListener("keydown", onKeyDown);
+        document.removeEventListener("focusin", onFocusIn);
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        for (const field of document.querySelectorAll(`[${ARMED_ATTRIBUTE}]`)) field.removeAttribute(ARMED_ATTRIBUTE);
         delete document.documentElement.dataset.remoteNav;
       };
     } else if (!enabled && detach) {

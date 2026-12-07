@@ -8,6 +8,11 @@ html[data-remote-nav="on"] :focus-visible {
   scroll-margin: 120px 40px;
 }
 
+/* A field reached by navigation is selected, not being typed into, until Enter. */
+html[data-remote-nav="on"] [data-remote-armed] {
+  caret-color: transparent;
+}
+
 /* Stops that fill clipped containers draw the ring inside. */
 html[data-remote-nav="on"] [data-remote-player]:focus-visible {
   outline-offset: -5px !important;

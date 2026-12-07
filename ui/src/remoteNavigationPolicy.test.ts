@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { DEFAULT_SHORTCUTS, resolveShortcutBindings } from "./keyboardShortcuts";
-import { classifyRemoteKey, remoteKeyApplies, reservedLetterCodes, resolveBack, resolveTextFieldKey, type BackContext } from "./remoteNavigationPolicy";
+import { classifyRemoteKey, remoteKeyApplies, reservedLetterCodes, resolveArmedFieldKey, resolveBack, resolveTextFieldKey, type BackContext } from "./remoteNavigationPolicy";
 
 const press = (key: string, code = key, modifiers: Partial<Record<"altKey" | "ctrlKey" | "metaKey" | "shiftKey", boolean>> = {}) =>
   ({ key, code, altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...modifiers });
@@ -69,12 +69,39 @@ describe("text fields keep the keyboard", () => {
     expect(remoteKeyApplies(classifyRemoteKey(press("q", "KeyQ")), false)).toBe(false);
   });
 
-  test("only Escape leaves a field, and only when the field did not use it itself", () => {
-    expect(resolveTextFieldKey("Escape", false)).toBe("leave");
+  test("only Escape stops editing, and only when the field did not use it itself", () => {
+    expect(resolveTextFieldKey("Escape", false)).toBe("arm");
     expect(resolveTextFieldKey("Escape", true)).toBe("native");
     for (const key of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backspace", "Enter", " ", "w", "a", "s", "d", "Tab"]) {
       expect(resolveTextFieldKey(key, false)).toBe("native");
     }
+  });
+});
+
+describe("armed fields wait for Enter", () => {
+  const armed = (key: string, code = key, reserved: ReadonlySet<string> = new Set()) =>
+    resolveArmedFieldKey(classifyRemoteKey(press(key, code), reserved), key.length === 1);
+
+  test("Enter and Space start editing", () => {
+    expect(armed("Enter")).toBe("edit");
+    expect(armed(" ", "Space")).toBe("edit");
+  });
+
+  test("arrows, WASD and Back keep navigating instead of editing the text", () => {
+    for (const [key, code] of [["ArrowDown", "ArrowDown"], ["ArrowLeft", "ArrowLeft"], ["w", "KeyW"], ["d", "KeyD"], ["Backspace", "Backspace"], ["Escape", "Escape"]]) {
+      expect(armed(key, code)).toBe("remote");
+    }
+  });
+
+  test("other printable keys, including a reserved shortcut letter, type nothing", () => {
+    expect(armed("q", "KeyQ")).toBe("block");
+    expect(armed("7", "Digit7")).toBe("block");
+    expect(armed("s", "KeyS", new Set(["KeyS"]))).toBe("block");
+  });
+
+  test("non-printable keys such as Tab stay native", () => {
+    expect(armed("Tab")).toBe("native");
+    expect(armed("Home")).toBe("native");
   });
 });
 

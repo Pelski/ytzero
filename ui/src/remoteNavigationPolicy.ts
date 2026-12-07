@@ -54,13 +54,27 @@ export function remoteKeyApplies(key: RemoteKey | null, editing: boolean): key i
 }
 
 /**
- * Fields that take typed input (text-like inputs, textarea, select, contenteditable) own the
- * keyboard: arrows, WASD, Backspace, Enter, Space and the rest keep their native behaviour and
- * remote navigation never captures them. The only way out is Escape (or Tab, which is native);
- * Escape runs after the field's own handlers, so a search box first closes its suggestions.
+ * While a field is being edited (text-like inputs, textarea, select, contenteditable) it owns the
+ * keyboard: arrows, WASD, Backspace, Enter, Space and the rest keep their native behaviour. Escape
+ * stops editing and leaves the field armed (focused, navigable); it runs after the field's own
+ * handlers, so a search box first closes its suggestions.
  */
-export function resolveTextFieldKey(key: string, handledByField: boolean): "native" | "leave" {
-  return key === "Escape" && !handledByField ? "leave" : "native";
+export function resolveTextFieldKey(key: string, handledByField: boolean): "native" | "arm" {
+  return key === "Escape" && !handledByField ? "arm" : "native";
+}
+
+export type ArmedFieldAction = "edit" | "remote" | "block" | "native";
+
+/**
+ * A field reached by remote navigation is armed: it is focused, but typing has not started.
+ * Enter or Space starts editing, remote keys keep navigating (Back goes back rather than
+ * deleting a character), other printable keys are swallowed so nothing is typed by accident,
+ * and the rest (Tab, Home, …) stay native.
+ */
+export function resolveArmedFieldKey(key: RemoteKey | null, printable: boolean): ArmedFieldAction {
+  if (key?.type === "activate") return "edit";
+  if (key) return "remote";
+  return printable ? "block" : "native";
 }
 
 export type BackContext = {

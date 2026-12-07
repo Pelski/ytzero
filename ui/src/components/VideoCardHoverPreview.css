@@ -12,7 +12,8 @@
 .video-card-hover-preview.is-ready { opacity: 1; }
 
 .video-card-hover-preview__open-video {
-  bottom: 59px;
+  /* Ends where the controls bar starts: 4px top padding + 34px button + 3px bottom. */
+  bottom: 41px;
   cursor: pointer;
   left: 0;
   position: absolute;
@@ -36,13 +37,25 @@
 
 .video-card-hover-preview__controls {
   align-items: center;
-  background: linear-gradient(to top, rgb(0 0 0 / 85%), rgb(0 0 0 / 40%) 60%, transparent);
+  background: linear-gradient(to top, rgb(0 0 0 / 85%), rgb(0 0 0 / 55%));
   bottom: 0;
   display: flex;
   gap: 8px;
   left: 0;
-  padding: 18px 8px 7px;
+  padding: 4px 8px 3px;
   pointer-events: auto;
+  position: absolute;
+  right: 0;
+}
+
+/* The fade above the bar stays visual only, so the click and gesture area keeps that space. */
+.video-card-hover-preview__controls::before {
+  background: linear-gradient(to top, rgb(0 0 0 / 55%), transparent);
+  bottom: 100%;
+  content: "";
+  height: 18px;
+  left: 0;
+  pointer-events: none;
   position: absolute;
   right: 0;
 }
