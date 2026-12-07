@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import "./UserPlaylistPage.css";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Download, Edit3, Gauge, ListFilter, MoreHorizontal, Save, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Download, Edit3, Gauge, GripVertical, ListFilter, MoreHorizontal, Save, Trash2, X } from "lucide-react";
 import { api, type DownloadQuality, type UserPlaylist, type Video } from "../api";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
@@ -40,6 +40,11 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
   const [settingsView, setSettingsView] = useState<"root" | "sort" | "downloads" | "download-quality">("root");
   const [offlinePolicyPending, setOfflinePolicyPending] = useState(false);
   const [downloadQualityPending, setDownloadQualityPending] = useState(false);
+  const [sortSaving, setSortSaving] = useState(false);
+  const [sortFeedback, setSortFeedback] = useState("");
+  const dragCleanup = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => dragCleanup.current?.(), [playlistId]);
 
   const load = useCallback(async () => {
     if (!playlistId) return;
@@ -50,15 +55,80 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
       setVideos(r.videos);
       setName(r.playlist.name);
       setIcon(r.playlist.icon);
-      setLoading(false);
     } catch (error) {
       console.error(error);
+    } finally {
+      setLoading(false);
     }
   }, [playlistId, sort]);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  const persistOrder = async (ordered: Video[]) => {
+    setSortSaving(true);
+    setSortFeedback("");
+    try {
+      await api.reorderUserPlaylist(playlistId, ordered.map((video) => video.video_id));
+      await load();
+    } catch {
+      await load();
+      setSortFeedback(t("playlistSortSaveFailed"));
+    } finally {
+      setSortSaving(false);
+    }
+  };
+
+  const moveVideo = (index: number, direction: -1 | 1) => {
+    const destination = index + direction;
+    if (destination < 0 || destination >= videos.length || sortSaving) return;
+    const reordered = [...videos];
+    [reordered[index], reordered[destination]] = [reordered[destination], reordered[index]];
+    setVideos(reordered);
+    void persistOrder(reordered);
+  };
+
+  const beginDrag = (event: ReactPointerEvent<HTMLButtonElement>, videoId: string) => {
+    if (event.button !== 0 || loading || sortSaving || dragCleanup.current) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const pointerId = event.pointerId;
+    const original = videos;
+    let ordered = videos;
+    const cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", finish);
+      window.removeEventListener("pointercancel", cancel);
+      dragCleanup.current = null;
+    };
+    const move = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== pointerId) return;
+      const target = document.elementFromPoint(pointer.clientX, pointer.clientY)?.closest<HTMLElement>("[data-playlist-video-id]");
+      const targetId = target?.dataset.playlistVideoId;
+      const from = ordered.findIndex((video) => video.video_id === videoId);
+      const to = ordered.findIndex((video) => video.video_id === targetId);
+      if (from < 0 || to < 0 || from === to) return;
+      ordered = [...ordered];
+      const [dragged] = ordered.splice(from, 1);
+      ordered.splice(to, 0, dragged);
+      setVideos(ordered);
+    };
+    const finish = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== pointerId) return;
+      cleanup();
+      if (ordered !== original) void persistOrder(ordered);
+    };
+    const cancel = (pointer: PointerEvent) => {
+      if (pointer.pointerId !== pointerId) return;
+      cleanup();
+      setVideos(original);
+    };
+    dragCleanup.current = cleanup;
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", finish);
+    window.addEventListener("pointercancel", cancel);
+  };
 
   const save = async () => {
     if (!playlist || !name.trim()) return;
@@ -212,7 +282,12 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
   >
     <Menu>
       {downloadMenuItem}
-      {!editing && <MenuItem icon={<Edit3 />} onClick={() => { setActionsOpen(false); setEditing(true); }}>{t("edit")}</MenuItem>}
+      {!editing && <MenuItem icon={<Edit3 />} onClick={() => {
+        setActionsOpen(false);
+        setLoading(true);
+        setSearchParams((params) => { const next = new URLSearchParams(params); next.set("sort", "playlist-order"); return next; }, { replace: true });
+        setEditing(true);
+      }}>{t("edit")}</MenuItem>}
       {(downloadMenuItem !== null || !editing) && <MenuSeparator />}
       <Popconfirm
         triggerClassName="ui-menu__popover-trigger"
@@ -232,8 +307,8 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
             <div className="playlist-edit-row">
               <PlaylistIconPicker value={icon} onChange={setIcon} />
               <Input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === "Enter" && save()} />
-              <Button variant="primary" leadingIcon={<Save />} onClick={save}>{t("save")}</Button>
-              <IconButton label={t("cancel")} icon={<X />} onClick={() => setEditing(false)} />
+              <Button variant="primary" leadingIcon={<Save />} disabled={sortSaving} onClick={save}>{t("save")}</Button>
+              <IconButton label={t("cancel")} icon={<X />} disabled={sortSaving} onClick={() => setEditing(false)} />
             </div>
           </div>
           <div className="playlist-actions">
@@ -241,6 +316,7 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
             <PublicShareControl resourceType="user_playlist" resourceId={playlist.id} />
             {playlistSettingsAction}
             {downloadFeedback && <LocalToast>{downloadFeedback}</LocalToast>}
+            {sortFeedback && <LocalToast variant="danger">{sortFeedback}</LocalToast>}
             {moreActions}
           </div>
         </div>
@@ -254,6 +330,7 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
             <PublicShareControl resourceType="user_playlist" resourceId={playlist.id} />
             {playlistSettingsAction}
             {downloadFeedback && <LocalToast>{downloadFeedback}</LocalToast>}
+            {sortFeedback && <LocalToast variant="danger">{sortFeedback}</LocalToast>}
             {moreActions}
           </>}
         />
@@ -265,15 +342,24 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
         <EmptyState art={<EmptyArt scene="playlistEmpty" />} title={t("playlistIsEmpty")} description={t("playlistIsEmptyHint")} />
       ) : (
         <div className="video-grid video-grid--sm">
-          {videos.map((v) => (
-            <VideoCard
-              key={v.video_id}
-              video={v}
-              onPlay={playPlaylistVideo}
-              onChanged={load}
-              keepAfter={STATE_ONLY_FEEDBACK}
-              onRemoveFromPlaylist={(videoId) => api.removeVideoFromUserPlaylist(playlist.id, videoId)}
-            />
+          {videos.map((v, index) => (
+            <div key={v.video_id} className="playlist-order-card" data-playlist-video-id={v.video_id}>
+              {editing && <div className="playlist-order-controls">
+                <IconButton size="sm" variant="ghost" icon={<ChevronUp />} label={t("moveUp")} disabled={loading || sortSaving || index === 0} onClick={() => moveVideo(index, -1)} />
+                <IconButton size="sm" variant="ghost" icon={<GripVertical />} label={t("playlistSortOrder")} disabled={loading || sortSaving} onPointerDown={(event) => beginDrag(event, v.video_id)} />
+                <IconButton size="sm" variant="ghost" icon={<ChevronDown />} label={t("moveDown")} disabled={loading || sortSaving || index === videos.length - 1} onClick={() => moveVideo(index, 1)} />
+              </div>}
+              <VideoCard
+                video={v}
+                onPlay={playPlaylistVideo}
+                onChanged={load}
+                keepAfter={STATE_ONLY_FEEDBACK}
+                onRemoveFromPlaylist={async (videoId) => {
+                  await api.removeVideoFromUserPlaylist(playlist.id, videoId);
+                  emit("playlists-changed");
+                }}
+              />
+            </div>
           ))}
         </div>
       )}

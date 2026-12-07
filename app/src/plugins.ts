@@ -23,6 +23,7 @@ import {
   DISCOVERY_SETTINGS,
   NOTIFICATION_PROVIDER_SETTINGS,
   PLUGINS,
+  SEARCH_SUGGEST_SETTINGS,
   PLUGIN_TEXT,
   SOCIAL_SETTINGS,
   TUBE_ARCHIVIST_SETTINGS,
@@ -109,6 +110,7 @@ export async function setPluginEnabled(id: string, enabled: boolean, options: { 
 }
 function settingDefs(pluginId: string): PluginSettingSource[] {
   if (pluginId === "discovery") return DISCOVERY_SETTINGS;
+  if (pluginId === "search-suggest") return SEARCH_SUGGEST_SETTINGS;
   if (pluginId === "social") return SOCIAL_SETTINGS;
   if (pluginId === "tubearchivist") return TUBE_ARCHIVIST_SETTINGS;
   if (pluginId === "notifications") return NOTIFICATION_PROVIDER_SETTINGS;
@@ -319,6 +321,21 @@ export const PLUGIN_BACKUP_ADAPTERS: readonly PortablePluginBackupAdapter[] = [
           ON CONFLICT(plugin_id,user_id,key) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at
         `).run(userId, skinTone);
       }
+    },
+  },
+  {
+    id: "search-suggest",
+    scope: "profile",
+    schemaVersion: 1,
+    async export(userId) {
+      return { settings: (await getPluginSettings(userId, "search-suggest")).settings };
+    },
+    async restore(userId, value) {
+      const input = value && typeof value === "object" ? value as { settings?: Record<string, unknown> } : {};
+      await setPluginSettings(userId, "search-suggest", {
+        language: input.settings?.language,
+        limit: input.settings?.limit,
+      });
     },
   },
   {

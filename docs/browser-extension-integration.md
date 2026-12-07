@@ -325,6 +325,16 @@ emit a matching `command-result`. Supported commands are `play`, `pause`,
 `request-state`. YT Zero rejects unclaimed commands immediately and claimed
 commands without a result after five seconds.
 
+`set-caption-size` carries `{ pixels: number }` (12–48), matching the extension
+validator. Do not send `size`, which would silently restore the default size.
+
+Player media and iframe surfaces use `aria-label` for accessible names and
+suppress native `title` tooltips, including attributes restored by the iframe
+API after readiness. Surface double-click cancels the pending single-click
+transport action before toggling fullscreen; touch double-tap retains seeking.
+The application caption fallback keeps the captions module loaded when turning
+tracks off and applies pending language selection when its API becomes ready.
+
 The per-video `playback` context exposes `keyboardShortcuts`, a complete map of
 stable action identifiers to normalized
 `KeyboardEvent.code` chords (or `null` for disabled actions). The iframe must use

@@ -1,7 +1,7 @@
 import type { Channel, ChannelSyncJob } from "./api";
 
-export function channelCanSync(channel: Pick<Channel, "manual_status">): boolean {
-  return (channel.manual_status ?? "active") === "active";
+export function channelCanSync(channel: Pick<Channel, "manual_status" | "channel_id">): boolean {
+  return !channel.channel_id.startsWith("local:") && (channel.manual_status ?? "active") === "active";
 }
 
 export function isChannelSyncRateLimitMessage(message: string | undefined): boolean {

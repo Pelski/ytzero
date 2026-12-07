@@ -90,7 +90,7 @@ export function registerUserPlaylistRoutes(
         await database.prepare("INSERT INTO user_playlist_videos (playlist_id, video_id, position) VALUES (?, ?, ?)").run(row.id, videoId, position);
       }
       return row;
-    });
+    })();
     refreshDiscoveryInBackground(uid);
     return c.json({ playlist });
   });
@@ -179,13 +179,40 @@ export function registerUserPlaylistRoutes(
     return c.json({ ok: true });
   });
 
+  api.put("/playlists/:id/videos/order", async (c) => {
+    const uid = currentUserId(c);
+    const body = await c.req.json().catch(() => ({})) as { video_ids?: unknown };
+    if (!Array.isArray(body.video_ids) || body.video_ids.some((videoId) => typeof videoId !== "string" || !validYouTubeVideoId(videoId))
+      || new Set(body.video_ids).size !== body.video_ids.length) {
+      return c.json({ error: "invalid video ids" }, 400);
+    }
+    const playlistId = Number(c.req.param("id"));
+    const result = await database.transaction(async () => {
+      const lock = database.engine === "postgres" ? " FOR UPDATE" : "";
+      if (!await database.prepare(`SELECT 1 FROM user_playlists WHERE id=? AND user_id=?${lock}`).get(playlistId, uid)) return null;
+      const current = await database.prepare("SELECT video_id FROM user_playlist_videos WHERE playlist_id=? ORDER BY position, added_at, video_id")
+        .all(playlistId) as Array<{ video_id: string }>;
+      const members = new Set(current.map((row) => row.video_id));
+      // A stale editor may name a video removed elsewhere; never resurrect it.
+      const named = (body.video_ids as string[]).filter((id) => members.has(id));
+      const namedSet = new Set(named);
+      const ordered = [...named, ...current.map((row) => row.video_id).filter((id) => !namedSet.has(id))];
+      for (const [position, videoId] of ordered.entries()) {
+        await database.prepare("UPDATE user_playlist_videos SET position=? WHERE playlist_id=? AND video_id=?").run(position, playlistId, videoId);
+      }
+      return ordered;
+    })();
+    if (!result) return c.json({ error: "not found" }, 404);
+    return c.json({ video_ids: result });
+  });
+
   api.delete("/playlists/:id/videos/:videoId", async (c) => {
     const uid = currentUserId(c);
     if (!await ownsPlaylist(uid, c.req.param("id"))) return c.json({ error: "not found" }, 404);
     await database.transaction(async () => {
       await database.prepare("DELETE FROM user_playlist_videos WHERE playlist_id = ? AND video_id = ?").run(c.req.param("id"), c.req.param("videoId"));
       await database.prepare("DELETE FROM user_playlist_download_protections WHERE playlist_id = ? AND video_id = ?").run(c.req.param("id"), c.req.param("videoId"));
-    });
+    })();
     refreshDiscoveryInBackground(uid);
     return c.json({ ok: true });
   });

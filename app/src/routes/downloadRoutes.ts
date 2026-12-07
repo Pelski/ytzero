@@ -6,9 +6,9 @@ import { database } from "../database";
 import { getUserSetting } from "../db";
 import { childLocalOnly, isChildUser } from "../childTime";
 import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
-import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listSubtitleFiles, liveStreamEnabled, prioritizeDownload, removeDownload, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
+import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, fetchSubtitleSidecars, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listSubtitleFiles, liveStreamEnabled, prioritizeDownload, removeDownload, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
 import { createDownloadRule, deleteDownloadRule, DownloadRuleValidationError, listDownloadRules, previewDownloadRule, updateDownloadRule, type DownloadRuleInput } from "../downloadRules";
-import { availableSubtitlesForVideo, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
+import { availableSubtitlesForVideo, invalidateSubtitleAvailability, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
 import { subtitleLanguageLabel } from "../subtitleLanguages";
 import { fetchSubtitleUpstream, proxySubtitleResponse } from "../subtitleUpstream";
 import { configuredTimeZone } from "../timeZone";
@@ -20,8 +20,10 @@ import { registerLiveVideoRoutes } from "./liveVideoRoutes";
 import { registerYtdlpUpdateRoutes } from "./ytdlpUpdateRoutes";
 import { ytdlpUpdateChannel, ytdlpUpdateIntervalDays } from "../ytdlpUpdater";
 import { ensureOnDemandVideo, OnDemandVideoImportError } from "../onDemandVideoImport";
+import { isLocalChannelId } from "../localChannels";
 import type { DownloadQuality } from "../downloadSettings";
 import { invalidateYouTubeCookieHealth, youtubeCookieHealth } from "../youtubeCookieJar";
+import { resolvePlaybackLanguage } from "../../../shared/uiLanguages";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
@@ -234,6 +236,7 @@ api.post("/videos/:id/download", async (c) => {
   const uid = currentUserId(c);
   if (!await profileDownloadsEnabled(uid)) return c.json({ error: "downloads disabled" }, 409);
   const id = c.req.param("id");
+  if (isLocalChannelId(id)) return c.json({ error: "folder-backed media cannot be downloaded" }, 409);
   try {
     await ensureOnDemandVideo(id, uid);
   } catch (error) {
@@ -426,18 +429,20 @@ async function subtitlePreferences(userId: number, videoId: string): Promise<str
     FROM videos v LEFT JOIN user_channels uc ON uc.channel_id=v.channel_id AND uc.user_id=?
     WHERE v.video_id=?
   `).get(userId, videoId) as { caption_mode: string | null; caption_language: string | null } | null;
-  return [...new Set([
-    getUserSetting(userId, "player_cc_lang"),
-    getUserSetting(userId, "player_hl"),
+  const preferences = [
+    resolvePlaybackLanguage(getUserSetting(userId, "player_cc_lang"), getUserSetting(userId, "language")),
+    resolvePlaybackLanguage(getUserSetting(userId, "player_hl"), getUserSetting(userId, "language")),
     ...String(settings.sub_langs ?? "").split(",").map((language) => language.trim()),
     row?.caption_mode === "language" ? row.caption_language : null,
-  ].filter((language): language is string => typeof language === "string" && language.length > 0))];
+  ].filter((language): language is string => typeof language === "string" && language.length > 0);
+  return [...new Set(preferences.flatMap((language) => [language, language.split("-")[0]]))];
 }
 
 api.get("/videos/:id/subtitles", async (c) => {
   const uid = currentUserId(c);
   const videoId = c.req.param("id");
   if (!validYouTubeVideoId(videoId) || !await videoExistsStmt.get(videoId)) return c.json({ error: "not found" }, 404);
+  if (c.req.query("refresh") === "1") invalidateSubtitleAvailability(uid, videoId);
   const tubeArchivist = await tubeArchivistSubtitleList(videoId) ?? [];
   const local = await getDownload(uid, videoId) ? await subtitleList(videoId) : [];
   const subtitles = new Map<string, { lang: string; url: string; label?: string }>();
@@ -457,6 +462,20 @@ api.get("/videos/:id/subtitles", async (c) => {
   }
   const list = [...subtitles.values()].sort((a, b) => (a.label ?? subtitleLanguageLabel(a.lang)).localeCompare(b.label ?? subtitleLanguageLabel(b.lang)));
   return c.json({ subtitles: list, available: list.map(({ lang, label }) => ({ lang, label: label ?? subtitleLanguageLabel(lang) })) });
+});
+
+api.post("/videos/:id/subtitles/download", async (c) => {
+  const uid = currentUserId(c);
+  const videoId = c.req.param("id");
+  if (!validYouTubeVideoId(videoId)) return c.json({ error: "not found" }, 404);
+  const download = await getDownload(uid, videoId);
+  if (download?.status !== "done" || !download.path) return c.json({ error: "download not found" }, 404);
+  if (childLocalOnly(uid)) return c.json({ error: "subtitles unavailable for this profile" }, 403);
+  const languages = (await subtitlePreferences(uid, videoId)).filter((lang) => /^[A-Za-z0-9][A-Za-z0-9_-]{0,79}$/.test(lang));
+  const result = await fetchSubtitleSidecars(uid, videoId, languages.join(","), { manual: true, automatic: true });
+  if (!result.ok) return c.json({ error: "subtitle download failed" }, 502);
+  invalidateSubtitleAvailability(uid, videoId);
+  return c.json({ subtitles: await subtitleList(videoId) });
 });
 
 api.get("/videos/:id/subtitles/:lang", async (c) => {

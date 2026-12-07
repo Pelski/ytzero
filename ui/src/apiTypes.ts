@@ -26,6 +26,8 @@ export interface Video {
   members_only: number;
   is_private: number;
   is_unavailable?: number;
+  embeddable?: number | null;
+  local_source?: number;
   live_status: "none" | "upcoming" | "live" | "was_live";
   status: "inbox" | "queued" | "archived";
   bucket: Bucket | null;
@@ -273,6 +275,7 @@ export interface AppSettings {
   player_sub_bg: string;
   player_quality: string;
   player_speed: string;
+  watch_autoplay_on_load: string;
   player_speed_options: string;
   keyboard_seek_seconds: string; keyboard_shortcuts: string;
   enhance_enabled: string;

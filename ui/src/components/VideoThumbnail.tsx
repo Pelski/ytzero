@@ -48,6 +48,7 @@ function PlaybackIndicator({ watched, progress }: { watched: boolean; progress?:
 
 export function VideoThumbnail({
   src,
+  fallbackSrc,
   watched,
   progress,
   variant,
@@ -57,6 +58,8 @@ export function VideoThumbnail({
   children,
 }: {
   src: string;
+  /** Original artwork when a replacement frame is unavailable. */
+  fallbackSrc?: string;
   watched: boolean;
   progress?: number | null;
   variant: VideoThumbnailVariant;
@@ -65,20 +68,45 @@ export function VideoThumbnail({
   draggable?: boolean;
   children?: ReactNode;
 }) {
-  const [image, setImage] = useState(() => ({ source: src, displayedSource: videoThumbnail(src), fallbackAttempted: false }));
+  const [image, setImage] = useState(() => ({ source: fallbackSrc ? "" : src, displayedSource: videoThumbnail(src, fallbackSrc ? { onMiss: "error" } : undefined), fallbackAttempted: false }));
 
   useEffect(() => {
-    setImage({ source: src, displayedSource: videoThumbnail(src), fallbackAttempted: false });
-  }, [src]);
+    if (image.source === src) return;
+    let cancelled = false;
+    let retry: number | undefined;
+    const replacement = videoThumbnail(src, fallbackSrc ? { onMiss: "error" } : undefined);
+    const load = () => {
+      const preloaded = new Image();
+      preloaded.onload = () => {
+        if (!cancelled) setImage({ source: src, displayedSource: replacement, fallbackAttempted: false });
+      };
+      preloaded.onerror = () => {
+        if (cancelled) return;
+        if (fallbackSrc && src.includes("dearrow-thumb.ajay.app/")) {
+          retry = setTimeout(() => {
+            // Bypass the browser's cached 204 while the proxy retries the origin.
+            const second = new Image();
+            const retried = `${replacement}${replacement.includes("?") ? "&" : "?"}retry=1`;
+            second.onload = () => {
+              if (!cancelled) setImage({ source: src, displayedSource: retried, fallbackAttempted: false });
+            };
+            second.src = retried;
+          }, 12_000);
+        }
+      };
+      preloaded.src = replacement;
+    };
+    load();
+    return () => { cancelled = true; clearTimeout(retry); };
+  }, [src, fallbackSrc, image.source]);
 
   const handleImageError = () => {
     setImage((current) => {
-      if (current.source !== src || current.displayedSource === NO_VIDEO_THUMBNAIL) return current;
-
-      const fallback = current.fallbackAttempted ? null : youtubeThumbnailFallback(src);
+      if (current.displayedSource === NO_VIDEO_THUMBNAIL) return current;
+      const fallback = !current.fallbackAttempted && (fallbackSrc || youtubeThumbnailFallback(src));
       return fallback
-        ? { source: src, displayedSource: img(fallback), fallbackAttempted: true }
-        : { source: src, displayedSource: NO_VIDEO_THUMBNAIL, fallbackAttempted: true };
+        ? { ...current, displayedSource: img(fallback), fallbackAttempted: true }
+        : { ...current, displayedSource: NO_VIDEO_THUMBNAIL, fallbackAttempted: true };
     });
   };
 

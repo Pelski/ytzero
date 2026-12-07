@@ -79,7 +79,7 @@ export default function AppRoutes({
         <Route path="/watch/:id" element={<WatchPage />} />
         <Route path="/watch/:id/playlist/:playlistId" element={<WatchPage />} />
         <Route path="/channel/:id" element={<ChannelPage onPlay={onPlay} shortsEnabled={shortsEnabled} channelOpenSync={channelOpenSync} />} />
-        <Route path="/subscriptions" element={<SubscriptionsPage />} />
+        <Route path="/subscriptions" element={<SubscriptionsPage isAdmin={isAdmin} />} />
         <Route path="/playlists/:id" element={<UserPlaylistPage onPlay={onPlay} />} />
         <Route path="/playlist/:id" element={<ChannelPlaylistPage />} />
         <Route path="/followed-playlists" element={<FollowedPlaylistsPage />} />

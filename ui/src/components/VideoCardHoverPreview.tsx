@@ -3,6 +3,7 @@ import { Volume2, VolumeX } from "lucide-react";
 import { api } from "../api";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
 import { loadYouTubeApi } from "../pages/watchRuntime";
+import { suppressPlayerTooltips } from "../playerTooltips";
 import { IconButton, Slider } from "./ui";
 import "./VideoCardHoverPreview.css";
 
@@ -65,6 +66,7 @@ export function VideoCardHoverPreview({
     let player: any = null;
     const inner = document.createElement("div");
     wrap.appendChild(inner);
+    const stopTooltips = suppressPlayerTooltips(wrap);
 
     void loadYouTubeApi().then(() => {
       if (destroyed) return;
@@ -99,6 +101,7 @@ export function VideoCardHoverPreview({
 
     return () => {
       destroyed = true;
+      stopTooltips();
       try { player?.destroy?.(); } catch {}
       while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
     };

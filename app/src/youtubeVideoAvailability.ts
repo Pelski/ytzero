@@ -26,6 +26,15 @@ export function isDeletedVideoError(error: unknown): boolean {
     || (error instanceof Error && /\b(?:video unavailable|video (?:has been|was) removed|removed by (?:the )?uploader|vidéo non disponible|video nicht verfügbar|film niedostępny)\b/i.test(error.message));
 }
 
+/** Choose the most authoritative source's verdict: watch page, client, embed. */
+export function firstAvailabilityFailure(errors: readonly unknown[]): PrivateVideoError | DeletedVideoError | null {
+  for (const error of errors) {
+    if (isPrivateVideoError(error)) return new PrivateVideoError();
+    if (isDeletedVideoError(error)) return new DeletedVideoError();
+  }
+  return null;
+}
+
 export type VideoOEmbedAvailability = "available" | "unavailable" | "unknown";
 
 export function videoOEmbedAvailabilityFromStatus(status: number): VideoOEmbedAvailability {

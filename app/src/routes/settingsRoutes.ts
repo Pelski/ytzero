@@ -2,13 +2,14 @@ import type { Context, Hono } from "hono";
 import { publishAppEvent } from "../appEvents";
 import { database } from "../database";
 import { getSetting, getUserSetting, GLOBAL_SETTING_KEYS, SETTING_DEFAULTS, setSetting, setUserSetting } from "../db";
+import { invalidateAudioSources, invalidateDirectVideoSources } from "../downloader";
 import { normalizeVideoCardSetting, validateVideoCardSettings } from "../videoCardActions";
 import { PROFILE_PERMISSION_AREAS, isProfilePermissionArea, type ProfilePermissionArea } from "../profilePermissions";
 import { accessControlSnapshot, effectivePermissions, groupMemberCount, updateGroupPermissions, updateProfileAccess } from "../accessControl";
 import { computeShowFrom, SCHEDULE_BUCKETS } from "../scheduleTime";
 import { configuredTimeZone, isValidTimeZone, timeZoneIsEnvironmentLocked } from "../timeZone";
 import { normalizeKeyboardShortcutSetting } from "../keyboardShortcutSettings";
-import { isLanguage } from "../../../shared/uiLanguages";
+import { isLanguage, normalizePlayerLanguageSetting } from "../../../shared/uiLanguages";
 import { removeRoleFromExternalMappings } from "../externalRoleMappings";
 import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
@@ -244,6 +245,11 @@ api.put("/settings", async (c) => {
   if ("youtube_title_language" in body && normalizeYouTubeTitleLanguage(body.youtube_title_language) !== body.youtube_title_language) {
     return c.json({ error: "unsupported video title language" }, 400);
   }
+  for (const key of ["player_hl", "player_cc_lang"]) {
+    if (key in body && normalizePlayerLanguageSetting(body[key]) !== body[key]) {
+      return c.json({ error: "unsupported player language" }, 400);
+    }
+  }
   if ("timezone" in body && timeZoneIsEnvironmentLocked()) return c.json({ error: "timezone is controlled by the TZ environment variable" }, 409);
   if ("timezone" in body && !isValidTimeZone(body.timezone)) return c.json({ error: "invalid timezone" }, 400);
   const videoCardSettingsError = validateVideoCardSettings(body); if (videoCardSettingsError) return c.json({ error: videoCardSettingsError }, 400);
@@ -284,6 +290,10 @@ api.put("/settings", async (c) => {
       await database.prepare("UPDATE user_videos SET show_from = ? WHERE status = 'queued' AND bucket = ?")
         .run(computeShowFrom(bucket, now, String(body.timezone)), bucket);
     }
+  }
+  if ("language" in body || "player_hl" in body || "player_cc_lang" in body) {
+    invalidateAudioSources(uid);
+    invalidateDirectVideoSources(uid);
   }
   return c.json({ ok: true });
 });

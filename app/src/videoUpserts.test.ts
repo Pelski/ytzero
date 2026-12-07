@@ -10,6 +10,7 @@ describe("RSS video upsert", () => {
         video_id TEXT PRIMARY KEY,
         channel_id TEXT,
         title TEXT,
+        uploader_title TEXT,
         description TEXT,
         thumbnail TEXT,
         published_at TEXT,
@@ -29,6 +30,7 @@ describe("RSS video upsert", () => {
       "unlock-me",
       "channel",
       "Public release",
+      "Public release",
       "Now available to everyone",
       "thumbnail.jpg",
       "2026-08-07T12:00:00Z",
@@ -38,6 +40,15 @@ describe("RSS video upsert", () => {
 
     expect(db.query("SELECT title, members_only, is_unavailable, availability_checked_at IS NOT NULL AS checked FROM videos WHERE video_id = 'unlock-me'").get())
       .toEqual({ title: "Public release", members_only: 0, is_unavailable: 0, checked: 1 });
+
+    db.query("UPDATE videos SET title = 'Titre traduit' WHERE video_id = 'unlock-me'").run();
+    const upsert = db.query(RSS_VIDEO_UPSERT_SQL);
+    upsert.run("unlock-me", "channel", "Public release", "Public release", "", "", null, null, null);
+    expect(db.query("SELECT title, uploader_title FROM videos WHERE video_id = 'unlock-me'").get())
+      .toEqual({ title: "Titre traduit", uploader_title: "Public release" });
+    upsert.run("unlock-me", "channel", "Renamed by uploader", "Renamed by uploader", "", "", null, null, null);
+    expect(db.query("SELECT title, uploader_title FROM videos WHERE video_id = 'unlock-me'").get())
+      .toEqual({ title: "Renamed by uploader", uploader_title: "Renamed by uploader" });
   });
 });
 
@@ -48,6 +59,7 @@ describe("direct video info upsert", () => {
       CREATE TABLE videos (
         video_id TEXT PRIMARY KEY,
         channel_id TEXT,
+        uploader_title TEXT,
         title TEXT,
         description TEXT,
         thumbnail TEXT,
@@ -58,6 +70,7 @@ describe("direct video info upsert", () => {
         views INTEGER,
         duration TEXT,
         external INTEGER NOT NULL DEFAULT 0,
+        embeddable INTEGER,
         is_private INTEGER NOT NULL DEFAULT 0,
         is_unavailable INTEGER NOT NULL DEFAULT 0,
         availability_checked_at TEXT
@@ -72,16 +85,18 @@ describe("direct video info upsert", () => {
       "live-radio",
       "channel",
       "Live radio",
+      "Live radio",
       "Broadcasting now",
       "live.jpg",
       "2026-08-13T20:00:00Z",
       "live",
       123,
       null,
+      0,
     );
 
     expect(db.query(`
-      SELECT title, live_status, status, duration, external,
+      SELECT title, live_status, status, duration, external, embeddable,
              published_at_approximate, availability_checked_at IS NOT NULL AS checked
       FROM videos WHERE video_id = 'live-radio'
     `).get()).toEqual({
@@ -90,9 +105,18 @@ describe("direct video info upsert", () => {
       status: "queued",
       duration: null,
       external: 0,
+      embeddable: 0,
       published_at_approximate: 0,
       checked: 1,
     });
+
+    const persist = db.query(DIRECT_VIDEO_INFO_UPSERT_SQL);
+    persist.run("live-radio", "channel", "Radio en direct", "Live radio", "", "", null, "none", null, null, null);
+    expect(db.query("SELECT title, uploader_title FROM videos WHERE video_id = 'live-radio'").get())
+      .toEqual({ title: "Radio en direct", uploader_title: "Live radio" });
+    persist.run("live-radio", "channel", "Live radio", "Live radio", "", "", null, "none", null, null, null);
+    expect(db.query("SELECT title, uploader_title FROM videos WHERE video_id = 'live-radio'").get())
+      .toEqual({ title: "Radio en direct", uploader_title: "Live radio" });
   });
 
   test("records a live status when inserting a directly opened video", () => {
@@ -100,6 +124,7 @@ describe("direct video info upsert", () => {
     db.exec(`
       CREATE TABLE videos (
         video_id TEXT PRIMARY KEY,
+        uploader_title TEXT,
         channel_id TEXT,
         title TEXT,
         description TEXT,
@@ -111,6 +136,7 @@ describe("direct video info upsert", () => {
         views INTEGER,
         duration TEXT,
         external INTEGER NOT NULL DEFAULT 0,
+        embeddable INTEGER,
         is_private INTEGER NOT NULL DEFAULT 0,
         is_unavailable INTEGER NOT NULL DEFAULT 0,
         availability_checked_at TEXT
@@ -118,10 +144,19 @@ describe("direct video info upsert", () => {
     `);
 
     db.query(DIRECT_VIDEO_INFO_UPSERT_SQL).run(
-      "live-radio", "channel", "Live radio", "", "live.jpg", null, "live", 123, null,
+      "live-radio", "channel", "Live radio", "Live radio", "", "live.jpg", null, "live", 123, null, null,
     );
 
     expect(db.query("SELECT live_status, external FROM videos WHERE video_id = 'live-radio'").get())
       .toEqual({ live_status: "live", external: 1 });
+
+    db.query(DIRECT_VIDEO_INFO_UPSERT_SQL).run(
+      "live-radio", "channel", "Live radio", "Live radio", "", "live.jpg", null, "live", 123, null, 1,
+    );
+    db.query(DIRECT_VIDEO_INFO_UPSERT_SQL).run(
+      "live-radio", "channel", "Live radio", "Live radio", "", "live.jpg", null, "live", 123, null, null,
+    );
+    expect(db.query("SELECT embeddable FROM videos WHERE video_id = 'live-radio'").get())
+      .toEqual({ embeddable: 1 });
   });
 });

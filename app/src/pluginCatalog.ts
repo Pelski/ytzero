@@ -188,6 +188,34 @@ export const DISCOVERY_SETTINGS: PluginSettingSource[] = [
   { key: "high_pick_count", label: { en: "Top matches after variety", pl: "Najlepsze po miksie", de: "Beste Treffer nach dem Mix" }, description: { en: "How many strongest matches should follow the first mixed items.", pl: "Ile najmocniejszych dopasowań ma iść po pierwszych wymieszanych pozycjach.", de: "Wie viele stärkste Treffer nach den gemischten Einträgen folgen." }, min: 0, max: 20, step: 1, defaultValue: 6 },
 ];
 
+export const SEARCH_SUGGEST_SETTINGS: PluginSettingSource[] = [
+  {
+    key: "language",
+    type: "select",
+    label: { en: "Suggestion language", pl: "Język podpowiedzi", de: "Sprache der Vorschläge" },
+    description: { en: "Use the interface language or choose a language for YouTube search completions.", pl: "Użyj języka interfejsu albo wybierz język podpowiedzi wyszukiwania YouTube.", de: "Verwende die Oberflächensprache oder wähle eine Sprache für YouTube-Suchvorschläge." },
+    options: [
+      { value: "auto", label: { en: "Interface language", pl: "Język interfejsu", de: "Oberflächensprache" } },
+      { value: "en", label: { en: "English", pl: "English", de: "English" } },
+      { value: "pl", label: { en: "polski", pl: "polski", de: "polski" } },
+      { value: "de", label: { en: "Deutsch", pl: "Deutsch", de: "Deutsch" } },
+      { value: "fr", label: { en: "Français", pl: "Français", de: "Français" } },
+      { value: "es", label: { en: "Español", pl: "Español", de: "Español" } },
+      { value: "pt-BR", label: { en: "Português (Brasil)", pl: "Português (Brasil)", de: "Português (Brasil)" } },
+      { value: "ru", label: { en: "Русский", pl: "Русский", de: "Русский" } },
+      { value: "ja", label: { en: "日本語", pl: "日本語", de: "日本語" } },
+      { value: "hu", label: { en: "Magyar", pl: "Magyar", de: "Magyar" } },
+    ],
+    defaultValue: "auto",
+  },
+  {
+    key: "limit",
+    label: { en: "Number of search completions", pl: "Liczba podpowiedzi wyszukiwania", de: "Anzahl der Suchvorschläge" },
+    description: { en: "Maximum completions shown while typing (3–10).", pl: "Maksymalna liczba podpowiedzi podczas pisania (3–10).", de: "Maximal angezeigte Vorschläge während der Eingabe (3–10)." },
+    min: 3, max: 10, step: 1, defaultValue: 5,
+  },
+];
+
 
 export const PLUGINS: PluginManifest[] = [
   {
@@ -198,6 +226,14 @@ export const PLUGINS: PluginManifest[] = [
     route: "/recommendations",
     icon: "Sparkles",
     permissions: ["read:library", "read:history"],
+  },
+  {
+    id: "search-suggest",
+    name: "YouTube search suggestions",
+    version: "1.0.0",
+    description: "Completes search queries through YouTube when enabled.",
+    icon: "Search",
+    permissions: ["send:search-queries"],
   },
   {
     id: "social",
@@ -230,6 +266,13 @@ export const PLUGINS: PluginManifest[] = [
 ];
 
 export const PLUGIN_TEXT: Record<string, { name: LocalizedText; description: LocalizedText; permissions: Record<string, LocalizedText> }> = {
+  "search-suggest": {
+    name: { en: "YouTube search suggestions", pl: "Podpowiedzi wyszukiwania YouTube", de: "YouTube-Suchvorschläge" },
+    description: { en: "Completes search queries through YouTube when enabled.", pl: "Po włączeniu uzupełnia wyszukiwania przez YouTube.", de: "Ergänzt Suchanfragen über YouTube, wenn aktiviert." },
+    permissions: {
+      "send:search-queries": { en: "sends what you type to YouTube to fetch completions", pl: "wysyła wpisywany tekst do YouTube, aby pobrać podpowiedzi", de: "sendet deine Eingabe für Suchvorschläge an YouTube" },
+    },
+  },
   discovery: {
     name: { en: "Recommendations", pl: "Rekomendacje", de: "Empfehlungen" },
     description: {

@@ -21,12 +21,13 @@ import { DOWNLOAD_INSTANCE_BACKUP_SCHEMA_VERSION, DOWNLOAD_PROFILE_BACKUP_SCHEMA
 import { normalizeVideoCardSetting } from "./videoCardActions";
 import { normalizeKeyboardShortcutSetting } from "./keyboardShortcutSettings";
 import { normalizeLanguage } from "./uiLanguage";
+import { normalizePlayerLanguageSetting } from "../../shared/uiLanguages";
 import { normalizeYouTubeTitleLanguage } from "./youtubeRequestLanguage";
 import { exportPlaybackContext, restorePlaybackContext } from "./playbackContextBackup";
 import { hiddenFilterTagUuids, parseHiddenFilterTagUuids, serializeHiddenFilterTagUuids, TAG_FILTER_VISIBILITY_SETTING } from "./tagFilterVisibility";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../shared/playbackSpeeds";
 import { NOTIFICATION_CATEGORIES } from "./notificationPreferences";
-import { normalizeFeedBuilderConfig } from "../../shared/feedBuilder";
+import { normalizeFeedBuilderConfig, type FeedBuilderConfig } from "../../shared/feedBuilder";
 import { isDownloadQuality, type DownloadQuality } from "./downloadSettings";
 import { normalizeWatchCommentsMode } from "../../shared/watchComments";
 import { normalizeChannelOpenSyncMode } from "../../shared/channelSyncModes";
@@ -56,7 +57,7 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "instance.channels", schemaVersion: 4, scope: "instance", sensitivity: "normal", dependencies: [], category: "organization", path: () => "instance/channels.jsonl" },
   { id: "profiles.index", schemaVersion: 1, scope: "instance", sensitivity: "normal", dependencies: [], category: "profiles", path: () => "profiles/index.json" },
   { id: "profile.avatar", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "profiles", optional: true, path: (uuid = "") => `assets/avatars/${uuid}` },
-  { id: "profile.settings", schemaVersion: 12, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
+  { id: "profile.settings", schemaVersion: 13, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
   { id: "profile.feed-builder", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "profile.subscriptions", "profile.followed-playlists", "profile.tags", "profile.playlists"], category: "configuration", path: profilePath("feed-builder.json") },
   { id: "profile.notification-preferences", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("notification-preferences.jsonl") },
   { id: "profile.access-control", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "instance.access-control"], category: "configuration", path: profilePath("access-control.json") },
@@ -71,8 +72,8 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "profile.bookmarks", schemaVersion: 1, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "personal", path: profilePath("bookmarks.jsonl") },
   { id: "profile.discovery-feedback", schemaVersion: 1, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "discovery", optional: true, path: profilePath("analytics/discovery-feedback.jsonl") },
   { id: "profile.analytics", schemaVersion: 1, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "analytics", optional: true, path: profilePath("analytics/events.jsonl") },
-  { id: "plugin.social.activity", schemaVersion: 1, scope: "instance", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "social", optional: true, path: () => "plugins/social/activity.json" },
-  { id: "library.referenced-videos", schemaVersion: 1, scope: "instance", sensitivity: "personal", dependencies: ["instance.channels"], category: "dependency", path: () => "library/referenced-videos.jsonl" },
+  { id: "library.referenced-videos", schemaVersion: 2, scope: "instance", sensitivity: "personal", dependencies: ["instance.channels"], category: "dependency", path: () => "library/referenced-videos.jsonl" },
+  { id: "plugin.social.activity", schemaVersion: 1, scope: "instance", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "personal", optional: true, path: () => "plugins/social/activity.json" },
 ] as const;
 export const BACKUP_PRESETS: Record<string, string[]> = {
   configuration: ["instance.settings", "instance.access-control", "instance.plugins", "instance.downloads", "profile.settings", "profile.notification-preferences", "profile.access-control", "profile.downloads"],
@@ -93,8 +94,10 @@ function portableGlobalSettingValue(key: string, value: unknown): string {
 function portableUserSettingValue(key: string, value: unknown): string {
   if (key === "language") return normalizeLanguage(value);
   if (key === "youtube_title_language") return normalizeYouTubeTitleLanguage(value);
+  if (key === "player_hl" || key === "player_cc_lang") return normalizePlayerLanguageSetting(value);
   if (key === "player_speed") return normalizePlaybackSpeed(value) ?? SETTING_DEFAULTS.player_speed;
   if (key === "player_speed_options") return normalizePlaybackSpeedOptionsSetting(value) ?? SETTING_DEFAULTS.player_speed_options;
+  if (key === "watch_autoplay_on_load") return value === "1" ? "1" : "0";
   if (key === "keyboard_shortcuts") return normalizeKeyboardShortcutSetting(value) ?? SETTING_DEFAULTS.keyboard_shortcuts; if (key.startsWith("video_card_")) return normalizeVideoCardSetting(key, value);
   if (key === "show_shorts") return value === "disabled" || value === "1" || value === "selected" ? value : "0";
   if (key === "watch_show_comments") return normalizeWatchCommentsMode(value);
@@ -144,7 +147,7 @@ async function portableProfiles(requested: string[]) {
 
 async function referencedVideoIds(userIds: number[], selected: Set<string>): Promise<Set<string>> {
   const ids = new Set<string>();
-  const add = async (sql: string, uid: number) => { for (const row of await database.prepare(sql).all(uid) as { video_id: string }[]) ids.add(row.video_id); };
+  const add = async (sql: string, uid: number) => { for (const row of await database.prepare(sql).all(uid) as { video_id: string }[]) if (!row.video_id.startsWith("local:")) ids.add(row.video_id); };
   for (const uid of userIds) {
     if (selected.has("profile.tags")) await add("SELECT vt.video_id FROM video_tags vt JOIN tags t ON t.id=vt.tag_id WHERE t.user_id=? AND vt.source='manual'", uid);
     if (selected.has("profile.playlists")) await add("SELECT pv.video_id FROM user_playlist_videos pv JOIN user_playlists p ON p.id=pv.playlist_id WHERE p.user_id=?", uid);
@@ -158,6 +161,17 @@ async function referencedVideoIds(userIds: number[], selected: Set<string>): Pro
     }
   }
   return ids;
+}
+
+function portableFeedBuilder(config: FeedBuilderConfig): FeedBuilderConfig {
+  return {
+    ...config,
+    recipes: config.recipes.map((recipe) => ({
+      ...recipe,
+      include: { ...recipe.include, channelIds: recipe.include.channelIds.filter((id) => !id.startsWith("local:")) },
+      exclude: { ...recipe.exclude, channelIds: recipe.exclude.channelIds.filter((id) => !id.startsWith("local:")) },
+    })),
+  };
 }
 
 async function sectionData(id: string, profile: any | null, referenced: Set<string>, exportProfiles: any[] = []): Promise<unknown | unknown[]> {
@@ -192,9 +206,9 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
         const ph = [...referenced].map(() => "?").join(",");
         for (const row of await database.prepare(`SELECT DISTINCT channel_id FROM videos WHERE video_id IN (${ph})`).all(...referenced) as any[]) channelIds.add(row.channel_id);
       }
-      return (await Promise.all([...channelIds].map((channelId) => database.prepare("SELECT channel_id, title, url, thumbnail, custom_title, auto_download_min_duration_override, manual_status, refresh_schedule_days, refresh_schedule_time FROM channels WHERE channel_id=?").get(channelId)))).filter(Boolean);
+      return (await Promise.all([...channelIds].filter((channelId) => !channelId.startsWith("local:")).map((channelId) => database.prepare("SELECT channel_id, title, url, thumbnail, custom_title, auto_download_min_duration_override, manual_status, refresh_schedule_days, refresh_schedule_time FROM channels WHERE channel_id=?").get(channelId)))).filter(Boolean);
     }
-    case "library.referenced-videos": return (await Promise.all([...referenced].map((videoId) => database.prepare("SELECT video_id, channel_id, title, description, thumbnail, published_at, live_status, duration, external FROM videos WHERE video_id=?").get(videoId)))).filter(Boolean);
+    case "library.referenced-videos": return (await Promise.all([...referenced].map((videoId) => database.prepare("SELECT video_id, channel_id, title, description, thumbnail, published_at, live_status, duration, external, uploader_title FROM videos WHERE video_id=?").get(videoId)))).filter(Boolean);
     case "profile.settings": {
       const settings: Record<string, string> = {};
       for (const row of await database.prepare("SELECT key, value FROM user_settings WHERE user_id=?").all(uid) as any[]) {
@@ -208,41 +222,41 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
     case "profile.feed-builder": {
       const row = await database.prepare("SELECT revision, config_json FROM user_feed_configs WHERE user_id=?").get(uid) as { revision: number; config_json: string } | null;
       if (!row) return null;
-      try { return normalizeFeedBuilderConfig(JSON.parse(row.config_json), row.revision); } catch { return null; }
+      try { return portableFeedBuilder(normalizeFeedBuilderConfig(JSON.parse(row.config_json), row.revision)); } catch { return null; }
     }
     // Per-source overrides travel only when their source has a portable identity.
     // Channel and playlist ids are stable across installations; an auto-tag rule
     // id is local, so `tag_rule` keeps only its category-wide default.
-    case "profile.notification-preferences": return await database.prepare("SELECT kind,source_id,enabled FROM notification_preferences WHERE user_id=? AND NOT (kind='tag_rule' AND source_id<>'') ORDER BY kind,source_id").all(uid);
+    case "profile.notification-preferences": return await database.prepare("SELECT kind,source_id,enabled FROM notification_preferences WHERE user_id=? AND NOT (kind='tag_rule' AND source_id<>'') AND source_id NOT LIKE 'local:%' ORDER BY kind,source_id").all(uid);
     case "profile.access-control": {
       const row = await database.prepare("SELECT g.portable_uuid FROM profile_permission_groups pg JOIN permission_groups g ON g.id=pg.group_id WHERE pg.user_id=?").get(uid) as { portable_uuid: string } | null;
       const overrides = await database.prepare("SELECT permission,allowed FROM profile_permission_overrides WHERE user_id=?").all(uid) as Array<{ permission: string; allowed: number }>;
       return { group: row?.portable_uuid ?? null, overrides: Object.fromEntries(overrides.map((item) => [item.permission, item.allowed === 1 ? "allow" : "deny"])) };
     }
     case "profile.downloads": return await exportDownloadPreferences(uid);
-    case "profile.subscriptions": return await database.prepare(`SELECT uc.channel_id, uc.followed, uc.playback_speed, uc.caption_mode, uc.caption_language, uc.hide_members_only_from_feed, uc.hide_members_only_on_channel, uc.members_only_visibility, uc.shorts_feed_visibility, uc.added_at FROM user_channels uc WHERE uc.user_id=?`).all(uid);
-    case "profile.followed-playlists": return await database.prepare(`SELECT fp.playlist_id, fp.followed_at, fp.feed_from, fp.include_in_feed, fp.offline_policy, fp.download_quality, fp.video_sort, cp.channel_id, cp.title, cp.thumbnail, cp.video_count FROM user_followed_playlists fp JOIN channel_playlists cp ON cp.playlist_id=fp.playlist_id WHERE fp.user_id=?`).all(uid);
-    case "profile.tags": { const hidden = hiddenFilterTagUuids(uid); return Promise.all((await database.prepare("SELECT id, portable_uuid, name, color, filter_only FROM tags WHERE user_id=?").all(uid) as any[]).map(async (tag) => ({ uuid: tag.portable_uuid, name: tag.name, color: tag.color, filterOnly: Boolean(tag.filter_only), hiddenFromFilters: hidden.has(tag.portable_uuid), channels: (await database.prepare("SELECT channel_id FROM channel_tags WHERE tag_id=?").all(tag.id) as any[]).map((r) => r.channel_id), videos: (await database.prepare("SELECT video_id FROM video_tags WHERE tag_id=? AND source='manual'").all(tag.id) as any[]).map((r) => r.video_id) }))); }
+    case "profile.subscriptions": return await database.prepare(`SELECT uc.channel_id, uc.followed, uc.playback_speed, uc.caption_mode, uc.caption_language, uc.hide_members_only_from_feed, uc.hide_members_only_on_channel, uc.members_only_visibility, uc.shorts_feed_visibility, uc.added_at FROM user_channels uc WHERE uc.user_id=? AND uc.channel_id NOT LIKE 'local:%'`).all(uid);
+    case "profile.followed-playlists": return await database.prepare(`SELECT fp.playlist_id, fp.followed_at, fp.feed_from, fp.include_in_feed, fp.offline_policy, fp.download_quality, fp.video_sort, cp.channel_id, cp.title, cp.thumbnail, cp.video_count FROM user_followed_playlists fp JOIN channel_playlists cp ON cp.playlist_id=fp.playlist_id WHERE fp.user_id=? AND cp.channel_id NOT LIKE 'local:%'`).all(uid);
+    case "profile.tags": { const hidden = hiddenFilterTagUuids(uid); return Promise.all((await database.prepare("SELECT id, portable_uuid, name, color, filter_only FROM tags WHERE user_id=?").all(uid) as any[]).map(async (tag) => ({ uuid: tag.portable_uuid, name: tag.name, color: tag.color, filterOnly: Boolean(tag.filter_only), hiddenFromFilters: hidden.has(tag.portable_uuid), channels: (await database.prepare("SELECT channel_id FROM channel_tags WHERE tag_id=? AND channel_id NOT LIKE 'local:%'").all(tag.id) as any[]).map((r) => r.channel_id), videos: (await database.prepare("SELECT video_id FROM video_tags WHERE tag_id=? AND source='manual' AND video_id NOT LIKE 'local:%'").all(tag.id) as any[]).map((r) => r.video_id) }))); }
     case "profile.rules": return [
       ...(await database.prepare("SELECT r.pattern, r.match_type, r.field, t.portable_uuid AS tag_uuid FROM auto_tag_rules r JOIN tags t ON t.id=r.tag_id WHERE r.user_id=?").all(uid) as any[]).map((r) => ({ type: "auto-tag", ...r })),
-      ...(await database.prepare("SELECT pattern, match_type, field, action, channel_id FROM filter_rules WHERE user_id=?").all(uid) as any[]).map((r) => ({ type: "filter", ...r })),
+      ...(await database.prepare("SELECT pattern, match_type, field, action, channel_id FROM filter_rules WHERE user_id=? AND (channel_id IS NULL OR channel_id NOT LIKE 'local:%')").all(uid) as any[]).map((r) => ({ type: "filter", ...r })),
     ];
-    case "profile.playlists": return Promise.all((await database.prepare("SELECT id, portable_uuid, name, icon, sort_order, created_at, offline_policy, download_quality FROM user_playlists WHERE user_id=?").all(uid) as any[]).map(async (playlist) => ({ uuid: playlist.portable_uuid, name: playlist.name, icon: playlist.icon, order: playlist.sort_order, createdAt: playlist.created_at, offlinePolicy: playlist.offline_policy, downloadQuality: playlist.download_quality, videos: (await database.prepare("SELECT video_id, added_at, position FROM user_playlist_videos WHERE playlist_id=? ORDER BY position, video_id").all(playlist.id) as any[]), rules: await database.prepare("SELECT pattern, match_type, field FROM user_playlist_rules WHERE playlist_id=?").all(playlist.id) })));
-    case "profile.video-state": return Promise.all((await database.prepare("SELECT video_id, status, bucket, queued_at, show_from, watch_position, watch_duration, watched, liked, playback_context_json FROM user_videos WHERE user_id=?").all(uid) as any[]).map(async ({ playback_context_json, ...row }) => ({ ...row, playbackContext: await exportPlaybackContext(uid, playback_context_json) })));
-    case "profile.history": return await database.prepare("SELECT video_id, watched_at FROM history WHERE user_id=? ORDER BY watched_at").all(uid);
-    case "profile.bookmarks": return await database.prepare("SELECT portable_uuid AS uuid, video_id, position_seconds, description, created_at, updated_at FROM bookmarks WHERE user_id=? ORDER BY updated_at, id").all(uid);
-    case "profile.discovery-feedback": return await database.prepare("SELECT video_id, action, created_at FROM recommendation_feedback WHERE user_id=?").all(uid);
+    case "profile.playlists": return Promise.all((await database.prepare("SELECT id, portable_uuid, name, icon, sort_order, created_at, offline_policy, download_quality FROM user_playlists WHERE user_id=?").all(uid) as any[]).map(async (playlist) => ({ uuid: playlist.portable_uuid, name: playlist.name, icon: playlist.icon, order: playlist.sort_order, createdAt: playlist.created_at, offlinePolicy: playlist.offline_policy, downloadQuality: playlist.download_quality, videos: (await database.prepare("SELECT video_id, added_at, position FROM user_playlist_videos WHERE playlist_id=? AND video_id NOT LIKE 'local:%' ORDER BY position, video_id").all(playlist.id) as any[]), rules: await database.prepare("SELECT pattern, match_type, field FROM user_playlist_rules WHERE playlist_id=?").all(playlist.id) })));
+    case "profile.video-state": return Promise.all((await database.prepare("SELECT video_id, status, bucket, queued_at, show_from, watch_position, watch_duration, watched, liked, playback_context_json FROM user_videos WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid) as any[]).map(async ({ playback_context_json, ...row }) => ({ ...row, playbackContext: await exportPlaybackContext(uid, playback_context_json) })));
+    case "profile.history": return await database.prepare("SELECT video_id, watched_at FROM history WHERE user_id=? AND video_id NOT LIKE 'local:%' ORDER BY watched_at").all(uid);
+    case "profile.bookmarks": return await database.prepare("SELECT portable_uuid AS uuid, video_id, position_seconds, description, created_at, updated_at FROM bookmarks WHERE user_id=? AND video_id NOT LIKE 'local:%' ORDER BY updated_at, id").all(uid);
+    case "profile.discovery-feedback": return await database.prepare("SELECT video_id, action, created_at FROM recommendation_feedback WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid);
     case "profile.analytics": return [
-      ...(await database.prepare("SELECT video_id, day, hour, seconds FROM watch_time_log WHERE user_id=?").all(uid) as any[]).map((r) => ({ type: "watch-time", ...r })),
-      ...(await database.prepare("SELECT video_id, channel_id, bucket, source, tags_json, local_day, local_hour, created_at FROM scheduling_event_log WHERE user_id=?").all(uid) as any[]).map((r) => ({ type: "scheduling", ...r })),
+      ...(await database.prepare("SELECT video_id, day, hour, seconds FROM watch_time_log WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid) as any[]).map((r) => ({ type: "watch-time", ...r })),
+      ...(await database.prepare("SELECT video_id, channel_id, bucket, source, tags_json, local_day, local_hour, created_at FROM scheduling_event_log WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid) as any[]).map((r) => ({ type: "scheduling", ...r })),
       ...(await database.prepare("SELECT tag_name, tag_color, day, hour, seconds FROM watch_tag_time_log WHERE user_id=?").all(uid) as any[]).map((r) => ({ type: "tag-time", ...r })),
-      ...(await database.prepare("SELECT event_id, video_id, segment_uuid, category, skipped_seconds, day, created_at FROM sponsorblock_skip_log WHERE user_id=?").all(uid) as any[]).map((r) => ({ type: "sponsorblock", ...r })),
+      ...(await database.prepare("SELECT event_id, video_id, segment_uuid, category, skipped_seconds, day, created_at FROM sponsorblock_skip_log WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid) as any[]).map((r) => ({ type: "sponsorblock", ...r })),
     ];
     case "plugin.social.activity": {
       const userIds = exportProfiles.map((item) => item.id as number);
       if (!userIds.length) return { posts: [], comments: [], reactions: [], commentLikes: [], postMentions: [], commentMentions: [] };
       const userPlaceholders = userIds.map(() => "?").join(",");
-      const posts = await database.prepare(`SELECT sp.id,sp.video_id,sp.body,sp.created_at,sp.updated_at,u.portable_uuid AS authorProfileId FROM social_posts sp JOIN users u ON u.id=sp.author_user_id WHERE sp.author_user_id IN (${userPlaceholders})`).all(...userIds) as any[];
+      const posts = await database.prepare(`SELECT sp.id,sp.video_id,sp.body,sp.created_at,sp.updated_at,u.portable_uuid AS authorProfileId FROM social_posts sp JOIN users u ON u.id=sp.author_user_id WHERE sp.author_user_id IN (${userPlaceholders}) AND sp.video_id NOT LIKE 'local:%'`).all(...userIds) as any[];
       const postIds = posts.map((item) => item.id as string);
       if (!postIds.length) return { posts, comments: [], reactions: [], commentLikes: [], postMentions: [], commentMentions: [] };
       const postPlaceholders = postIds.map(() => "?").join(",");
@@ -266,7 +280,7 @@ export async function backupOptions() {
     presets: BACKUP_PRESETS,
     sections: BACKUP_SECTIONS.map(({ path: _path, ...section }) => section),
     profiles: (await portableProfiles([])).map((row) => ({ id: row.portable_uuid, name: row.name, isChild: Boolean(row.is_child) })),
-    exclusions: ["authentication and passwords", "passkeys and sessions", "download cookies, paths and media", "network-derived caches"],
+    exclusions: ["authentication and passwords", "passkeys and sessions", "download cookies, paths and media", "local channel folders, media and local-only profile state", "network-derived caches"],
   };
 }
 
@@ -368,8 +382,18 @@ export async function planPortableRestore(adminId: number, id: string, plan: Res
   return { sessionId: id, planRevision: state.planRevision, changes, warnings: state.warnings };
 }
 
-async function ensureChannel(row: any) { if (!row?.channel_id || typeof row.channel_id !== "string") return; await database.prepare("INSERT INTO channels (channel_id,title,url,thumbnail,external) VALUES (?,?,?,?,1) ON CONFLICT(channel_id) DO UPDATE SET title=CASE WHEN channels.title='' THEN excluded.title ELSE channels.title END, thumbnail=CASE WHEN channels.thumbnail='' THEN excluded.thumbnail ELSE channels.thumbnail END").run(row.channel_id, String(row.title ?? ""), String(row.url ?? ""), String(row.thumbnail ?? "")); }
-async function ensureVideo(row: any) { if (!row?.video_id || !row?.channel_id) return; await ensureChannel({ channel_id: row.channel_id }); await database.prepare("INSERT INTO videos (video_id,channel_id,title,description,thumbnail,published_at,live_status,duration,external) VALUES (?,?,?,?,?,?,?,?,1) ON CONFLICT(video_id) DO UPDATE SET title=CASE WHEN videos.title='' THEN excluded.title ELSE videos.title END").run(row.video_id, row.channel_id, String(row.title ?? ""), String(row.description ?? ""), String(row.thumbnail ?? ""), row.published_at ?? null, row.live_status ?? "none", row.duration ?? null); }
+async function ensureChannel(row: any) { if (!row?.channel_id || typeof row.channel_id !== "string" || row.channel_id.startsWith("local:")) return; await database.prepare("INSERT INTO channels (channel_id,title,url,thumbnail,external) VALUES (?,?,?,?,1) ON CONFLICT(channel_id) DO UPDATE SET title=CASE WHEN channels.title='' THEN excluded.title ELSE channels.title END, thumbnail=CASE WHEN channels.thumbnail='' THEN excluded.thumbnail ELSE channels.thumbnail END").run(row.channel_id, String(row.title ?? ""), String(row.url ?? ""), String(row.thumbnail ?? "")); }
+async function ensureVideo(row: any) {
+  if (typeof row?.video_id !== "string" || typeof row?.channel_id !== "string" || row.video_id.startsWith("local:") || row.channel_id.startsWith("local:")) return;
+  await ensureChannel({ channel_id: row.channel_id });
+  await database.prepare(`
+    INSERT INTO videos (video_id,channel_id,title,uploader_title,description,thumbnail,published_at,live_status,duration,external)
+    VALUES (?,?,?,?,?,?,?,?,?,1)
+    ON CONFLICT(video_id) DO UPDATE SET
+      title=CASE WHEN videos.title='' THEN excluded.title ELSE videos.title END,
+      uploader_title=COALESCE(videos.uploader_title, excluded.uploader_title)
+  `).run(row.video_id, row.channel_id, String(row.title ?? ""), typeof row.uploader_title === "string" ? row.uploader_title : null, String(row.description ?? ""), String(row.thumbnail ?? ""), row.published_at ?? null, row.live_status ?? "none", row.duration ?? null);
+}
 async function mappedObject(sourceInstallationId: string, type: string, uuid: string): Promise<number | null> { return (await database.prepare("SELECT local_id FROM portable_object_mappings WHERE source_installation_id=? AND object_type=? AND source_uuid=?").get(sourceInstallationId, type, uuid) as any)?.local_id ?? null; }
 async function saveMapping(sourceInstallationId: string, type: string, uuid: string, id: number) { await database.prepare("INSERT INTO portable_object_mappings(source_installation_id,object_type,source_uuid,local_id) VALUES(?,?,?,?) ON CONFLICT(source_installation_id,object_type,source_uuid) DO UPDATE SET local_id=excluded.local_id").run(sourceInstallationId, type, uuid, id); }
 
@@ -409,6 +433,7 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
       }
       if (selected.has("instance.downloads")) await restoreDownloadInstanceSettings(data.get("instance.downloads:"));
       if (selected.has("instance.channels")) for (const row of data.get("instance.channels:") ?? []) {
+        if (typeof row?.channel_id !== "string" || row.channel_id.startsWith("local:")) continue;
         await ensureChannel(row);
         await database.prepare("UPDATE channels SET custom_title=?, auto_download_min_duration_override=? WHERE channel_id=?")
           .run(row.custom_title ?? null, Number.isInteger(row.auto_download_min_duration_override) ? row.auto_download_min_duration_override : null, row.channel_id);
@@ -424,14 +449,38 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
       for (const profile of state.manifest.profiles) {
         const uid = profileIds.get(profile.id); if (!uid) continue; const get = (section: string) => data.get(`${section}:${profile.id}`);
         if (selected.has("profile.settings")) { const doc = get("profile.settings") ?? {}; if (state.plan!.strategy === "replace") await database.prepare(`DELETE FROM user_settings WHERE user_id=? AND key IN (${USER_SETTING_KEYS.map(() => "?").join(",")})`).run(uid, ...USER_SETTING_KEYS); for (const [key, value] of Object.entries(doc.settings ?? {})) if (USER_SETTING_KEYS.includes(key) && key in SETTING_DEFAULTS) await database.prepare("INSERT INTO user_settings(user_id,key,value) VALUES(?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value").run(uid, key, portableUserSettingValue(key, value)); for (const [pluginId, wrapped] of Object.entries(doc.plugins ?? {})) { if (pluginId === "downloads") { if (state.plan!.strategy === "replace") { await database.prepare("DELETE FROM download_settings WHERE user_id=?").run(uid); await database.prepare("DELETE FROM download_rules WHERE user_id=?").run(uid); } await restoreDownloadPreferences(uid,(wrapped as any)?.payload,typeof legacyDownloadsEnabled === "boolean" ? legacyDownloadsEnabled : undefined); continue; } const adapter=PLUGIN_BACKUP_ADAPTERS.find((item)=>item.id===pluginId&&item.scope==="profile"); if(adapter) await adapter.restore(uid,(wrapped as any)?.payload); else counts.warnings.push(`Plugin ${pluginId} is unavailable`); } }
-        if (selected.has("profile.feed-builder")) { const doc = get("profile.feed-builder"); if (doc && typeof doc === "object") { const config = normalizeFeedBuilderConfig(doc, Number((doc as any).revision) || 0); await database.prepare("INSERT INTO user_feed_configs(user_id,revision,config_json,updated_at) VALUES(?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,config_json=excluded.config_json,updated_at=excluded.updated_at").run(uid, config.revision, JSON.stringify({ ...config, revision: undefined })); } else if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_feed_configs WHERE user_id=?").run(uid); }
-        if (selected.has("profile.notification-preferences")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM notification_preferences WHERE user_id=?").run(uid); for (const row of get("profile.notification-preferences") ?? []) { const validKind = row?.kind === "*" || NOTIFICATION_CATEGORIES.includes(row?.kind); const validSource = typeof row?.source_id === "string" && row.source_id.length <= 200 && (row.source_id === "" || row.kind === "channel_video" || row.kind === "playlist_video"); if (validKind && validSource && !(row.kind === "*" && row.source_id !== "") && (row.enabled === 0 || row.enabled === 1 || row.enabled === false || row.enabled === true)) await database.prepare("INSERT INTO notification_preferences(user_id,kind,source_id,enabled) VALUES(?,?,?,?) ON CONFLICT(user_id,kind,source_id) DO UPDATE SET enabled=excluded.enabled").run(uid,row.kind,row.source_id,row.enabled?1:0); } }
+        if (selected.has("profile.feed-builder")) {
+          const doc = get("profile.feed-builder");
+          if (doc && typeof doc === "object") {
+            const revision = "revision" in doc ? Number(doc.revision) || 0 : 0;
+            const config = portableFeedBuilder(normalizeFeedBuilderConfig(doc, revision));
+            await database.prepare("INSERT INTO user_feed_configs(user_id,revision,config_json,updated_at) VALUES(?,?,?,datetime('now')) ON CONFLICT(user_id) DO UPDATE SET revision=excluded.revision,config_json=excluded.config_json,updated_at=excluded.updated_at").run(uid, config.revision, JSON.stringify({ ...config, revision: undefined }));
+          } else if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_feed_configs WHERE user_id=?").run(uid);
+        }
+        if (selected.has("profile.notification-preferences")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM notification_preferences WHERE user_id=? AND source_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.notification-preferences") ?? []) {
+            const validKind = row?.kind === "*" || NOTIFICATION_CATEGORIES.includes(row?.kind);
+            const validSource = typeof row?.source_id === "string" && row.source_id.length <= 200 && !row.source_id.startsWith("local:") && (row.source_id === "" || row.kind === "channel_video" || row.kind === "playlist_video");
+            if (validKind && validSource && !(row.kind === "*" && row.source_id !== "") && (row.enabled === 0 || row.enabled === 1 || row.enabled === false || row.enabled === true)) await database.prepare("INSERT INTO notification_preferences(user_id,kind,source_id,enabled) VALUES(?,?,?,?) ON CONFLICT(user_id,kind,source_id) DO UPDATE SET enabled=excluded.enabled").run(uid,row.kind,row.source_id,row.enabled?1:0);
+          }
+        }
         if (selected.has("profile.access-control")) { const doc = get("profile.access-control") ?? {}; const group = typeof doc.group === "string" ? await database.prepare("SELECT id FROM permission_groups WHERE portable_uuid=?").get(doc.group) as { id: number } | null : null; if (group) { const overrides = doc.overrides && typeof doc.overrides === "object" ? Object.fromEntries(Object.entries(doc.overrides).filter(([permission, value]) => isProfilePermissionArea(permission) && (value === "allow" || value === "deny"))) as any : {}; await updateProfileAccess(uid, group.id, overrides); } }
         if (selected.has("profile.downloads")) { if (state.plan!.strategy === "replace") { await database.prepare("DELETE FROM download_settings WHERE user_id=?").run(uid); await database.prepare("DELETE FROM download_rules WHERE user_id=?").run(uid); } await restoreDownloadPreferences(uid,get("profile.downloads")); }
-        if (selected.has("profile.subscriptions")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_channels WHERE user_id=?").run(uid); for (const row of get("profile.subscriptions") ?? []) { await ensureChannel({ channel_id: row.channel_id }); await database.prepare("INSERT INTO user_channels(user_id,channel_id,followed,playback_speed,caption_mode,caption_language,hide_members_only_from_feed,hide_members_only_on_channel,members_only_visibility,shorts_feed_visibility,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,channel_id) DO UPDATE SET followed=excluded.followed,playback_speed=excluded.playback_speed,caption_mode=excluded.caption_mode,caption_language=excluded.caption_language,hide_members_only_from_feed=excluded.hide_members_only_from_feed,hide_members_only_on_channel=excluded.hide_members_only_on_channel,members_only_visibility=excluded.members_only_visibility,shorts_feed_visibility=excluded.shorts_feed_visibility").run(uid,row.channel_id,row.followed?1:0,normalizePlaybackSpeed(row.playback_speed),row.caption_mode??null,row.caption_language??null,row.hide_members_only_from_feed??null,row.hide_members_only_on_channel??null,row.members_only_visibility??"default",row.shorts_feed_visibility === "show" ? "show" : "default",row.added_at??new Date().toISOString()); if (row.followed) await database.prepare("UPDATE channels SET external=0 WHERE channel_id=?").run(row.channel_id); } }
+        if (selected.has("profile.subscriptions")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_channels WHERE user_id=? AND channel_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.subscriptions") ?? []) {
+            if (typeof row?.channel_id !== "string" || row.channel_id.startsWith("local:")) continue;
+            await ensureChannel({ channel_id: row.channel_id });
+            await database.prepare("INSERT INTO user_channels(user_id,channel_id,followed,playback_speed,caption_mode,caption_language,hide_members_only_from_feed,hide_members_only_on_channel,members_only_visibility,shorts_feed_visibility,added_at) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,channel_id) DO UPDATE SET followed=excluded.followed,playback_speed=excluded.playback_speed,caption_mode=excluded.caption_mode,caption_language=excluded.caption_language,hide_members_only_from_feed=excluded.hide_members_only_from_feed,hide_members_only_on_channel=excluded.hide_members_only_on_channel,members_only_visibility=excluded.members_only_visibility,shorts_feed_visibility=excluded.shorts_feed_visibility")
+              .run(uid,row.channel_id,row.followed?1:0,normalizePlaybackSpeed(row.playback_speed),row.caption_mode??null,row.caption_language??null,row.hide_members_only_from_feed??null,row.hide_members_only_on_channel??null,row.members_only_visibility??"default",row.shorts_feed_visibility === "show" ? "show" : "default",row.added_at??new Date().toISOString());
+            if (row.followed) await database.prepare("UPDATE channels SET external=0 WHERE channel_id=?").run(row.channel_id);
+          }
+        }
         if (selected.has("profile.followed-playlists")) {
           if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_followed_playlists WHERE user_id=?").run(uid);
           for (const row of get("profile.followed-playlists") ?? []) {
+            if (typeof row?.channel_id !== "string" || row.channel_id.startsWith("local:")) continue;
             await ensureChannel({ channel_id: row.channel_id });
             await database.prepare("INSERT INTO channel_playlists(playlist_id,channel_id,title,thumbnail,video_count) VALUES(?,?,?,?,?) ON CONFLICT(playlist_id) DO UPDATE SET title=excluded.title")
               .run(row.playlist_id,row.channel_id,row.title??"",row.thumbnail??"",row.video_count??"");
@@ -447,10 +496,37 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
           }
         }
         const tagIds = new Map<string, number>();
-        if (selected.has("profile.tags")) { const savedVisibility=(await database.prepare("SELECT value FROM user_settings WHERE user_id=? AND key=?").get(uid,TAG_FILTER_VISIBILITY_SETTING) as any)?.value, hiddenTagUuids=state.plan!.strategy==="replace"?new Set<string>():parseHiddenFilterTagUuids(savedVisibility); if (state.plan!.strategy === "replace") { await database.prepare("DELETE FROM notification_preferences WHERE user_id=? AND kind='tag_rule' AND source_id<>''").run(uid); await database.prepare("DELETE FROM tags WHERE user_id=?").run(uid); } for (const row of get("profile.tags") ?? []) { let tagId = await mappedObject(state.manifest.sourceInstallationId,"tag",row.uuid) ?? (await database.prepare("SELECT id FROM tags WHERE portable_uuid=? OR (user_id=? AND name=? COLLATE NOCASE) LIMIT 1").get(row.uuid,uid,row.name) as any)?.id; if (!tagId) tagId=Number((await database.prepare("INSERT INTO tags(name,color,filter_only,user_id,portable_uuid) VALUES(?,?,?,?,?) RETURNING id").run(String(row.name),String(row.color||"#7c5cff"),row.filterOnly?1:0,uid,row.uuid)).lastInsertRowid); else await database.prepare("UPDATE tags SET name=?,color=?,filter_only=? WHERE id=? AND user_id=?").run(row.name,row.color,row.filterOnly?1:0,tagId,uid); if(Object.hasOwn(row,"hiddenFromFilters")) row.hiddenFromFilters?hiddenTagUuids.add(row.uuid):hiddenTagUuids.delete(row.uuid); await saveMapping(state.manifest.sourceInstallationId,"tag",row.uuid,tagId); tagIds.set(row.uuid,tagId); for (const channelId of row.channels??[]) { await ensureChannel({channel_id:channelId}); await database.prepare("INSERT OR IGNORE INTO channel_tags(channel_id,tag_id) VALUES(?,?)").run(channelId,tagId); } for (const videoId of row.videos??[]) if (await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(videoId)) await database.prepare("INSERT INTO video_tags(video_id,tag_id,source) VALUES(?,?,'manual') ON CONFLICT(video_id,tag_id) DO UPDATE SET source='manual'").run(videoId,tagId); } await database.prepare("INSERT INTO user_settings(user_id,key,value) VALUES(?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value").run(uid,TAG_FILTER_VISIBILITY_SETTING,serializeHiddenFilterTagUuids(hiddenTagUuids)); }
+        if (selected.has("profile.tags")) {
+          const savedVisibility = (await database.prepare("SELECT value FROM user_settings WHERE user_id=? AND key=?").get(uid, TAG_FILTER_VISIBILITY_SETTING) as { value?: string } | null)?.value;
+          const hiddenTagUuids = state.plan!.strategy === "replace" ? new Set<string>() : parseHiddenFilterTagUuids(savedVisibility);
+          if (state.plan!.strategy === "replace") {
+            await database.prepare("DELETE FROM notification_preferences WHERE user_id=? AND kind='tag_rule' AND source_id<>''").run(uid);
+            await database.prepare("DELETE FROM tags WHERE user_id=? AND id NOT IN (SELECT tag_id FROM channel_tags WHERE channel_id LIKE 'local:%' UNION SELECT tag_id FROM video_tags WHERE video_id LIKE 'local:%')").run(uid);
+          }
+          for (const row of get("profile.tags") ?? []) {
+            let tagId = await mappedObject(state.manifest.sourceInstallationId, "tag", row.uuid)
+              ?? (await database.prepare("SELECT id FROM tags WHERE portable_uuid=? OR (user_id=? AND name=? COLLATE NOCASE) LIMIT 1").get(row.uuid, uid, row.name) as { id: number } | null)?.id;
+            if (!tagId) tagId = Number((await database.prepare("INSERT INTO tags(name,color,filter_only,user_id,portable_uuid) VALUES(?,?,?,?,?) RETURNING id").run(String(row.name), String(row.color || "#7c5cff"), row.filterOnly ? 1 : 0, uid, row.uuid)).lastInsertRowid);
+            else await database.prepare("UPDATE tags SET name=?,color=?,filter_only=? WHERE id=? AND user_id=?").run(row.name, row.color, row.filterOnly ? 1 : 0, tagId, uid);
+            if (Object.hasOwn(row, "hiddenFromFilters")) row.hiddenFromFilters ? hiddenTagUuids.add(row.uuid) : hiddenTagUuids.delete(row.uuid);
+            await saveMapping(state.manifest.sourceInstallationId, "tag", row.uuid, tagId);
+            tagIds.set(row.uuid, tagId);
+            for (const channelId of row.channels ?? []) {
+              if (typeof channelId !== "string" || channelId.startsWith("local:")) continue;
+              await ensureChannel({ channel_id: channelId });
+              await database.prepare("INSERT OR IGNORE INTO channel_tags(channel_id,tag_id) VALUES(?,?)").run(channelId, tagId);
+            }
+            for (const videoId of row.videos ?? []) if (typeof videoId === "string" && !videoId.startsWith("local:") && await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(videoId)) await database.prepare("INSERT INTO video_tags(video_id,tag_id,source) VALUES(?,?,'manual') ON CONFLICT(video_id,tag_id) DO UPDATE SET source='manual'").run(videoId, tagId);
+          }
+          await database.prepare("INSERT INTO user_settings(user_id,key,value) VALUES(?,?,?) ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value").run(uid, TAG_FILTER_VISIBILITY_SETTING, serializeHiddenFilterTagUuids(hiddenTagUuids));
+        }
         if (selected.has("profile.rules")) { if (state.plan!.strategy === "replace") { await database.prepare("DELETE FROM notification_preferences WHERE user_id=? AND kind='tag_rule' AND source_id<>''").run(uid); await database.prepare("DELETE FROM auto_tag_rules WHERE user_id=?").run(uid); await database.prepare("DELETE FROM filter_rules WHERE user_id=?").run(uid); } for (const row of get("profile.rules") ?? []) { if (row.type==="auto-tag") { const tagId=tagIds.get(row.tag_uuid)??await mappedObject(state.manifest.sourceInstallationId,"tag",row.tag_uuid); if (tagId && !await database.prepare("SELECT 1 FROM auto_tag_rules WHERE user_id=? AND tag_id=? AND lower(pattern)=lower(?) AND match_type=? AND field=?").get(uid,tagId,row.pattern,row.match_type,row.field)) await database.prepare("INSERT INTO auto_tag_rules(user_id,tag_id,pattern,match_type,field) VALUES(?,?,?,?,?)").run(uid,tagId,row.pattern,row.match_type,row.field); } else if (row.type==="filter" && !await database.prepare("SELECT 1 FROM filter_rules WHERE user_id=? AND lower(pattern)=lower(?) AND match_type=? AND field=? AND action=? AND channel_id IS ?").get(uid,row.pattern,row.match_type,row.field,row.action,row.channel_id??null)) await database.prepare("INSERT INTO filter_rules(user_id,pattern,match_type,field,action,channel_id) VALUES(?,?,?,?,?,?)").run(uid,row.pattern,row.match_type,row.field,row.action,row.channel_id??null); } }
         if (selected.has("profile.playlists")) {
-          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_playlists WHERE user_id=?").run(uid);
+          if (state.plan!.strategy === "replace") {
+            await database.prepare("DELETE FROM user_playlist_videos WHERE playlist_id IN (SELECT id FROM user_playlists WHERE user_id=?) AND video_id NOT LIKE 'local:%'").run(uid);
+            await database.prepare("DELETE FROM user_playlist_rules WHERE playlist_id IN (SELECT id FROM user_playlists WHERE user_id=?)").run(uid);
+            await database.prepare("DELETE FROM user_playlists WHERE user_id=? AND id NOT IN (SELECT playlist_id FROM user_playlist_videos WHERE video_id LIKE 'local:%')").run(uid);
+          }
           for (const row of get("profile.playlists") ?? []) {
             let playlistId=await mappedObject(state.manifest.sourceInstallationId,"playlist",row.uuid)??(await database.prepare("SELECT id FROM user_playlists WHERE portable_uuid=?").get(row.uuid) as any)?.id;
             const existing = playlistId ? await database.prepare("SELECT offline_policy, download_quality FROM user_playlists WHERE id=? AND user_id=?")
@@ -462,15 +538,49 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
             if (!playlistId) playlistId=Number((await database.prepare("INSERT INTO user_playlists(name,icon,sort_order,created_at,user_id,portable_uuid,offline_policy,download_quality) VALUES(?,?,?,?,?,?,?,?) RETURNING id").run(row.name,row.icon??"ListMusic",row.order??0,row.createdAt??new Date().toISOString(),uid,row.uuid,offlinePolicy,downloadQuality)).lastInsertRowid);
             else await database.prepare("UPDATE user_playlists SET name=?,icon=?,sort_order=?,offline_policy=?,download_quality=? WHERE id=? AND user_id=?").run(row.name,row.icon,row.order,offlinePolicy,downloadQuality,playlistId,uid);
             await saveMapping(state.manifest.sourceInstallationId,"playlist",row.uuid,playlistId);
-            for (const [videoIndex,video] of (row.videos??[]).entries()) if (await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(video.video_id)) await database.prepare("INSERT OR IGNORE INTO user_playlist_videos(playlist_id,video_id,added_at,position) VALUES(?,?,?,?)").run(playlistId,video.video_id,video.added_at??new Date().toISOString(),video.position??videoIndex);
+            for (const [videoIndex,video] of (row.videos??[]).entries()) if (typeof video.video_id === "string" && !video.video_id.startsWith("local:") && await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(video.video_id)) await database.prepare("INSERT OR IGNORE INTO user_playlist_videos(playlist_id,video_id,added_at,position) VALUES(?,?,?,?)").run(playlistId,video.video_id,video.added_at??new Date().toISOString(),video.position??videoIndex);
             for (const rule of row.rules??[]) if (!await database.prepare("SELECT 1 FROM user_playlist_rules WHERE playlist_id=? AND lower(pattern)=lower(?) AND match_type=? AND field=?").get(playlistId,rule.pattern,rule.match_type,rule.field)) await database.prepare("INSERT INTO user_playlist_rules(playlist_id,pattern,match_type,field) VALUES(?,?,?,?)").run(playlistId,rule.pattern,rule.match_type,rule.field);
           }
         }
-        if (selected.has("profile.video-state")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_videos WHERE user_id=?").run(uid); for (const row of get("profile.video-state")??[]) if (await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id)) { const playbackContext=await restorePlaybackContext(uid,row.playbackContext,tagIds); await database.prepare("INSERT INTO user_videos(user_id,video_id,status,bucket,queued_at,show_from,watch_position,watch_duration,watched,liked,playback_context_json) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,video_id) DO UPDATE SET status=excluded.status,bucket=excluded.bucket,queued_at=excluded.queued_at,show_from=excluded.show_from,watch_position=excluded.watch_position,watch_duration=excluded.watch_duration,watched=excluded.watched,liked=excluded.liked,playback_context_json=excluded.playback_context_json").run(uid,row.video_id,row.status??"inbox",row.bucket??null,row.queued_at??null,row.show_from??null,row.watch_position??null,row.watch_duration??null,row.watched??null,row.liked??null,playbackContext?JSON.stringify(playbackContext):null); } }
-        if (selected.has("profile.history")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM history WHERE user_id=?").run(uid); for (const row of get("profile.history")??[]) if (await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id) && !await database.prepare("SELECT 1 FROM history WHERE user_id=? AND video_id=? AND watched_at=?").get(uid,row.video_id,row.watched_at)) await database.prepare("INSERT INTO history(user_id,video_id,watched_at) VALUES(?,?,?)").run(uid,row.video_id,row.watched_at); }
-        if (selected.has("profile.bookmarks")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM bookmarks WHERE user_id=?").run(uid); for (const row of get("profile.bookmarks")??[]) { const position=Number(row.position_seconds); if (typeof row.video_id!=="string" || !Number.isFinite(position) || position<0 || !await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id)) { counts.skipped++; continue; } const uuid=typeof row.uuid==="string"&&UUID.test(row.uuid)?row.uuid:crypto.randomUUID(); await database.prepare("INSERT INTO bookmarks(portable_uuid,user_id,video_id,position_seconds,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(portable_uuid) DO UPDATE SET position_seconds=excluded.position_seconds,description=excluded.description,updated_at=excluded.updated_at").run(uuid,uid,row.video_id,Math.min(position,1_000_000_000),String(row.description??"").slice(0,2000),row.created_at??new Date().toISOString(),row.updated_at??row.created_at??new Date().toISOString()); } }
-        if (selected.has("profile.discovery-feedback")) { if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM recommendation_feedback WHERE user_id=?").run(uid); for (const row of get("profile.discovery-feedback")??[]) await database.prepare("INSERT INTO recommendation_feedback(user_id,video_id,action,created_at) VALUES(?,?,?,?) ON CONFLICT(user_id,video_id) DO UPDATE SET action=excluded.action,created_at=excluded.created_at").run(uid,row.video_id,row.action,row.created_at); }
-        if (selected.has("profile.analytics")) { if (state.plan!.strategy === "replace") for (const table of ["watch_time_log","scheduling_event_log","watch_tag_time_log","sponsorblock_skip_log"]) await database.prepare(`DELETE FROM ${table} WHERE user_id=?`).run(uid); for (const row of get("profile.analytics")??[]) { if(row.type==="watch-time") await database.prepare("INSERT INTO watch_time_log(user_id,video_id,day,hour,seconds) VALUES(?,?,?,?,?) ON CONFLICT(user_id,video_id,day,hour) DO UPDATE SET seconds=max(watch_time_log.seconds,excluded.seconds)").run(uid,row.video_id,row.day,row.hour,row.seconds); else if(row.type==="scheduling" && !await database.prepare("SELECT 1 FROM scheduling_event_log WHERE user_id=? AND video_id=? AND created_at=?").get(uid,row.video_id,row.created_at)) await database.prepare("INSERT INTO scheduling_event_log(user_id,video_id,channel_id,bucket,source,tags_json,local_day,local_hour,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(uid,row.video_id,row.channel_id,row.bucket,row.source,row.tags_json,row.local_day,row.local_hour,row.created_at); else if(row.type==="tag-time") { const tagId=(await database.prepare("SELECT id FROM tags WHERE user_id=? AND name=? COLLATE NOCASE").get(uid,row.tag_name) as any)?.id??stableNegativeId(`${state.manifest.sourceInstallationId}:${row.tag_name}`); await database.prepare("INSERT INTO watch_tag_time_log(user_id,tag_id,tag_name,tag_color,day,hour,seconds) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,tag_id,day,hour) DO UPDATE SET seconds=max(watch_tag_time_log.seconds,excluded.seconds)").run(uid,tagId,row.tag_name,row.tag_color,row.day,row.hour,row.seconds); } else if(row.type==="sponsorblock") await database.prepare("INSERT OR IGNORE INTO sponsorblock_skip_log(event_id,user_id,video_id,segment_uuid,category,skipped_seconds,day,created_at) VALUES(?,?,?,?,?,?,?,?)").run(row.event_id,uid,row.video_id,row.segment_uuid,row.category,row.skipped_seconds,row.day,row.created_at); } }
+        if (selected.has("profile.video-state")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM user_videos WHERE user_id=? AND video_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.video-state") ?? []) {
+            if (typeof row.video_id !== "string" || row.video_id.startsWith("local:") || !await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id)) continue;
+            const playbackContext = await restorePlaybackContext(uid, row.playbackContext, tagIds);
+            await database.prepare("INSERT INTO user_videos(user_id,video_id,status,bucket,queued_at,show_from,watch_position,watch_duration,watched,liked,playback_context_json) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(user_id,video_id) DO UPDATE SET status=excluded.status,bucket=excluded.bucket,queued_at=excluded.queued_at,show_from=excluded.show_from,watch_position=excluded.watch_position,watch_duration=excluded.watch_duration,watched=excluded.watched,liked=excluded.liked,playback_context_json=excluded.playback_context_json").run(uid,row.video_id,row.status??"inbox",row.bucket??null,row.queued_at??null,row.show_from??null,row.watch_position??null,row.watch_duration??null,row.watched??null,row.liked??null,playbackContext?JSON.stringify(playbackContext):null);
+          }
+        }
+        if (selected.has("profile.history")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM history WHERE user_id=? AND video_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.history") ?? []) if (typeof row.video_id === "string" && !row.video_id.startsWith("local:") && await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id) && !await database.prepare("SELECT 1 FROM history WHERE user_id=? AND video_id=? AND watched_at=?").get(uid,row.video_id,row.watched_at)) await database.prepare("INSERT INTO history(user_id,video_id,watched_at) VALUES(?,?,?)").run(uid,row.video_id,row.watched_at);
+        }
+        if (selected.has("profile.bookmarks")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM bookmarks WHERE user_id=? AND video_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.bookmarks") ?? []) {
+            const position = Number(row.position_seconds);
+            if (typeof row.video_id !== "string" || row.video_id.startsWith("local:") || !Number.isFinite(position) || position < 0 || !await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(row.video_id)) { counts.skipped++; continue; }
+            const uuid = typeof row.uuid === "string" && UUID.test(row.uuid) ? row.uuid : crypto.randomUUID();
+            await database.prepare("INSERT INTO bookmarks(portable_uuid,user_id,video_id,position_seconds,description,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(portable_uuid) DO UPDATE SET position_seconds=excluded.position_seconds,description=excluded.description,updated_at=excluded.updated_at").run(uuid,uid,row.video_id,Math.min(position,1_000_000_000),String(row.description??"").slice(0,2000),row.created_at??new Date().toISOString(),row.updated_at??row.created_at??new Date().toISOString());
+          }
+        }
+        if (selected.has("profile.discovery-feedback")) {
+          if (state.plan!.strategy === "replace") await database.prepare("DELETE FROM recommendation_feedback WHERE user_id=? AND video_id NOT LIKE 'local:%'").run(uid);
+          for (const row of get("profile.discovery-feedback") ?? []) if (typeof row.video_id === "string" && !row.video_id.startsWith("local:")) await database.prepare("INSERT INTO recommendation_feedback(user_id,video_id,action,created_at) VALUES(?,?,?,?) ON CONFLICT(user_id,video_id) DO UPDATE SET action=excluded.action,created_at=excluded.created_at").run(uid,row.video_id,row.action,row.created_at);
+        }
+        if (selected.has("profile.analytics")) {
+          if (state.plan!.strategy === "replace") {
+            for (const table of ["watch_time_log","scheduling_event_log","sponsorblock_skip_log"]) await database.prepare(`DELETE FROM ${table} WHERE user_id=? AND video_id NOT LIKE 'local:%'`).run(uid);
+            await database.prepare("DELETE FROM watch_tag_time_log WHERE user_id=?").run(uid);
+          }
+          for (const row of get("profile.analytics") ?? []) {
+            if (row.type === "watch-time" && typeof row.video_id === "string" && !row.video_id.startsWith("local:")) await database.prepare("INSERT INTO watch_time_log(user_id,video_id,day,hour,seconds) VALUES(?,?,?,?,?) ON CONFLICT(user_id,video_id,day,hour) DO UPDATE SET seconds=max(watch_time_log.seconds,excluded.seconds)").run(uid,row.video_id,row.day,row.hour,row.seconds);
+            else if (row.type === "scheduling" && typeof row.video_id === "string" && !row.video_id.startsWith("local:") && !await database.prepare("SELECT 1 FROM scheduling_event_log WHERE user_id=? AND video_id=? AND created_at=?").get(uid,row.video_id,row.created_at)) await database.prepare("INSERT INTO scheduling_event_log(user_id,video_id,channel_id,bucket,source,tags_json,local_day,local_hour,created_at) VALUES(?,?,?,?,?,?,?,?,?)").run(uid,row.video_id,row.channel_id,row.bucket,row.source,row.tags_json,row.local_day,row.local_hour,row.created_at);
+            else if (row.type === "tag-time") {
+              const tagId=(await database.prepare("SELECT id FROM tags WHERE user_id=? AND name=? COLLATE NOCASE").get<{ id: number }>(uid,row.tag_name))?.id??stableNegativeId(`${state.manifest.sourceInstallationId}:${row.tag_name}`);
+              await database.prepare("INSERT INTO watch_tag_time_log(user_id,tag_id,tag_name,tag_color,day,hour,seconds) VALUES(?,?,?,?,?,?,?) ON CONFLICT(user_id,tag_id,day,hour) DO UPDATE SET seconds=max(watch_tag_time_log.seconds,excluded.seconds)").run(uid,tagId,row.tag_name,row.tag_color,row.day,row.hour,row.seconds);
+            } else if (row.type === "sponsorblock" && typeof row.video_id === "string" && !row.video_id.startsWith("local:")) await database.prepare("INSERT OR IGNORE INTO sponsorblock_skip_log(event_id,user_id,video_id,segment_uuid,category,skipped_seconds,day,created_at) VALUES(?,?,?,?,?,?,?,?)").run(row.event_id,uid,row.video_id,row.segment_uuid,row.category,row.skipped_seconds,row.day,row.created_at);
+          }
+        }
         const sourceProfile = (data.get("profiles.index:")??[]).find((p:any)=>p.id===profile.id); if (selected.has("profile.avatar") && sourceProfile?.avatar && entries.has(sourceProfile.avatar)) { const nextFileName=`${uid}.webp`, stage=resolve(sessionPaths(id).dir,`avatar-${uid}.webp.stage`), target=resolve(AVATAR_DIR,nextFileName), previous=((await database.prepare("SELECT avatar FROM users WHERE id=?").get(uid) as { avatar: string } | null)?.avatar ?? ""); writeFileSync(stage,await optimizeProfileAvatar(entries.get(sourceProfile.avatar)!)); await database.prepare("UPDATE users SET avatar=? WHERE id=?").run(optimizedProfileAvatarToken(uid),uid); avatarStages.push({from:stage,to:target,previous,nextFileName}); }
       }
       if (selected.has("plugin.social.activity")) {

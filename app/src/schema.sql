@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS videos (
   video_id     TEXT PRIMARY KEY,
   channel_id   TEXT NOT NULL REFERENCES channels(channel_id) ON DELETE CASCADE,
   title        TEXT NOT NULL DEFAULT '',
+  -- Uploader title from RSS/player/oEmbed, independent of translated display title.
+  uploader_title TEXT,
   description  TEXT NOT NULL DEFAULT '',
   thumbnail    TEXT NOT NULL DEFAULT '',
   published_at TEXT,
@@ -24,6 +26,8 @@ CREATE TABLE IF NOT EXISTS videos (
   bucket       TEXT,
   queued_at    TEXT,
   created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  -- NULL means embed availability has not yet been checked.
+  embeddable INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1)),
   -- Retry metadata for inconclusive YouTube Shorts classification. This is
   -- rebuildable catalog state and is deliberately excluded from portable backup.
   short_check_attempts INTEGER NOT NULL DEFAULT 0,

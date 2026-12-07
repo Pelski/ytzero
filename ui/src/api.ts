@@ -116,6 +116,10 @@ export { ApiError } from "./apiHttp";
 export type { FeedBuilderConfig, FeedMediaMode, FeedRecipe, FeedRecipeSources } from "../../shared/feedBuilder";
 export interface FeedBuilderOption { id: string; label: string; color?: string; filter_only?: number; }
 export interface FeedBuilderOptions { channels: FeedBuilderOption[]; tags: FeedBuilderOption[]; youtubePlaylists: FeedBuilderOption[]; userPlaylists: FeedBuilderOption[]; }
+export interface SearchSuggestionsResponse {
+  channels: { channel_id: string; title: string; thumbnail: string | null }[];
+  suggestions: string[];
+}
 function withBrowserPublicShareUrl(share: ManagedPublicShare): ManagedPublicShare {
   return { ...share, url: new URL(`/share/${encodeURIComponent(share.token)}`, window.location.origin).toString() };
 }
@@ -188,6 +192,8 @@ export const api = {
   cleanupUndo: () => http<{ restored: number }>("/cleanup/undo", { method: "POST", body: "{}" }),
   inProgress: () => sharedGet<{ videos: Video[] }>("in-progress", "/in-progress"),
   youtubeSearch: (q: string) => http<{ results: SearchResult[]; channels: ChannelSearchResult[]; restricted?: boolean }>(`/search/youtube?q=${encodeURIComponent(q)}`),
+  searchSuggestions: (q: string, signal?: AbortSignal) =>
+    http<SearchSuggestionsResponse>(`/search/suggest?q=${encodeURIComponent(q)}`, { signal }),
   plugins: () => sharedGet<{ plugins: PluginManifest[] }>("plugins", "/plugins"),
   updatePlugin: (id: string, enabled: boolean) =>
     http<{ plugins: PluginManifest[] }>(`/plugins/${id}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
@@ -265,7 +271,8 @@ export const api = {
   audioHlsUrl: (id: string) => `/api/videos/${id}/audio/index.m3u8`,
   liveAudioUrl: (id: string) => `/api/videos/${id}/audio-live/index.m3u8`,
   retryAudio: (id: string) => http<{ ok: true; live: boolean }>(`/videos/${id}/audio/retry`, { method: "POST", body: "{}" }),
-  videoSubtitles: (id: string) => http<{ subtitles: VideoSubtitle[]; available: AvailableSubtitle[] }>(`/videos/${id}/subtitles`),
+  videoSubtitles: (id: string, refresh = false) => http<{ subtitles: VideoSubtitle[]; available: AvailableSubtitle[] }>(`/videos/${id}/subtitles${refresh ? "?refresh=1" : ""}`),
+  downloadVideoSubtitles: (id: string) => http<{ subtitles: VideoSubtitle[] }>(`/videos/${id}/subtitles/download`, { method: "POST", body: "{}" }),
   videoTranscript: (id: string, language: string) =>
     http<{ language: string; transcript: string }>(`/videos/${id}/transcript`, { method: "POST", body: JSON.stringify({ language }) }),
   downloadFileUrl: (id: string) => `/api/videos/${id}/file`,
@@ -368,6 +375,11 @@ export const api = {
   startChannelSync: (channelIds: string[]) => http<{ job: ChannelSyncJob }>("/channels/sync", { method: "POST", body: JSON.stringify({ channel_ids: channelIds }) }),
   addChannel: (url: string, customName?: string) =>
     http<{ channel_id: string; title: string }>("/channels", { method: "POST", body: JSON.stringify({ url, custom_name: customName || undefined }) }),
+  createLocalChannel: (folder: string, name: string) =>
+    http<{ channel_id: string; title: string }>("/local-channels", { method: "POST", body: JSON.stringify({ folder, name }) }),
+  localChannel: (id: string) => http<{ folder_path: string; last_scanned_at: string | null }>(`/local-channels/${encodeURIComponent(id)}`),
+  scanLocalChannel: (id: string) =>
+    http<{ added: number; removed: number; count: number }>(`/local-channels/${encodeURIComponent(id)}/scan`, { method: "POST", body: "{}" }),
   renameChannel: (id: string, customTitle: string | null) =>
     http<{ channel: Channel }>(`/channels/${id}/name`, { method: "PUT", body: JSON.stringify({ custom_title: customTitle }) }),
   setChannelStatus: (id: string, status: ChannelManualStatus) =>
@@ -377,6 +389,8 @@ export const api = {
     http(`/channels/${id}/tags`, { method: "POST", body: JSON.stringify({ tag_id }) }),
   untagChannel: (id: string, tagId: number) =>
     http(`/channels/${id}/tags/${tagId}`, { method: "DELETE" }),
+  bulkTagChannels: (channelIds: string[], tagIds: number[], operation: "add" | "remove") =>
+    http<{ ok: true }>("/channels/tags/bulk", { method: "POST", body: JSON.stringify({ channel_ids: channelIds, tag_ids: tagIds, operation }) }),
   importFile: (file: File) => {
     const fd = new FormData();
     fd.append("file", file);
@@ -504,6 +518,8 @@ export const api = {
     http(`/playlists/${id}/videos`, { method: "POST", body: JSON.stringify({ video_id }) }),
   removeVideoFromUserPlaylist: (id: number, videoId: string) =>
     http(`/playlists/${id}/videos/${videoId}`, { method: "DELETE" }),
+  reorderUserPlaylist: (id: number, video_ids: string[]) =>
+    http<{ video_ids: string[] }>(`/playlists/${id}/videos/order`, { method: "PUT", body: JSON.stringify({ video_ids }) }),
   userPlaylistRules: (id: number) => http<{ rules: UserPlaylistRule[] }>(`/playlists/${id}/rules`),
   addUserPlaylistRule: (id: number, r: { pattern: string; match_type: string; field: string }) =>
     http<{ rule: UserPlaylistRule; matched: number }>(`/playlists/${id}/rules`, { method: "POST", body: JSON.stringify(r) }),

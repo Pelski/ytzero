@@ -5,6 +5,7 @@ import type { WatchPlayerHandle } from "../../playerHandle";
 import WatchPlayerFeedback from "../../pages/WatchPlayerFeedback";
 import { useYouTubeKeyboardShortcuts, type WatchShortcutKind } from "../../pages/useYouTubeKeyboardShortcuts";
 import { loadYouTubeApi } from "../../pages/watchRuntime";
+import { suppressPlayerTooltips } from "../../playerTooltips";
 
 const KEYBOARD_SEEK_SECONDS = 5;
 const publicPlayerCommand = async () => { throw new Error("public player bridge disabled"); };
@@ -67,6 +68,7 @@ const PublicYouTubePlayer = forwardRef<WatchPlayerHandle, {
     iframe.allowFullscreen = true;
     iframe.referrerPolicy = "origin";
     mount.replaceChildren(iframe);
+    const stopTooltips = suppressPlayerTooltips(mount);
 
     void loadYouTubeApi().then(() => {
       if (destroyed) return;
@@ -88,6 +90,7 @@ const PublicYouTubePlayer = forwardRef<WatchPlayerHandle, {
 
     return () => {
       destroyed = true;
+      stopTooltips();
       try { player?.destroy(); } catch {}
       playerRef.current = null;
       mount.replaceChildren();

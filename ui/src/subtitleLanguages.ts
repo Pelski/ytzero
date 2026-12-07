@@ -89,3 +89,12 @@ const subtitleLanguageLabels = new Map(SUBTITLE_LANGUAGES.map((language) => [lan
 export function subtitleLanguageLabel(code: string): string {
   return subtitleLanguageLabels.get(code) ?? code;
 }
+
+/** Prefer an exact subtitle language, then the same language with another region. */
+export function preferredSubtitle<T extends { lang: string }>(tracks: readonly T[], language?: string): T | undefined {
+  if (!language) return undefined;
+  const requested = language.toLowerCase();
+  const base = requested.split("-")[0];
+  return tracks.find((track) => track.lang.toLowerCase() === requested)
+    ?? tracks.find((track) => track.lang.toLowerCase().split("-")[0] === base);
+}

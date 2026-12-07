@@ -44,7 +44,7 @@ import { VideoThumbnail, watchProgress } from "../components/VideoThumbnail";
 import { SchedulePicker, VideoScheduleActions } from "../components/VideoScheduleActions";
 import UpNextOverlay from "../components/UpNextOverlay";
 import { img, videoThumbnail } from "../img";
-import { Alert, Button, ButtonAnchor, Checkbox, IconButton, LocalToast, Menu, MenuItem, MenuSeparator, MenuStatus, Popover, ScrollArea, Switch } from "../components/ui";
+import { Alert, Button, ButtonAnchor, Checkbox, IconButton, Input, LocalToast, Menu, MenuItem, MenuSeparator, MenuStatus, Popover, ScrollArea, Switch } from "../components/ui";
 import { WatchPanel } from "../components/WatchPanel";
 import VideoCreators from "../components/VideoCreators";
 import { SessionPlayQueueAction } from "../components/SessionPlayQueueAction";
@@ -198,6 +198,7 @@ export default function WatchPage() {
     setSocialShareOpen,
     setSourceChoice,
     setSpeedOpen,
+    shouldAutoplayOnLoad,
     settings,
     shareLink,
     shareOpen,
@@ -280,6 +281,7 @@ export default function WatchPage() {
                     artworkUrl={videoThumbnail(video.thumbnail)}
                     startSeconds={video.live_status === "live" ? 0 : playbackStartSeconds}
                     playbackRate={video.live_status === "live" ? 1 : Number(speed)}
+                    autoplay={shouldAutoplayOnLoad}
                     keyboardSeekSeconds={keyboardSeekSeconds}
                     onEnded={video.live_status === "live" ? undefined : handleEnded} onReload={reload}
                     onNext={canPlayNextVideo ? playNextVideo : undefined} onPrevious={canPlayPreviousVideo ? playPreviousVideo : undefined}
@@ -305,7 +307,7 @@ export default function WatchPage() {
                   exitStreamingLabel={t("watchExitStreaming")}
                   src={api.hlsUrl(video.video_id)}
                   poster={videoThumbnail(video.thumbnail)}
-                  autoplay={!watchTogetherRoomId}
+                  autoplay={shouldAutoplayOnLoad}
                   transportLocked={watchTogetherTransportLocked}
                   startSeconds={playbackStartSeconds}
                   playbackRate={Number(speed)}
@@ -322,6 +324,7 @@ export default function WatchPage() {
                   screenshotQuality={screenshotQuality}
                   screenshotFilenameTemplate={screenshotFilenameTemplate}
                   videoId={video.video_id}
+                  downloaded={false}
                   ccDefaultOn={captionsDefaultOn}
                   ccDefaultLang={captionsDefaultLang}
                   preferredSubtitleLanguages={[captionsDefaultLang, ...downloadSubtitleLanguages]}
@@ -336,11 +339,12 @@ export default function WatchPage() {
                 <LocalPlayer
                   key={`${video.video_id}-native-${sharedStartSeconds}`}
                   ref={playerRef}
-                  hls={playerKind === "direct" && !directProgressive}
+                  hls={video.local_source !== 1 && playerKind === "direct" && !directProgressive}
                   durationSeconds={parseVideoDurationSeconds(video.duration) ?? undefined}
-                  src={playerKind === "direct" ? (directProgressive ? api.directStreamUrl(video.video_id) : api.directHlsUrl(video.video_id)) : api.streamUrl(video.video_id)}
+                  src={video.local_source === 1 ? `/api/local-videos/${encodeURIComponent(video.video_id)}/media` : playerKind === "direct" ? (directProgressive ? api.directStreamUrl(video.video_id) : api.directHlsUrl(video.video_id)) : api.streamUrl(video.video_id)}
+                  compatibilitySrc={playerKind === "local" && video.local_source !== 1 ? `${api.streamUrl(video.video_id)}?compat=1` : undefined}
                   poster={videoThumbnail(video.thumbnail)}
-                  autoplay={!watchTogetherRoomId}
+                  autoplay={shouldAutoplayOnLoad}
                   transportLocked={watchTogetherTransportLocked}
                   startSeconds={playbackStartSeconds}
                   playbackRate={Number(speed)}
@@ -358,7 +362,8 @@ export default function WatchPage() {
                   screenshotFormat={screenshotFormat}
                   screenshotQuality={screenshotQuality}
                   screenshotFilenameTemplate={screenshotFilenameTemplate}
-                  videoId={video.video_id}
+                  videoId={video.local_source === 1 ? undefined : video.video_id}
+                  downloaded={downloadStatus === "done"}
                   ccDefaultOn={captionsDefaultOn}
                   ccDefaultLang={captionsDefaultLang}
                   preferredSubtitleLanguages={[captionsDefaultLang, ...downloadSubtitleLanguages]}
@@ -368,8 +373,8 @@ export default function WatchPage() {
                     bg: Number(settings?.player_sub_bg ?? 75),
                   }}
                   onSubtitleSizeChange={changeSubtitleSize}
-                  onError={playerKind === "direct" ? exitDirectStream : undefined}
-                  onDownload={playerKind === "direct" && downloadsEnabled && downloadStatus !== "queued" && downloadStatus !== "downloading" ? requestDownload : undefined}
+                  onError={video.local_source === 1 ? undefined : playerKind === "direct" ? exitDirectStream : undefined}
+                  onDownload={video.local_source !== 1 && playerKind === "direct" && downloadsEnabled && downloadStatus !== "queued" && downloadStatus !== "downloading" ? requestDownload : undefined}
                   downloadLabel={t("downloadLocally")}
                 />
               ) : playerKind === "youtube" ? (
@@ -625,7 +630,7 @@ export default function WatchPage() {
             </Popover>
             </div>
             <div className="watch-action-group watch-action-group--utility">
-            {watchTogetherEnabled && video.is_private !== 1 && video.members_only !== 1 && video.live_status !== "live" && video.live_status !== "upcoming" && <IconButton
+            {watchTogetherEnabled && video.local_source !== 1 && video.is_private !== 1 && video.members_only !== 1 && video.live_status !== "live" && video.live_status !== "upcoming" && <IconButton
               variant={watchTogether.room ? "secondary" : "default"}
               label={t("watchTogetherAction")}
               aria-pressed={Boolean(watchTogether.room)}
@@ -658,16 +663,18 @@ export default function WatchPage() {
                   </Menu>}
                   <label className="share-link-label">{settings?.app_name || "YT Zero"}</label>
                   <div className="share-link-field">
-                    <input readOnly value={shareLink("webpage") ?? ""} aria-label={settings?.app_name || "YT Zero"} />
+                    <Input readOnly value={shareLink("webpage") ?? ""} aria-label={settings?.app_name || "YT Zero"} />
                     <IconButton variant="ghost" label={t("copyLink")} onClick={() => copyShareLink("webpage")}><Copy /></IconButton>
                   </div>
-                  <label className="share-link-label">YouTube</label>
-                  <div className="share-link-field">
-                    <input readOnly value={shareLink("youtube") ?? ""} aria-label="YouTube" />
-                    <IconButton variant="ghost" label={t("copyLink")} onClick={() => copyShareLink("youtube")}><Copy /></IconButton>
-                  </div>
+                  {video.local_source !== 1 && <>
+                    <label className="share-link-label">YouTube</label>
+                    <div className="share-link-field">
+                      <Input readOnly value={shareLink("youtube") ?? ""} aria-label="YouTube" />
+                      <IconButton variant="ghost" label={t("copyLink")} onClick={() => copyShareLink("youtube")}><Copy /></IconButton>
+                    </div>
+                  </>}
                   <Checkbox className="share-timestamp-option" label={t("includeCurrentTime")} checked={shareWithTimestamp} onChange={(event) => setShareWithTimestamp(event.target.checked)} />
-                  {video.is_private !== 1 && video.members_only !== 1 && video.is_unavailable !== 1 && <PublicShareControl resourceType="video" resourceId={video.video_id} embedded />}
+                  {video.local_source !== 1 && video.is_private !== 1 && video.members_only !== 1 && video.is_unavailable !== 1 && <PublicShareControl resourceType="video" resourceId={video.video_id} embedded currentTimeSeconds={shareWithTimestamp ? currentPlaybackSeconds : undefined} />}
                 </div>
               </Popover>
               {copyKey > 0 && <LocalToast key={copyKey}>{t("copied")}</LocalToast>}
@@ -722,7 +729,7 @@ export default function WatchPage() {
                           trigger={<button className="more-item-always"><Bookmark /> {t("bookmarkAction")}</button>}
                         />
                       </div>
-                      {downloadsEnabled && !isChildProfile && video.is_private !== 1 && video.live_status !== "live" && video.live_status !== "upcoming" && downloadStatus !== "done" && downloadStatus !== "queued" && downloadStatus !== "downloading" && (
+                      {downloadsEnabled && !isChildProfile && video.local_source !== 1 && video.is_private !== 1 && video.live_status !== "live" && video.live_status !== "upcoming" && downloadStatus !== "done" && downloadStatus !== "queued" && downloadStatus !== "downloading" && (
                         <div className="more-menu-section">
                           <MenuSeparator />
                           <div className="more-menu-section-label">{t("localDownload")}</div>
@@ -734,7 +741,7 @@ export default function WatchPage() {
                           </MenuItem>
                         </div>
                       )}
-                      {downloadsEnabled && !isChildProfile && downloadStatus === "done" && (
+                      {downloadsEnabled && !isChildProfile && video.local_source !== 1 && downloadStatus === "done" && (
                         <div className="more-menu-section">
                           <MenuSeparator />
                           <div className="more-menu-section-label">{t("downloadedVideo")}</div>
@@ -850,7 +857,7 @@ export default function WatchPage() {
           description={video.description}
           likes={video.likes}
           publishedAt={video.published_at}
-          showYouTube={!isChildProfile}
+          showYouTube={!isChildProfile && video.local_source !== 1}
           videoId={video.video_id}
           views={video.views}
         />}
@@ -937,7 +944,7 @@ export default function WatchPage() {
             )}
           </div>
         )}
-        {showComments && video && !(isChildProfile && childDownloadsOnly) && (
+        {showComments && video && video.local_source !== 1 && !(isChildProfile && childDownloadsOnly) && (
           <VideoComments
             key={video.video_id}
             videoId={video.video_id}
@@ -954,6 +961,19 @@ export default function WatchPage() {
         )}
       </div>
       <aside>
+        {video?.live_status === "live" && video.local_source !== 1 && !isChildProfile && <section className="watch-live-chat">
+          <div className="watch-live-chat__header">
+            <h2>{t("watchLiveChat")}</h2>
+            <ButtonAnchor variant="ghost" href={markYouTubeUrl(`https://www.youtube.com/live_chat?is_popout=1&v=${encodeURIComponent(video.video_id)}`)} target="_blank" rel="noopener noreferrer" leadingIcon={<ExternalLink size={15} />}>{t("watchOpenLiveChat")}</ButtonAnchor>
+          </div>
+          <iframe
+            key={video.video_id}
+            aria-label={t("watchLiveChat")}
+            src={`https://www.youtube.com/live_chat?v=${encodeURIComponent(video.video_id)}&embed_domain=${encodeURIComponent(window.location.hostname)}`}
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="clipboard-write"
+          />
+        </section>}
         {playlistId && playlistVideos.length > 0 && (
           <WatchPlaylistPanel
             activeItemRef={activePlaylistItemRef}
@@ -967,7 +987,7 @@ export default function WatchPage() {
         )}
         {showRelated && <>
         <h2 className="related-title">{t("moreLikeThis")}</h2>
-        {related.filter((v) => v.is_short === 0 && v.watched !== 1).map((v) => (
+        {related.filter((v) => v.is_short !== 1 && v.watched !== 1).map((v) => (
           <div key={v.video_id} className="related-item">
             <div className="related-thumb-shell">
               <Link className="related-thumb-link" to={`/watch/${v.video_id}`} aria-label={v.title} title={v.title}>

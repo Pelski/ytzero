@@ -20,7 +20,7 @@ function tubeArchivistAvailableSelect(): string {
 export function videoSelect(uid: number): string {
   return `
   SELECT v.video_id, v.channel_id, v.title, v.description, v.thumbnail,
-         v.published_at, v.created_at AS found_at, v.published_at_approximate, v.members_only, v.is_private, v.is_unavailable,
+         v.published_at, v.created_at AS found_at, v.published_at_approximate, v.members_only, v.is_private, v.is_unavailable, v.embeddable,
          v.live_status, COALESCE(uv.status, 'inbox') AS status, uv.bucket, uv.show_from,
          v.is_short, v.views, v.likes, uv.liked, uv.watched,
          v.duration, uv.watch_position, uv.watch_duration, uv.playback_context_json, v.external,
@@ -45,6 +45,7 @@ export function videoSelect(uid: number): string {
            WHERE playlist.user_id=${uid} AND protection.video_id=v.video_id
          ) AS download_playlist_protected,
          ${localMediaSourceSelect(uid)} AS local_media_source,
+         EXISTS(SELECT 1 FROM local_videos lv WHERE lv.video_id=v.video_id) AS local_source,
          ${tubeArchivistAvailableSelect()} AS tubearchivist_available,
          COALESCE(c.custom_title, c.title) AS channel_title, c.thumbnail AS channel_thumbnail, c.subscriber_count AS channel_subscriber_count
   FROM videos v JOIN channels c ON c.channel_id = v.channel_id

@@ -19,6 +19,7 @@ import { Button, ButtonLink, Divider, EmptyState, IconButton, RevealRegion } fro
 import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
 import { filterChannelsByTags } from "./feedChannelFilter";
+import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
 
 type AvatarChannel = Channel & { watch_count?: number; is_live?: number };
 type FeedSort = "published" | "arrival";
@@ -215,18 +216,21 @@ export default function FeedPage({
     if (enteringFeedTimerRef.current !== null) window.clearTimeout(enteringFeedTimerRef.current);
   }, []);
 
+  const cardFeedbackRef = useRef(new Map<string, CardFeedback>());
+
   const load = useCallback(async (requestedPage = page) => {
     if (requestedPage === 0) setLoading(true);
     else setLoadingMore(true);
     try {
       const feed = await api.feed({ tags: selectedTags, page: requestedPage, show_all: showAll, sort: feedSort });
-      setVideos((prev) => (requestedPage === 0 ? feed.videos : [...prev, ...feed.videos]));
+      const rows = feedVideosAfterFeedback(feed.videos, cardFeedbackRef.current, keepWatchedInFeed);
+      setVideos((prev) => (requestedPage === 0 ? rows : [...prev, ...rows]));
       setHasMore(feed.videos.length === 40);
       setLoading(false);
     } finally {
       setLoadingMore(false);
     }
-  }, [selectedTags, page, showAll, feedSort]);
+  }, [selectedTags, page, showAll, feedSort, keepWatchedInFeed]);
 
   useEffect(() => {
     load().catch(console.error);
@@ -236,10 +240,10 @@ export default function FeedPage({
     api.tags().then((r) => setTags(r.tags)).catch(console.error), []);
 
   const loadQueued = useCallback(() =>
-    api.watchlist().then((r) => setQueued(r.videos)).catch(console.error), []);
+    api.watchlist().then((r) => setQueued(shelfVideosAfterFeedback(r.videos, cardFeedbackRef.current))).catch(console.error), []);
 
   const loadInProgress = useCallback(() =>
-    api.inProgress().then((r) => setInProgress(r.videos.filter((video) => video.is_short === 0))).catch(console.error), []);
+    api.inProgress().then((r) => setInProgress(shelfVideosAfterFeedback(r.videos, cardFeedbackRef.current).filter((video) => video.is_short !== 1))).catch(console.error), []);
 
   useEffect(() => {
     loadTags();
@@ -353,17 +357,14 @@ export default function FeedPage({
 
   useEffect(() => subscribe("feed-view-reload-requested", () => { void reloadView(); }), [reloadView]);
 
-  const reload = () => {
-    setLoading(true);
-    setPage(0);
-    load(0).catch(console.error);
-    loadQueued();
-    loadInProgress();
-  };
-
   // A profile that keeps watched videos in the feed sees the card stay in place, marked watched,
   // with the full progress bar the watched appearance setting already draws.
   const handleFeedCardChanged = (videoId?: string, feedback?: CardFeedback) => {
+    if (videoId && feedback) {
+      cardFeedbackRef.current.set(videoId, feedback);
+      setQueued((current) => current.filter((video) => video.video_id !== videoId));
+      setInProgress((current) => current.filter((video) => video.video_id !== videoId));
+    }
     if (videoId && feedback && keepWatchedInFeed && keepsCard(WATCHED_FEEDBACK, feedback)) {
       setVideos((current) => current.map((video) => video.video_id === videoId
         ? videoAfterFeedback(video, feedback)
@@ -377,6 +378,9 @@ export default function FeedPage({
 
   const handleInProgressChanged = (videoId?: string, feedback?: CardFeedback) => {
     if (!videoId) return;
+    if (feedback) cardFeedbackRef.current.set(videoId, feedback);
+    setInProgress((current) => current.filter((video) => video.video_id !== videoId));
+    setQueued((current) => current.filter((video) => video.video_id !== videoId));
     loadQueued();
 
     // Both finishing and un-finishing a video take it out of Continue watching. It returns to the
@@ -394,7 +398,7 @@ export default function FeedPage({
         ? videoAfterFeedback(video, returningFeedback)
         : video));
       setEnteringFeedVideoId(videoId);
-      setInProgress(result.videos.filter((video) => video.is_short === 0));
+      setInProgress(shelfVideosAfterFeedback(result.videos, cardFeedbackRef.current).filter((video) => video.is_short !== 1));
       if (enteringFeedTimerRef.current !== null) window.clearTimeout(enteringFeedTimerRef.current);
       enteringFeedTimerRef.current = window.setTimeout(() => setEnteringFeedVideoId(null), 800);
     }).catch(console.error);
@@ -409,10 +413,17 @@ export default function FeedPage({
       if (bucketDiff !== 0) return bucketDiff;
       return parseAppTimestamp(a.show_from ?? 0).getTime() - parseAppTimestamp(b.show_from ?? 0).getTime();
     });
-  const inProgressIds = new Set(inProgress.map((video) => video.video_id));
+  // A profile requesting a chronological feed keeps partially watched videos
+  // in their original position too. The Continue shelf still shows anything
+  // outside the loaded feed (for example an external video or a later page).
+  const feedIds = new Set(videos.map((video) => video.video_id));
+  const continueVideos = keepWatchedInFeed
+    ? inProgress.filter((video) => !feedIds.has(video.video_id))
+    : inProgress;
+  const inProgressIds = new Set(continueVideos.map((video) => video.video_id));
   const feedVideos = videos.filter((video) => !inProgressIds.has(video.video_id));
   const showQueuedSection = dueQueuedVideos.length > 0 && selectedTags.length === 0;
-  const showFeedPreludeDivider = inProgress.length > 0 || showQueuedSection;
+  const showFeedPreludeDivider = continueVideos.length > 0 || showQueuedSection;
   const inProgressQueue: PlaybackQueueContext = { version: 1, kind: "in-progress" };
   const dueQueuedQueue: PlaybackQueueContext = { version: 1, kind: "watchlist", sort: "schedule", dueOnly: true };
 
@@ -454,7 +465,7 @@ export default function FeedPage({
 
       {showTopChannels && <ChannelAvatarRow selectedTags={selectedTags} />}
 
-      <RevealRegion open={inProgress.length > 0}>
+      <RevealRegion open={continueVideos.length > 0}>
         <div className="continue-watching-section">
           <div className="time-section-header">
             <Clock size={16} />
@@ -466,14 +477,14 @@ export default function FeedPage({
               className={`h-scroll-row h-scroll-row--${gridSize} mobile-preview-row${inProgressExpanded ? " is-expanded" : ""}`}
               ref={inProgressScroll.ref}
             >
-              {inProgress.map((v) => (
+              {continueVideos.map((v) => (
                 <div key={v.video_id} className="h-scroll-card" style={{ width: hCardWidth }}>
                   <VideoCard video={v} onPlay={(video) => onPlay(video, video.playback_context ?? inProgressQueue)} onChanged={handleInProgressChanged} />
                 </div>
               ))}
             </div>
           </div>
-          {inProgress.length > 3 && (
+          {continueVideos.length > 3 && (
             <div className="mobile-preview-toggle">
               <Button
                 size="sm"
@@ -502,7 +513,7 @@ export default function FeedPage({
             >
               {dueQueuedVideos.map((v) => (
                 <div key={v.video_id} className="h-scroll-card" style={{ width: hCardWidth }}>
-                  <VideoCard video={v} onPlay={(video) => onPlay(video, dueQueuedQueue)} onChanged={reload} />
+                  <VideoCard video={v} onPlay={(video) => onPlay(video, dueQueuedQueue)} onChanged={handleFeedCardChanged} />
                 </div>
               ))}
             </div>

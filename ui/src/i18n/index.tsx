@@ -250,9 +250,10 @@ export function formatViewsCount(views: number | null, language: Language): stri
   return `${compactNumber(views, language)} ${localeFor(language).messages.views}`;
 }
 
-export function formatTimeAgo(iso: string | null, language: Language): string {
+export function formatTimeAgo(iso: string | null, language: Language, now = new Date()): string {
   if (!iso) return "";
-  const diffMs = Date.now() - parseAppTimestamp(iso).getTime();
+  const from = parseAppTimestamp(iso);
+  const diffMs = now.getTime() - from.getTime();
   if (!Number.isFinite(diffMs)) return "";
   if (Math.abs(diffMs) < 60_000) {
     return localeFor(language).messages.notificationJustNow.toLocaleLowerCase(LOCALE_TAGS[language]);
@@ -260,15 +261,16 @@ export function formatTimeAgo(iso: string | null, language: Language): string {
   const min = Math.floor(diffMs / 60_000);
   const h = Math.floor(min / 60);
   const d = Math.floor(h / 24);
-  const mo = Math.floor(d / 30);
-  const y = Math.floor(d / 365);
+  const months = (now.getUTCFullYear() - from.getUTCFullYear()) * 12
+    + now.getUTCMonth() - from.getUTCMonth()
+    - (now.getUTCDate() < from.getUTCDate() ? 1 : 0);
 
   const [value, unit]: [number, Intl.RelativeTimeFormatUnit] =
     min < 60 ? [min, "minute"]
     : h < 24 ? [h, "hour"]
     : d < 30 ? [d, "day"]
-    : mo < 12 ? [mo, "month"]
-    : [y, "year"];
+    : months < 12 ? [Math.max(1, months), "month"]
+    : [Math.floor(months / 12), "year"];
 
   return new Intl.RelativeTimeFormat(LOCALE_TAGS[language], { numeric: "always", style: "short" }).format(-value, unit);
 }

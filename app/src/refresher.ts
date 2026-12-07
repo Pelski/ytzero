@@ -1,5 +1,5 @@
 import { database } from "./database";
-import { classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isPrivateVideoError } from "./youtube";
+import { classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideos, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isPrivateVideoError } from "./youtube";
 import { MetadataCookieFallbackBudget } from "./videoMetadataFallback";
 import { applyAutoTags } from "./autotags";
 import { applyPlaylistRulesToVideo } from "./userPlaylists";
@@ -21,6 +21,7 @@ import { isYouTubeRateLimitError, isYouTubeRefusalError } from "./youtubeRateLim
 import { RSS_VIDEO_UPSERT_SQL } from "./videoUpserts";
 import { syncChannelVideoAvailability } from "./videoAvailabilitySync";
 import { inferIsShortFromMetadata, shortCheckRetryInterval } from "./shortClassification";
+import { isLocalChannelId } from "./localChannels";
 const upsertVideo = database.prepare(RSS_VIDEO_UPSERT_SQL);
 const videoExists = database.prepare("SELECT 1 FROM videos WHERE video_id = ?");
 // Politeness limits for the playlist scan during a manual sync, to avoid
@@ -40,6 +41,7 @@ async function feedRefreshCandidates(): Promise<RefreshCandidate[]> {
     FROM channels c
     WHERE c.channel_id IN (SELECT channel_id FROM user_channels WHERE followed = 1)
       AND c.manual_status = 'active'
+      AND c.channel_id NOT LIKE 'local:%'
   `).all() as {
     channel_id: string;
     added_at: string | null;
@@ -367,6 +369,7 @@ export async function syncChannelPlaylists(channelId: string, userId?: number): 
 }
 
 export async function refreshChannel(channelId: string, userId?: number): Promise<{ added: number }> {
+  if (isLocalChannelId(channelId)) throw new Error("local channels must be scanned from their folder");
   const startedAt = Date.now();
   const feed = await fetchChannelFeed(channelId, userId);
   const inheritChannelTags = database.prepare(
@@ -376,7 +379,7 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
   let added = 0; const discoveredVideoIds: string[] = [];
   for (const v of feed.videos) {
     const isNew = !await videoExists.get(v.videoId);
-    await upsertVideo.run(v.videoId, channelId, v.title, v.description, v.thumbnail, v.publishedAt, v.views, v.likes);
+    await upsertVideo.run(v.videoId, channelId, v.title, v.title, v.description, v.thumbnail, v.publishedAt, v.views, v.likes);
     if (isNew) {
       await notifyTagRuleMatches(v.videoId, await applyAutoTags(v.videoId, v.title, v.description));
       await applyFilterRules(v.videoId, channelId, v.title, v.description);
@@ -384,6 +387,18 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
       await inheritChannelTags.run(v.videoId, channelId);
       added++; discoveredVideoIds.push(v.videoId);
       log.info("video.added", { source: "rss", channelId, videoId: v.videoId, title: v.title, publishedAt: v.publishedAt });
+    }
+  }
+  // RSS carries the uploader's title. Only a newly arriving upload warrants
+  // an extra channel-page request to display YouTube's translated card title.
+  if (added > 0) {
+    try {
+      const localized = await fetchChannelVideos(channelId, userId);
+      const relabel = database.prepare("UPDATE videos SET title = ? WHERE video_id = ? AND channel_id = ?");
+      for (const video of localized) await relabel.run(video.title, video.videoId, channelId);
+    } catch (error) {
+      if (isYouTubeRateLimitError(error)) throw error;
+      log.warn("channel.localized_titles_failed", { channelId, error: error instanceof Error ? error.message : String(error) });
     }
   }
   const availability = await syncChannelVideoAvailability(
@@ -656,6 +671,7 @@ export async function syncChannelMissingMetadata(channelId: string): Promise<Cha
 }
 
 export async function refreshLiveStatus(channelId: string, options: { notify?: boolean; userId?: number } = {}): Promise<boolean> {
+  if (isLocalChannelId(channelId)) return false;
   const activeStatusRows = () => database.prepare(
     "SELECT video_id, live_status FROM videos WHERE channel_id = ? AND live_status IN ('live', 'upcoming')"
   ).all(channelId) as Promise<StoredLiveStatus[]>;
@@ -748,10 +764,11 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
 
   const feedMap = new Map(feed.videos.map((v) => [v.videoId, v]));
   const insertOrUpdate = database.prepare(`
-    INSERT INTO videos (video_id, channel_id, title, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO videos (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, published_at_approximate, members_only, views, likes, duration)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(video_id) DO UPDATE SET
       title = excluded.title,
+      uploader_title = COALESCE(excluded.uploader_title, videos.uploader_title),
       thumbnail = CASE WHEN TRIM(excluded.thumbnail) != '' THEN excluded.thumbnail ELSE videos.thumbnail END,
       published_at = CASE
         WHEN excluded.published_at IS NULL OR excluded.published_at = '' THEN videos.published_at
@@ -790,7 +807,8 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
     const publishedAt = exactPublishedAt ?? v.publishedAt;
     await insertOrUpdate.run(
       v.videoId, channelId,
-      rss?.title ?? v.title,
+      v.title,
+      rss?.title ?? null,
       rss?.description ?? "",
       rss?.thumbnail ?? v.thumbnail,
       publishedAt,
@@ -820,7 +838,7 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
     seen.add(v.videoId);
     if (alreadySeen) continue;
     const isNew = !await videoExists.get(v.videoId);
-    await upsertVideo.run(v.videoId, channelId, v.title, v.description, v.thumbnail, v.publishedAt, v.views, v.likes);
+    await upsertVideo.run(v.videoId, channelId, v.title, v.title, v.description, v.thumbnail, v.publishedAt, v.views, v.likes);
     if (isNew) {
       await notifyTagRuleMatches(v.videoId, await applyAutoTags(v.videoId, v.title, v.description));
       await applyFilterRules(v.videoId, channelId, v.title, v.description);
@@ -911,6 +929,7 @@ export function syncChannel(channelId: string, userId?: number): Promise<Channel
   // Register before the first await so a background batch cannot slip in
   // between a route-level guard and this channel's initial status query.
   const task = (async () => {
+    if (isLocalChannelId(channelId)) throw new Error("local channels must be scanned from their folder");
     const status = await database.prepare("SELECT manual_status FROM channels WHERE channel_id=?").get(channelId) as { manual_status: string } | null;
     if (status && status.manual_status !== "active") throw new Error(`channel sync disabled (${status.manual_status})`);
     return runChannelSync(channelId, userId);
@@ -934,6 +953,7 @@ export function syncChannelRecent(channelId: string, userId?: number): Promise<C
   if (current) return current;
   // Register before the first await, for the same reason as the full sync.
   const task = (async () => {
+    if (isLocalChannelId(channelId)) throw new Error("local channels must be scanned from their folder");
     const status = await database.prepare("SELECT manual_status FROM channels WHERE channel_id=?").get(channelId) as { manual_status: string } | null;
     if (status && status.manual_status !== "active") throw new Error(`channel sync disabled (${status.manual_status})`);
     // A channel page can be opened before the channel is followed or otherwise
@@ -968,6 +988,7 @@ export async function refreshAvatarsBatch(limit = 4) {
       `SELECT channel_id FROM channels
        WHERE channel_id IN (SELECT channel_id FROM user_channels WHERE followed = 1)
          AND manual_status = 'active'
+         AND channel_id NOT LIKE 'local:%'
          AND COALESCE(avatar_checked_at, '1970-01-01') <= datetime('now', '-7 days')
          AND COALESCE(avatar_refresh_attempted_at, '1970-01-01') <= datetime('now', '-6 hours')
        ORDER BY COALESCE(avatar_checked_at, '1970-01-01') ASC LIMIT ?`
@@ -1196,7 +1217,7 @@ const IMPORT_RETRY_MAX_MS = 6 * 60 * 60_000;
 
 const enrichImportedVideo = database.prepare(`
   UPDATE videos SET
-    channel_id = ?, title = ?, description = ?, thumbnail = ?,
+    channel_id = ?, title = ?, uploader_title = ?, description = ?, thumbnail = ?,
     published_at = COALESCE(?, published_at), duration = ?, views = COALESCE(?, views)
   WHERE video_id = ?
 `);
@@ -1239,6 +1260,7 @@ export async function backfillImportedVideos(limit = 15) {
       await enrichImportedVideo.run(
         channelId,
         info.title,
+        info.uploaderTitle,
         info.description,
         info.thumbnail,
         info.publishedAt || null,
@@ -1400,6 +1422,7 @@ export async function refreshAllLiveStatuses(): Promise<void> {
       WHERE c.channel_id IN (SELECT channel_id FROM user_channels WHERE followed = 1)
         AND c.external = 0
         AND c.manual_status = 'active'
+        AND c.channel_id NOT LIKE 'local:%'
       ORDER BY priority ASC, c.channel_id ASC
     `).all() as { channel_id: string; priority: number }[];
 

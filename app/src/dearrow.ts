@@ -49,7 +49,7 @@ export function selectDeArrowBranding(videoId: string, branding: DeArrowApiBrand
     : null;
   const thumbnail = timestamp != null && timestamp >= 0
     ? `${THUMBNAIL_API}?videoID=${encodeURIComponent(videoId)}&time=${encodeURIComponent(String(timestamp))}`
-    : null;
+    : `${THUMBNAIL_API}?videoID=${encodeURIComponent(videoId)}`;
   return { title, thumbnail };
 }
 

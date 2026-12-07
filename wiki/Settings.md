@@ -34,9 +34,9 @@ maintenance procedure.
 ## Experience settings
 
 - **Appearance** controls the interface language, YouTube video-title language, application identity, video-card density, and watched-video style. Video titles follow the profile language by default, or can be pinned to another supported language.
-- **Feed** controls the feed age window and visibility of Shorts, live, Upcoming, and members-only content. Shorts can be hidden, shown for selected channels, or shown for every followed channel; a channel opt-in affects only the main feed.
+- **Feed** controls the feed age window, whether watched and partially watched videos stay in chronological order, and visibility of Shorts, live, Upcoming, and members-only content. Keep watched videos in feed leaves completed inbox videos visible until you reject or archive them; turning it off restores the Continue watching shelf for partial videos. Shorts can be hidden, shown for selected channels, or shown for every followed channel; a channel opt-in affects only the main feed. **Disable entirely** hides unclassified videos from the main feed too, until a format check can establish they are not Shorts.
 - **Navigation** controls Shorts, top channels, and the order and visibility of sidebar destinations.
-- **Playback** controls related videos, on-demand comments, list continuation, player language, quality, speed, keyboard seeking, and automatic landscape fullscreen. Download configuration also offers a default remote player: YouTube embed or a direct, no-disk MP4 stream.
+- **Playback** controls related videos, on-demand comments, list continuation, autoplay on opening (off by default and subject to browser policy), player language, quality, speed, keyboard seeking, and automatic landscape fullscreen. The player/caption language follows the profile interface language by default or can be pinned. Download configuration also offers a default remote player: YouTube embed or a direct, no-disk MP4 stream.
 - **Subtitles** controls caption defaults and presentation.
 - **Screenshots** controls captures made by the local player or YT Zero Enhance.
 - **Privacy** contains the optional SponsorBlock and [DeArrow](Privacy-and-License#dearrow) integrations. DeArrow titles and thumbnails are separate and both are disabled by default.

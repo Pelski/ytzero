@@ -8,11 +8,13 @@ import { resolveShortcutBindings, shortcutActionMatches } from "../keyboardShort
 import type { VideoChapter } from "../api";
 import { applyEmbeddedPlaybackRate } from "./embeddedPlaybackRate";
 import { applyEmbeddedPlayerCommand } from "./embeddedPlayerCommand";
+import { toggleIframeCaptions } from "../iframeCaptions";
 
 export type WatchShortcutKind = LocalPlayerShortcut | "sponsorblock" | "screenshotUnsupported";
 
 export function useYouTubeKeyboardShortcuts({
   audioActive,
+  captionLanguage = "en",
   enhancePlayerStateRef,
   id,
   keyboardSeekSeconds,
@@ -28,6 +30,7 @@ export function useYouTubeKeyboardShortcuts({
   transportLocked,
 }: {
   audioActive: boolean;
+  captionLanguage?: string;
   enhancePlayerStateRef: MutableRefObject<{ state: EnhancePlayerState; updatedAt: number } | null>;
   id?: string;
   keyboardSeekSeconds: number;
@@ -154,9 +157,7 @@ export function useYouTubeKeyboardShortcuts({
       if (matches("toggleCaptions", event)) {
         event.preventDefault();
         if (!event.repeat && playerKind === "youtube" && id && !audioActive) applyPlayerCommand("toggle-captions", undefined, () => {
-          const track = player.getOption?.("captions", "track") as { languageCode?: string } | undefined;
-          if (track?.languageCode) player.unloadModule?.("captions");
-          else player.loadModule?.("captions");
+          toggleIframeCaptions(player, captionLanguage);
         });
         return;
       }
@@ -165,7 +166,7 @@ export function useYouTubeKeyboardShortcuts({
         event.preventDefault();
         if (playerKind === "youtube" && id && !audioActive) {
           const current = enhancedState()?.captionSize ?? 19;
-          applyPlayerCommand("set-caption-size", { size: Math.min(48, Math.max(12, current + (matches("subtitleLarger", event) ? 1 : -1))) }, () => {});
+          applyPlayerCommand("set-caption-size", { pixels: Math.min(48, Math.max(12, current + (matches("subtitleLarger", event) ? 1 : -1))) }, () => {});
         }
         return;
       }
@@ -277,5 +278,5 @@ export function useYouTubeKeyboardShortcuts({
       spaceHoldTimerRef.current = null;
       spaceHoldActiveRef.current = false;
     };
-  }, [audioActive, chapters, enhancePlayerStateRef, frameRate, id, keyboardSeekSeconds, keyboardShortcuts, playerKind, playerRef, sendCommand, showFeedback, speedRef, takeScreenshot, transportLocked]);
+  }, [audioActive, captionLanguage, chapters, enhancePlayerStateRef, frameRate, id, keyboardSeekSeconds, keyboardShortcuts, playerKind, playerRef, sendCommand, showFeedback, speedRef, takeScreenshot, transportLocked]);
 }

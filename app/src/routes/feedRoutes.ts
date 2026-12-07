@@ -40,7 +40,7 @@ api.get("/feed", async (c) => {
   } else {
     where = [];
     params = [];
-    where.push("COALESCE(v.is_unavailable, 0) = 0");
+    where.push("COALESCE(v.is_private, 0) = 0 AND COALESCE(v.is_unavailable, 0) = 0");
     // Videos without a publication date are incomplete imports. Never let them
     // use created_at as a fake feed date; expose them only through the channel's
     // dedicated processing tab.
@@ -143,13 +143,15 @@ api.get("/feed/adjacent", async (c) => {
   const comparison = direction === "oldest" ? ">" : "<";
   where.push(`(${sortColumn} ${comparison} ? OR (${sortColumn} = ? AND v.video_id ${comparison} ?))`);
   params.push(anchorTime, anchorTime, anchor.video_id);
-  // FeedPage lifts meaningful partials into its separate Continue shelf, so
-  // the chronological grid's queue must skip them too.
-  where.push(`NOT (
-    uv.watch_position IS NOT NULL AND uv.watch_duration IS NOT NULL
-    AND uv.watch_duration > 30 AND uv.watch_position >= 3
-    AND CAST(uv.watch_position AS REAL) / uv.watch_duration < 0.92
-  )`);
+  // Only the inbox-style feed lifts meaningful partials into Continue watching.
+  // With keep-watched enabled they remain in the chronological grid and its queue.
+  if (!keepsWatchedInFeed(uid)) {
+    where.push(`NOT (
+      uv.watch_position IS NOT NULL AND uv.watch_duration IS NOT NULL
+      AND uv.watch_duration > 30 AND uv.watch_position >= 3
+      AND CAST(uv.watch_position AS REAL) / uv.watch_duration < 0.92
+    )`);
+  }
   const whereSql = `WHERE ${where.join(" AND ")}`;
   const orderDirection = direction === "oldest" ? "ASC" : "DESC";
   const order = `${sortColumn} ${orderDirection}, v.video_id ${orderDirection}`;

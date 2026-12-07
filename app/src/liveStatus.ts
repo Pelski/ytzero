@@ -26,8 +26,15 @@ export function liveStatusChanged(before: StoredLiveStatus[], after: StoredLiveS
 export function resolveActiveLivestreams(
   primary: LiveInfo | null | undefined,
   streams: ScrapedVideo[] | undefined,
+  now = Date.now(),
 ): { active: ActiveLivestream[]; canDemoteMissing: boolean } {
   const active = new Map<string, ActiveLivestream>();
+  // /live may point at an abandoned scheduled broadcast for years. Its
+  // playability still says "upcoming", but the scheduled date is authoritative
+  // once it is more than a week in the past.
+  const abandoned = primary?.isUpcoming && primary.scheduledStartTime != null
+    && primary.scheduledStartTime < now - 7 * 24 * 60 * 60_000;
+  if (abandoned) primary = null;
   const streamLives = streams?.filter((stream) => stream.isLive) ?? [];
 
   for (const stream of streamLives) {

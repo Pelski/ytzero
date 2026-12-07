@@ -29,7 +29,7 @@ describe("video info cache", () => {
     globalThis.fetch = (async () => {
       requests++;
       await pendingResponse;
-      return new Response(`ytInitialPlayerResponse = ${JSON.stringify(playerResponse)};`);
+      return new Response(`ytInitialPlayerResponse = ${JSON.stringify(playerResponse)}; ytInitialData = ${JSON.stringify({ contents: { videoPrimaryInfoRenderer: { title: { runs: [{ text: "Vidéo traduite" }] } } } })};`);
     }) as unknown as typeof fetch;
 
     const first = fetchVideoInfo(videoId);
@@ -39,10 +39,10 @@ describe("video info cache", () => {
     expect(requests).toBe(1);
 
     release();
-    expect((await Promise.all([first, concurrent])).map((info) => info.title)).toEqual([
-      "Cached video", "Cached video",
+    expect((await Promise.all([first, concurrent])).map((info) => [info.title, info.uploaderTitle])).toEqual([
+      ["Vidéo traduite", "Cached video"], ["Vidéo traduite", "Cached video"],
     ]);
-    expect((await fetchVideoInfo(videoId)).title).toBe("Cached video");
+    expect((await fetchVideoInfo(videoId)).title).toBe("Vidéo traduite");
     expect(requests).toBe(1);
   });
 });

@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink } from "react-router-dom";
-import { Plus } from "lucide-react";
+import { Headphones, Play, Plus } from "lucide-react";
 import { api, type UserPlaylist } from "../api";
+import { rememberProfileAudioMode } from "../audioModePreference";
 import { subscribe } from "../events";
 import { useI18n } from "../i18n";
+import { playlistContinueTarget } from "../playlistPlayback";
+import type { PlayVideo } from "../playbackQueue";
+import { rememberedProfileId } from "../profilePreference";
 import { PlaylistIcon } from "../components/PlaylistIcon";
-import { Input } from "../components/ui";
+import { IconButton, Input, LocalToast } from "../components/ui";
 import { filterPlaylistsByName } from "../playlistSearch";
 import "./SidebarPlaylists.css";
 
-export default function SidebarPlaylists() {
+export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {
   const { t } = useI18n();
   const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [startingId, setStartingId] = useState<number | null>(null);
+  const [playError, setPlayError] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const [shadowTop, setShadowTop] = useState(false);
   const [shadowBottom, setShadowBottom] = useState(false);
@@ -49,6 +55,24 @@ export default function SidebarPlaylists() {
     };
   }, [filteredPlaylists, loading, updateShadows]);
 
+  const startPlaylist = async (playlist: UserPlaylist, audioOnly: boolean) => {
+    if (startingId !== null) return;
+    setStartingId(playlist.id);
+    setPlayError(false);
+    try {
+      // Only fetch when pressed; the sidebar's list endpoint contains counts, not videos.
+      const { videos } = await api.userPlaylist(playlist.id, "playlist-order");
+      const video = playlistContinueTarget(videos) ?? videos[0];
+      if (!video) return;
+      rememberProfileAudioMode(rememberedProfileId(), audioOnly);
+      onPlay(video, { version: 1, kind: "user-playlist", playlistUuid: playlist.portable_uuid, sort: "playlist-order" });
+    } catch {
+      setPlayError(true);
+    } finally {
+      setStartingId(null);
+    }
+  };
+
   return (
     <div className="sidebar-playlists">
       <div className="sidebar-section-title">
@@ -82,14 +106,21 @@ export default function SidebarPlaylists() {
             <div className="sidebar-playlists-empty">{query.trim() ? t("noMatchingPlaylists") : t("noPlaylists")}</div>
           )}
           {filteredPlaylists.map((playlist) => (
-            <NavLink key={playlist.id} to={`/playlists/${playlist.id}`} className={({ isActive }) => `sidebar-playlist-item${isActive ? " active" : ""}`}>
-              <span className="sidebar-playlist-icon"><PlaylistIcon icon={playlist.icon} /></span>
-              <span className="sidebar-sub-name">{playlist.name}</span>
+            <div key={playlist.id} className="sidebar-playlist-row">
+              <NavLink to={`/playlists/${playlist.id}`} className={({ isActive }) => `sidebar-playlist-item${isActive ? " active" : ""}`}>
+                <span className="sidebar-playlist-icon"><PlaylistIcon icon={playlist.icon} /></span>
+                <span className="sidebar-sub-name">{playlist.name}</span>
+              </NavLink>
               <span className="sidebar-playlist-count">{playlist.video_count}</span>
-            </NavLink>
+              {playlist.video_count > 0 && <span className="sidebar-playlist-actions">
+                <IconButton size="sm" variant="ghost" label={`${t("playlistPlayAll")}: ${playlist.name}`} icon={<Play />} disabled={startingId !== null} onClick={() => void startPlaylist(playlist, false)} />
+                <IconButton size="sm" variant="ghost" label={`${t("playlistPlayAllAudioOnly")}: ${playlist.name}`} icon={<Headphones />} disabled={startingId !== null} onClick={() => void startPlaylist(playlist, true)} />
+              </span>}
+            </div>
           ))}
         </div>
       </div>
+      {playError && <LocalToast variant="danger">{t("error")}</LocalToast>}
     </div>
   );
 }

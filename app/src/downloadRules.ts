@@ -370,7 +370,10 @@ export async function restoreDownloadRules(userId: number, values: unknown): Pro
   if (!Array.isArray(values)) return;
   for (const value of values.slice(0, 500)) {
     if (!value || typeof value !== "object") continue;
-    const input = value as Partial<DownloadRule>;
+    const original = value as Partial<DownloadRule>;
+    const input = { ...original, channel_ids: Array.isArray(original.channel_ids)
+      ? original.channel_ids.filter((id) => typeof id === "string" && !id.startsWith("local:")) : [] };
+    if (input.source_mode === "selected" && input.channel_ids.length === 0 && !input.playlist_ids?.length) continue;
     const uuid = typeof input.portable_uuid === "string" && /^[0-9a-f-]{36}$/i.test(input.portable_uuid)
       ? input.portable_uuid
       : crypto.randomUUID();

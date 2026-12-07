@@ -74,6 +74,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     playerQuality,
     playerSpeed,
     playerSpeedOptions,
+    watchAutoplayOnLoad,
     plugins,
     resetNavConfig,
     saveAppIconColor,
@@ -94,6 +95,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     setPlayerQuality,
     setPlayerSpeed,
     setPlayerSpeedOptions,
+    setWatchAutoplayOnLoad,
     setScreenshotFilename,
     setScreenshotFormat,
     setScreenshotQuality,
@@ -375,6 +377,12 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               </SettingRow>
             </>
           )}
+          <SettingRow label={t("watchAutoplayOnLoad")} description={t("watchAutoplayOnLoadHint")}>
+            <Switch checked={watchAutoplayOnLoad} onCheckedChange={(checked) => {
+              setWatchAutoplayOnLoad(checked);
+              void savePlayer({ watch_autoplay_on_load: checked ? "1" : "0" });
+            }} />
+          </SettingRow>
           <SettingRow label={t("quality")} description={t("qualityHint")}>
             <SelectMenu
               label={t("quality")}
@@ -456,7 +464,11 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
             <SelectMenu
               label={t("playerLanguage")}
               value={playerHl}
-              options={[{ value: "pl", label: "polski" }, { value: "en", label: "English" }, { value: "de", label: "Deutsch" }, { value: "es", label: "español" }, { value: "fr", label: "français" }, { value: "uk", label: "українська" }, { value: "ja", label: "日本語" }]}
+              options={[
+                { value: "profile", label: t("videoTitleLanguageProfile", { language: languageName(language) }) },
+                ...LANGUAGES.map((code) => ({ value: code, label: languageName(code) })),
+                { value: "uk", label: "українська" },
+              ]}
               onChange={(next) => {
                 setPlayerHl(next);
                 savePlayer({ player_hl: next, player_cc_lang: next });

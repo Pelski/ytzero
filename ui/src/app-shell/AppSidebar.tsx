@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, Download } from "lucide-react";
 import type { DownloadSummary } from "../api";
 import type { NavItem } from "../nav";
+import type { PlayVideo } from "../playbackQueue";
 import { useI18n } from "../i18n";
 import Tooltip from "../components/Tooltip";
 import { Badge } from "../components/ui";
@@ -15,6 +16,7 @@ type AppSidebarProps = {
   liveCount: number;
   navItems: NavItem[];
   newCompletedDownloads: number;
+  onPlay: PlayVideo;
 };
 
 export default function AppSidebar({
@@ -23,6 +25,7 @@ export default function AppSidebar({
   liveCount,
   navItems,
   newCompletedDownloads,
+  onPlay,
 }: AppSidebarProps) {
   const { t } = useI18n();
   const [showHidden, setShowHidden] = useState(false);
@@ -84,7 +87,7 @@ export default function AppSidebar({
           </>
         )}
         <SidebarSubscriptions />
-        <SidebarPlaylists />
+        <SidebarPlaylists onPlay={onPlay} />
       </aside>
       <button
         type="button"

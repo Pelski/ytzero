@@ -171,7 +171,7 @@ export async function getCachedImage(url: string): Promise<CachedImage | null> {
     return { path: row!.path, contentType: row!.content_type };
   }
 
-  if (row && now - row.last_error_at < RETRY_AFTER_MS) return null;
+  if (row && now - row.last_error_at < (url.startsWith("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?") ? 8_000 : RETRY_AFTER_MS)) return null;
 
   const fresh = await refresh(url);
   if (fresh) return { path: fresh.path, contentType: fresh.content_type };

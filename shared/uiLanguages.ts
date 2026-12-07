@@ -31,3 +31,13 @@ export function isLanguage(value: unknown): value is Language {
 export function normalizeLanguage(value: unknown): Language {
   return isLanguage(value) ? value : "en";
 }
+
+/** Resolve a player/subtitle preference without passing the `profile` sentinel to YouTube. */
+export function resolvePlaybackLanguage(value: string | null | undefined, profile: string | null | undefined): string {
+  return value && value !== "profile" ? value : normalizeLanguage(profile);
+}
+
+export function normalizePlayerLanguageSetting(value: unknown): string {
+  return value === "profile" || (typeof value === "string" && /^[a-z]{2,3}(?:-[A-Za-z]{2})?$/.test(value))
+    ? value : "profile";
+}

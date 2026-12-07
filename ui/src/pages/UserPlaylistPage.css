@@ -59,3 +59,30 @@
   padding: 0 12px;
 }
 
+
+.playlist-order-card {
+  position: relative;
+  min-width: 0;
+}
+
+.playlist-order-controls {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+}
+
+.playlist-order-controls button:nth-child(2) {
+  cursor: grab;
+  touch-action: none;
+}
+
+.playlist-order-controls button:nth-child(2):active {
+  cursor: grabbing;
+}

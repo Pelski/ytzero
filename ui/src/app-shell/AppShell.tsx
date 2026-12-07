@@ -86,6 +86,7 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
               liveCount={activity.liveCount}
               navItems={navItems}
               newCompletedDownloads={activity.newCompletedDownloads}
+              onPlay={play}
             />
             <main className="main">
               <div className="content">

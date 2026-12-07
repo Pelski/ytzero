@@ -26,7 +26,7 @@ export function usePlaylistDownloadPrefetch({ enabled, playlistId, routeNextVide
     const nextVideoId = playlistPrefetchVideoId(playlistId, routeNextVideoId, queue, queueNextVideoId);
     const context = playlistDownloadContext(playlistId, queue);
     const requestKey = nextVideoId && context ? `${context.kind}:${"playlistId" in context ? context.playlistId : context.playlistUuid}:${nextVideoId}` : nextVideoId;
-    if (!enabled || !nextVideoId || !requestKey || requestKey === requestedRef.current) return;
+    if (!enabled || !nextVideoId || nextVideoId.startsWith("local:") || !requestKey || requestKey === requestedRef.current) return;
     requestedRef.current = requestKey;
     api.requestDownload(nextVideoId, false, false, context).catch(() => {});
   }, [enabled, playlistId, queue, queueNextVideoId, routeNextVideoId]);

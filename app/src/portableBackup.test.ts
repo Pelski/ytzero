@@ -457,6 +457,26 @@ describe("portable backup classification and restore", () => {
     }
   });
 
+  test("exports only portable search-suggestion preferences and restores older payloads", async () => {
+    const adapter = plugins.PLUGIN_BACKUP_ADAPTERS.find((item) => item.id === "search-suggest" && item.scope === "profile");
+    if (!adapter) throw new Error("Search suggestions backup adapter is missing");
+    await plugins.setPluginSettings(1, "search-suggest", { language: "ja", limit: 8 });
+    const options = await backup.backupOptions();
+    const zip = await backup.createPortableBackup({ preset: "configuration", profiles: [options.profiles[0].id] });
+    const entries = backup.readPortableZip(zip);
+    const manifest: { sections: { id: string; path: string }[] } = JSON.parse(decoder.decode(entries.get("manifest.json")!));
+    const section = manifest.sections.find((item) => item.id === "profile.settings");
+    if (!section) throw new Error("Profile settings are missing from portable backup");
+    const document: { plugins: Record<string, { schemaVersion: number; payload: unknown }> } = JSON.parse(decoder.decode(entries.get(section.path)!));
+    expect(document.plugins["search-suggest"]).toEqual({ schemaVersion: 1, payload: { settings: { language: "ja", limit: 8 } } });
+    expect(JSON.stringify(document)).not.toContain("suggestqueries");
+    await plugins.setPluginSettings(1, "search-suggest", { language: "en", limit: 3 });
+    await adapter.restore(1, document.plugins["search-suggest"].payload);
+    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toEqual({ language: "ja", limit: 8 });
+    await adapter.restore(1, {});
+    expect((await plugins.getPluginSettings(1, "search-suggest")).settings).toEqual({ language: "auto", limit: 5 });
+  });
+
   test("restores downloads settings from backups created before downloads became a core feature", async () => {
     const options = await backup.backupOptions();
     const profile = options.profiles[0];
@@ -505,9 +525,13 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "player_screenshot_filename", "{title}_{timestamp_ms}");
     setUserSetting(1, "enhance_frame_fps", "60");
     setUserSetting(1, "player_speed_options", '["2.3","2.75"]');
+    setUserSetting(1, "watch_autoplay_on_load", "1");
     setUserSetting(1, "feed_sort", "arrival");
     setUserSetting(1, "keep_watched_in_feed", "1");
     setUserSetting(1, "youtube_title_language", "fr");
+    setUserSetting(1, "player_hl", "profile");
+    setUserSetting(1, "player_cc_lang", "fr");
+    db.prepare("UPDATE videos SET title='Titre traduit', uploader_title='Uploader title' WHERE video_id='portable001'").run();
     setUserSetting(1, "video_card_actions", "delay");
     const cardActionButtons = '{"version":1,"actions":[{"id":"playlist","hidden":false},{"id":"schedule","hidden":true},{"id":"download","hidden":false},{"id":"archive","hidden":false},{"id":"watched","hidden":false},{"id":"restore","hidden":false},{"id":"remove","hidden":false}]}';
     setUserSetting(1, "video_card_action_buttons", cardActionButtons);
@@ -553,10 +577,16 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(12);
+    expect(profileSettingsSection.schemaVersion).toBe(13);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_hl).toBe("profile");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_cc_lang).toBe("fr");
+    const videoSection = exportedManifest.sections.find((section: { id: string }) => section.id === "library.referenced-videos");
+    expect(videoSection.schemaVersion).toBe(2);
+    expect(decoder.decode(exportedEntries.get(videoSection.path)!)).toContain('"uploader_title":"Uploader title"');
     const followedSection = exportedManifest.sections.find((section: any) => section.id === "profile.followed-playlists");
     expect(followedSection.schemaVersion).toBe(4);
     expect(decoder.decode(exportedEntries.get(followedSection.path)!)).toContain('"offline_policy":"keep"');
@@ -573,9 +603,12 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "player_screenshot_filename", "changed");
     setUserSetting(1, "enhance_frame_fps", "24");
     setUserSetting(1, "player_speed_options", "[]");
+    setUserSetting(1, "watch_autoplay_on_load", "0");
     setUserSetting(1, "feed_sort", "published");
     setUserSetting(1, "keep_watched_in_feed", "0");
     setUserSetting(1, "youtube_title_language", "profile");
+    setUserSetting(1, "player_hl", "en");
+    setUserSetting(1, "player_cc_lang", "en");
     setUserSetting(1, "video_card_actions", "hover");
     setUserSetting(1, "video_card_action_buttons", SETTING_DEFAULTS.video_card_action_buttons);
     setUserSetting(1, "video_card_swipe_devices", SETTING_DEFAULTS.video_card_swipe_devices);
@@ -592,6 +625,7 @@ describe("portable backup classification and restore", () => {
     await setSetting("downloads_output_template", "changed/{id}");
     setSetting("profile_admin_only_areas", "[]");
     setSetting("timezone", "UTC");
+    db.prepare("UPDATE videos SET uploader_title=NULL WHERE video_id='portable001'").run();
     db.prepare("DELETE FROM download_rules WHERE portable_uuid=?").run(ruleUuid);
     db.prepare("DELETE FROM user_playlists WHERE portable_uuid=?").run(playlistUuid);
     db.prepare("DELETE FROM social_posts WHERE id=?").run(socialPostId);
@@ -617,9 +651,13 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "player_screenshot_filename")).toBe("{title}_{timestamp_ms}");
     expect(getUserSetting(1, "enhance_frame_fps")).toBe("60");
     expect(getUserSetting(1, "player_speed_options")).toBe('["2.3","2.75"]');
+    expect(getUserSetting(1, "watch_autoplay_on_load")).toBe("1");
     expect(getUserSetting(1, "feed_sort")).toBe("arrival");
     expect(getUserSetting(1, "keep_watched_in_feed")).toBe("1");
     expect(getUserSetting(1, "youtube_title_language")).toBe("fr");
+    expect(getUserSetting(1, "player_hl")).toBe("profile");
+    expect(getUserSetting(1, "player_cc_lang")).toBe("fr");
+    expect(db.prepare("SELECT title, uploader_title FROM videos WHERE video_id='portable001'").get()).toEqual({ title: "Titre traduit", uploader_title: "Uploader title" });
     expect(getUserSetting(1, "video_card_actions")).toBe("delay");
     expect(getUserSetting(1, "video_card_action_buttons")).toBe(videoCardActions.normalizeVideoCardActionConfig(cardActionButtons));
     expect(JSON.parse(getUserSetting(1, "video_card_action_buttons")!).actions[0]).toEqual({ id: "schedule", hidden: true });

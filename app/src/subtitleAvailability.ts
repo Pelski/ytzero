@@ -173,10 +173,10 @@ async function cachedMetadata(userId: number, videoId: string): Promise<Subtitle
   metadataCache.set(key, { expiresAt: Date.now() + METADATA_CACHE_MS, pending });
   try {
     const value = await pending;
-    metadataCache.set(key, { expiresAt: Date.now() + METADATA_CACHE_MS, value });
+    if (metadataCache.get(key)?.pending === pending) metadataCache.set(key, { expiresAt: Date.now() + METADATA_CACHE_MS, value });
     return value;
   } catch (error) {
-    metadataCache.delete(key);
+    if (metadataCache.get(key)?.pending === pending) metadataCache.delete(key);
     throw error;
   }
 }
@@ -197,6 +197,10 @@ export async function subtitleStreamForVideo(userId: number, videoId: string, la
     if (url) return url;
   }
   return null;
+}
+
+export function invalidateSubtitleAvailability(userId: number, videoId: string): void {
+  metadataCache.delete(`${userId}:${videoId}`);
 }
 
 export function clearSubtitleAvailabilityCache(): void {

@@ -231,9 +231,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Keeping the legacy 0/1 values makes existing databases and backups retain
   // their exact behaviour without a data migration.
   show_shorts: "0",
-  player_hl: "en",
+  player_hl: "profile",
   player_cc: "0",
-  player_cc_lang: "en",
+  player_cc_lang: "profile",
   // Subtitle appearance in the local player (per profile), in pixels.
   player_sub_size: "19",
   player_sub_color: "#ffffff",
@@ -242,6 +242,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   player_speed: "1",
   // Portable per-profile additions shown in every playback-speed selector.
   player_speed_options: "[]",
+  // Portable per-profile preference; browsers may still block autoplay.
+  watch_autoplay_on_load: "0",
   keyboard_seek_seconds: "5", keyboard_shortcuts: '{"version":1,"bindings":{}}',
   // Browser-extension integration for enhancing the embedded YouTube iframe.
   // These are portable presentation preferences and contain no instance secrets.

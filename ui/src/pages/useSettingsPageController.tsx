@@ -200,6 +200,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [playerQuality, setPlayerQuality] = useState("auto");
   const [playerSpeed, setPlayerSpeed] = useState("1");
   const [playerSpeedOptions, setPlayerSpeedOptions] = useState<string[]>([]);
+  const [watchAutoplayOnLoad, setWatchAutoplayOnLoad] = useState(false);
   const [keyboardSeekSeconds, setKeyboardSeekSeconds] = useState("5");
   const [screenshotFormat, setScreenshotFormat] = useState<PlayerScreenshotFormat>("jpeg");
   const [screenshotQuality, setScreenshotQuality] = useState("0.92");
@@ -485,6 +486,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setSubBg(Number.isFinite(Number(r.settings.player_sub_bg)) ? Number(r.settings.player_sub_bg) : 75);
       setPlayerQuality(r.settings.player_quality);
       setPlayerSpeed(r.settings.player_speed ?? "1");
+      setWatchAutoplayOnLoad(r.settings.watch_autoplay_on_load === "1");
       setPlayerSpeedOptions(parseCustomPlaybackSpeeds(r.settings.player_speed_options));
       setKeyboardSeekSeconds(r.settings.keyboard_seek_seconds ?? "5");
       setScreenshotFormat(parsePlayerScreenshotFormat(r.settings.player_screenshot_format));
@@ -1307,6 +1309,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     playerQuality,
     playerSpeed,
     playerSpeedOptions,
+    watchAutoplayOnLoad,
     playlistIcon,
     playlistName,
     playlistRules,
@@ -1362,6 +1365,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     setPlayerQuality,
     setPlayerSpeed,
     setPlayerSpeedOptions,
+    setWatchAutoplayOnLoad,
     setPlaylistIcon,
     setPlaylistName,
     setPluginSettingsModalId,

@@ -544,6 +544,56 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_child_download_requests_user ON child_download_requests(user_id, created_at)" },
     ],
   },
+  {
+    version: 118,
+    name: "video-embed-availability",
+    schemaHashes: {
+      "app/src/schema.sql": "27d4e14b58f20d7c28b4319aa19ebe49bcf06bbbaeec7b96141e55abe18c18bc",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+    },
+    sqlite: [
+      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "videos", column: "embeddable", definition: "INTEGER CHECK (embeddable IS NULL OR embeddable IN (0, 1))" },
+    ],
+  },
+  {
+    version: 119,
+    name: "video-uploader-title",
+    schemaHashes: {
+      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+    },
+    sqlite: [
+      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "videos", column: "uploader_title", definition: "TEXT" },
+    ],
+  },
+  {
+    version: 120,
+    name: "folder-backed-local-channels",
+    schemaHashes: {
+      "app/src/schema.sql": "a5becf485df9a9cd9928af42dae76bf3416002af202c22ccf1751420b10b5c89",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes INTEGER NOT NULL, modified_at_ms INTEGER NOT NULL, UNIQUE(channel_id, file_name))" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_channels (channel_id TEXT PRIMARY KEY REFERENCES channels(channel_id) ON DELETE CASCADE, folder_path TEXT NOT NULL UNIQUE, last_scanned_at TEXT)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS local_videos (video_id TEXT PRIMARY KEY REFERENCES videos(video_id) ON DELETE CASCADE, channel_id TEXT NOT NULL REFERENCES local_channels(channel_id) ON DELETE CASCADE, file_name TEXT NOT NULL, size_bytes BIGINT NOT NULL, modified_at_ms BIGINT NOT NULL, UNIQUE(channel_id, file_name))" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_local_videos_channel ON local_videos(channel_id)" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {

@@ -30,13 +30,13 @@ export async function importExternalVideoInfo(info: VideoInfo, userId: number): 
   if (feed) {
     const insertRelatedVideo = database.prepare(`
       INSERT OR IGNORE INTO videos
-        (video_id, channel_id, title, description, thumbnail, published_at, live_status, status, views, duration, external)
-      VALUES (?, ?, ?, ?, ?, ?, 'none', 'inbox', ?, ?, 1)
+        (video_id, channel_id, title, uploader_title, description, thumbnail, published_at, live_status, status, views, duration, external)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'none', 'inbox', ?, ?, 1)
     `);
     const insertMany = database.transaction(async (videos: typeof feed.videos) => {
       for (const video of videos) {
         await insertRelatedVideo.run(
-          video.videoId, info.channelId, video.title, video.description,
+          video.videoId, info.channelId, video.title, video.title, video.description,
           video.thumbnail, video.publishedAt, video.views, null,
         );
       }

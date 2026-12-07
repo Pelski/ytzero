@@ -142,6 +142,7 @@ export async function nextChannelPostsDue(maxAgeMinutes = 360): Promise<string |
     FROM channels c
     LEFT JOIN channel_post_sync_state state ON state.channel_id = c.channel_id
     WHERE c.manual_status = 'active'
+      AND c.channel_id NOT LIKE 'local:%'
       AND (state.last_attempted_at IS NULL OR state.last_attempted_at < ?)
       AND EXISTS (
         SELECT 1

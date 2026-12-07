@@ -3,6 +3,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { database, databaseConfig } from "./database";
 import { DB_PATH, getSetting, setSetting } from "./db";
 import { downloadCookieAttempts, downloadFormat, isAnonymousAddressRefusal, recordDownloadAttempt, renderDownloadOutputTemplate } from "./downloadStrategy";
+import { preferredAudioLanguage } from "./audioLanguage";
 import { log } from "./logger";
 import { beginMutation, maintenanceActive } from "./maintenance";
 import { publishAppEvent, subscribeToAppEvents } from "./appEvents";
@@ -207,11 +208,10 @@ export async function listSubtitleFiles(videoId: string): Promise<SubtitleFile[]
 }
 
 /**
- * On-demand subtitle fetch for one language (viewer picked a language that
- * wasn't downloaded with the video). --skip-download makes this a quick,
- * metadata-only yt-dlp run writing next to the existing file.
+ * Fetch updated subtitles without redownloading video media. --skip-download
+ * writes newly available manual/automatic sidecars next to the existing file.
  */
-async function fetchSubtitleSidecars(userId: number, videoId: string, langs: string, options: SubtitleFetchOptions): Promise<{ ok: boolean; rateLimited: boolean }> {
+export async function fetchSubtitleSidecars(userId: number, videoId: string, langs: string, options: SubtitleFetchOptions): Promise<{ ok: boolean; rateLimited: boolean }> {
   const base = await outputBaseFor(videoId) ?? videoId;
   mkdirSync(dirname(join(DOWNLOADS_DIR, base)), { recursive: true });
   const args = [
@@ -933,7 +933,7 @@ async function writeNfoFile(videoId: string, base: string) {
 }
 
 async function runDownload(userId: number, videoId: string, s: DlSettings) {
-  const format = downloadFormat(String(s.quality), s.compatible_format === 1);
+  const format = downloadFormat(String(s.quality), s.compatible_format === 1, preferredAudioLanguage(userId));
   const base = await renderOutputTemplate(videoId, String(s.output_template));
   mkdirSync(dirname(join(DOWNLOADS_DIR, base)), { recursive: true });
   const baseArgs = [

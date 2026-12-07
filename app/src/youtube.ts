@@ -3,7 +3,7 @@ import { createRequire } from "module";
 import { decodeHtmlEntities } from "./htmlEntities";
 import { createYoutubeSearch, parseAbbreviatedCount } from "./youtubeSearch";
 import { isYouTubeRateLimitError, isYouTubeRefusalError, readYouTubeResponse, YouTubeRefusalError, youtubeRefusalGate } from "./youtubeRateLimit";
-import { DeletedVideoError, fetchVideoOEmbedAvailability, isDeletedVideoError, isPrivateVideoError, PrivateVideoError } from "./youtubeVideoAvailability";
+import { DeletedVideoError, fetchVideoOEmbedAvailability, firstAvailabilityFailure, isDeletedVideoError, isPrivateVideoError, PrivateVideoError } from "./youtubeVideoAvailability";
 import { inferIsShortFromMetadata } from "./shortClassification";
 import { resolveYouTubeLanguage, youtubeRequestHeaders, youtubeRssHeaders, type ResolvedYouTubeLanguage } from "./youtubeRequestLanguage";
 import { MetadataCookieFallbackBudget, retryVideoInfoWithCookies } from "./videoMetadataFallback";
@@ -102,6 +102,7 @@ export interface LiveInfo {
   thumbnail: string;
   isLiveNow: boolean;
   isUpcoming: boolean;
+  scheduledStartTime?: number | null;
 }
 
 /**
@@ -115,7 +116,11 @@ export async function fetchLiveInfo(channelId: string, userId?: number): Promise
     redirect: "follow",
   });
   const html = await readYouTubeResponseWithCookies(res, "channel live request failed", userId, url);
+  return parseChannelLiveInfo(html);
+}
 
+/** Interpret a channel's /live response independently of the network request. */
+export function parseChannelLiveInfo(html: string): LiveInfo | null {
   // When the channel has a live/upcoming stream, /live canonicalizes to the
   // watch page; otherwise it canonicalizes back to the channel page.
   const videoIdMatch = html.match(
@@ -130,12 +135,16 @@ export async function fetchLiveInfo(channelId: string, userId?: number): Promise
   if (!isLiveNow && !isUpcoming) return null;
 
   const titleMatch = html.match(/<meta name="title" content="([^"]*)"/);
+  const scheduledStartTime = html.match(/"scheduledStartTime"\s*:\s*"?(\d{10,13})"?/)?.[1];
   return {
     videoId: videoIdMatch[1],
     title: decodeHtmlEntities(titleMatch?.[1] ?? ""),
     thumbnail: `https://i.ytimg.com/vi/${videoIdMatch[1]}/hqdefault.jpg`,
     isLiveNow,
     isUpcoming: !isLiveNow && isUpcoming,
+    scheduledStartTime: scheduledStartTime
+      ? Number(scheduledStartTime) * (scheduledStartTime.length === 10 ? 1000 : 1)
+      : null,
   };
 }
 
@@ -949,6 +958,8 @@ export const {
 export interface VideoInfo {
   videoId: string;
   title: string;
+  /** Uploader's own title, independent of YouTube's localized page heading. */
+  uploaderTitle: string;
   channelId: string;
   channelTitle: string;
   description: string;
@@ -957,6 +968,8 @@ export interface VideoInfo {
   publishedAt: string | null;
   duration: string | null;
   liveStatus: "none" | "live" | "upcoming" | "was_live";
+  /** Whether YouTube explicitly permits the iframe player; null means unknown. */
+  embeddable: boolean | null;
 }
 
 export interface VideoCreatorInfo {
@@ -1068,6 +1081,7 @@ function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo {
   return {
     videoId: vd.videoId,
     title: decodeHtmlEntities(vd.title ?? ""),
+    uploaderTitle: decodeHtmlEntities(vd.title ?? ""),
     channelId: vd.channelId ?? mf?.externalChannelId ?? "",
     channelTitle: decodeHtmlEntities(vd.author ?? mf?.ownerChannelName ?? ""),
     description: vd.shortDescription ?? "",
@@ -1077,7 +1091,16 @@ function videoInfoFromPlayerResponse(videoId: string, pr: any): VideoInfo {
     publishedAt: mf?.publishDate ?? null,
     duration,
     liveStatus,
+    embeddable: typeof pr?.playabilityStatus?.playableInEmbed === "boolean"
+      ? pr.playabilityStatus.playableInEmbed : null,
   };
+}
+
+/** The watch heading follows the requested language; videoDetails.title does not. */
+export function titleFromWatchInitialData(data: unknown): string | null {
+  const heading = deepCollect(data, "videoPrimaryInfoRenderer")[0]?.title;
+  const text = heading?.simpleText ?? heading?.runs?.map((run: { text?: unknown }) => typeof run?.text === "string" ? run.text : "").join("");
+  return typeof text === "string" && text.trim() ? decodeHtmlEntities(text.trim()) : null;
 }
 
 async function fetchVideoInfoFromInnerTube(videoId: string): Promise<VideoInfo> {
@@ -1110,6 +1133,7 @@ async function fetchVideoInfoAnonymously(videoId: string, userId?: number): Prom
     const html = await res.text();
     const pr = extractVariable(html, "ytInitialPlayerResponse");
     result = videoInfoFromPlayerResponse(videoId, pr);
+    result.title = titleFromWatchInitialData(extractInitialData(html)) ?? result.title;
   } catch (htmlError) {
     // Once the gate is active, do not spend two more anonymous requests. The
     // first refusal in a cycle is different: preserve the normal three-source
@@ -1122,13 +1146,10 @@ async function fetchVideoInfoAnonymously(videoId: string, userId?: number): Prom
         result = await fetchVideoInfoFromEmbed(videoId, userId);
       } catch (embedError) {
         const errors = [htmlError, innerTubeError, embedError];
-        if (errors.some(isPrivateVideoError)) {
+        const availabilityFailure = firstAvailabilityFailure(errors);
+        if (availabilityFailure) {
           youtubeRefusalGate.answered();
-          throw new PrivateVideoError();
-        }
-        if (errors.some(isDeletedVideoError)) {
-          youtubeRefusalGate.answered();
-          throw new DeletedVideoError();
+          throw availabilityFailure;
         }
         const primary = htmlError instanceof Error ? htmlError.message : String(htmlError);
         const fallback = innerTubeError instanceof Error ? innerTubeError.message : String(innerTubeError);

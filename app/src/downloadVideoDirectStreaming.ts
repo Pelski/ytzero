@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { database } from "./database";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt } from "./downloadStrategy";
+import { preferDubbedAudio, preferredAudioLanguage } from "./audioLanguage";
 import { fetchGoogleVideoResponse, safeGoogleVideoUrl } from "./audioUpstreamUrl";
 import { log } from "./logger";
 import { parseMediaSidx, type MediaSidxIndex } from "./mediaSidx";
@@ -282,13 +283,16 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
   const unsupported = new Map<string, number>();
   const rangeRequests = new MediaRequestQueue(MAX_BUFFERED_RANGE_REQUESTS_PER_PROFILE, 32);
 
+  // The progressive fallback remains separate: YouTube muxes it with original audio.
   async function formatSelector(userId: number): Promise<string> {
     const setting = await dlSettings(userId);
     const parsedHeight = setting.quality === "best" ? null : Number(setting.quality);
     const cap = Number.isFinite(parsedHeight) && Number(parsedHeight) > 0
       ? `[height<=${Math.floor(Number(parsedHeight))}]`
       : "";
-    return `bestvideo[ext=mp4][vcodec^=avc1][protocol^=http]${cap}+bestaudio[ext=m4a][acodec^=mp4a][protocol^=http]`;
+    const video = `bestvideo[ext=mp4][vcodec^=avc1][protocol^=http]${cap}`;
+    const audio = "bestaudio[ext=m4a][acodec^=mp4a][protocol^=http]";
+    return preferDubbedAudio(video, audio, preferredAudioLanguage(userId), "");
   }
 
   async function resolveAttempt(

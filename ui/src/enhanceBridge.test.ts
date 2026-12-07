@@ -41,6 +41,13 @@ describe("YT Zero Enhance configuration", () => {
     expect(config.bridge.extensionStatus.activeValue).toBe("active");
   });
 
+  test("resolves profile-following player and caption languages before sending them to the extension", () => {
+    const config = createEnhanceConfiguration({ language: "fr", player_hl: "profile", player_cc_lang: "profile" });
+    expect(config.player.language).toBe("fr");
+    expect(config.player.captions.language).toBe("fr");
+    expect(createEnhanceConfiguration({ language: "fr", player_hl: "de", player_cc_lang: "de" }).player.language).toBe("de");
+  });
+
   test("clamps values and ignores unrelated secrets", () => {
     const input = {
       player_screenshot_quality: "invalid",

@@ -10,7 +10,7 @@ import { videoSelect, type VideoRow } from "./videoRoutesSupport";
  * player response before the watch page chooses a player or download policy.
  */
 export async function refreshExternalWatchVideo(row: VideoRow, userId: number): Promise<VideoRow> {
-  if (row.external !== 1) return row;
+  if (row.external !== 1 || row.video_id.startsWith("local:")) return row;
   try {
     const info = await fetchVideoInfo(row.video_id);
     await persistDirectVideoInfo(info);

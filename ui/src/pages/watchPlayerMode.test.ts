@@ -34,6 +34,10 @@ describe("resolvePlayerKind", () => {
     expect(resolvePlayerKind({ ...base, downloadStatus: "done", playbackPolicyReady: false })).toBe("local");
   });
 
+  test("plays local-channel media independent of YouTube download policy", () => {
+    expect(resolvePlayerKind({ ...base, isLocal: true, playbackPolicyReady: false, playerSource: "youtube" })).toBe("local");
+  });
+
   test("always uses YouTube for a live or upcoming stream", () => {
     expect(resolvePlayerKind({ ...base, isLive: true, downloadStatus: "done", watchMode: "download" })).toBe("youtube");
   });
@@ -101,7 +105,15 @@ describe("resolvePlayerKind", () => {
 describe("direct streaming", () => {
   test("uses the direct player when it is the remote default and never for live video", () => {
     expect(resolvePlayerKind({ ...base, defaultPlayer: "direct" })).toBe("direct");
+
     expect(resolvePlayerKind({ ...base, defaultPlayer: "direct", isLive: true })).toBe("youtube");
+  });
+
+  test("avoids mounting a refused embed while preserving unknown legacy metadata", () => {
+    expect(resolvePlayerKind({ ...base, embeddable: 0 })).toBe("direct");
+    expect(resolvePlayerKind({ ...base, embeddable: null })).toBe("youtube");
+    expect(resolvePlayerKind({ ...base, embeddable: 1 })).toBe("youtube");
+    expect(resolvePlayerKind({ ...base, embeddable: 0, watchMode: "ask" })).toBe("choice");
   });
 
   test("falls back once from the embed only for its unavailable/embed-disabled errors", () => {

@@ -54,17 +54,17 @@ export function useUpNextQueue({ currentVideoId, direction, navigate, queue }: {
 
   const playPrefetched = useCallback(() => {
     if (!prefetched) return;
-    navigate(`/watch/${prefetched.video_id}`, queue ? { state: { playbackQueue: queue } } : undefined);
+    navigate(`/watch/${prefetched.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
   }, [navigate, prefetched, queue]);
 
   const playPrevious = useCallback(() => {
     if (!previous) return;
-    navigate(`/watch/${previous.video_id}`, queue ? { state: { playbackQueue: queue } } : undefined);
+    navigate(`/watch/${previous.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
   }, [navigate, previous, queue]);
 
   const play = useCallback(() => {
     if (!video) return;
-    navigate(`/watch/${video.video_id}`, queue ? { state: { playbackQueue: queue } } : undefined);
+    navigate(`/watch/${video.video_id}`, { state: { ...(queue ? { playbackQueue: queue } : {}), watchAutoplayTransition: true } });
   }, [navigate, queue, video]);
 
   const skip = useCallback(async () => {

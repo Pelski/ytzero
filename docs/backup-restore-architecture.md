@@ -93,6 +93,25 @@ download whose current database path still exists; this does not re-download
 the media. Legacy media without a sidecar may be reconnected only through one
 unambiguous known YouTube video ID in its path. Unidentified files are never
 treated as disposable application data.
+Folder-backed local channels are machine-bound instance data. `local_channels`
+stores an administrator-selected, canonical absolute server path and scan time;
+`local_videos` stores stable local video identifiers, direct-child filenames,
+file size and mtime. The referenced MP4/M4V/WebM files remain in the operator's
+folder, not in `data/`; even an exact-instance database backup requires a
+separate copy/mount of that folder at the same path. Scanning skips symlinks and
+subdirectories; serving a file rechecks the canonical parent and rejects paths
+outside it. Local channel/video identifiers use `local:` and are not YouTube
+identifiers. Local subscriptions, tag associations, playlists, video state,
+history and bookmarks that refer to those IDs are machine-bound personal data:
+portable sections omit those relationships and their minimal video seeds.
+Restore never invents an empty YouTube channel in place of a local folder;
+selective replace retains existing local subscriptions, video state, history,
+bookmarks, tag relationships and playlist memberships on the target instance.
+The existing portable schema versions stay unchanged because no local-channel
+payload is exported. Other YouTube content in the same selected categories
+retains its normal portable behavior. Scan results and missing-file flags are
+rebuildable catalog state, while the folder path and media themselves cannot be
+reconstructed from a portable archive.
 
 ## Archive format
 
@@ -281,6 +300,11 @@ archive with no such capability restores with public sharing denied.
   Invalid restored values normalize to `profile`. This setting is recorded by
   `profile.settings` schema v8; schemas 1–7 remain readable and retain the
   default when the key is absent.
+  Player and caption language preferences are portable per-profile presentation
+  configuration. The default `profile` sentinel follows the interface language
+  dynamically; explicitly selected language codes remain pinned. Resolve the
+  sentinel before constructing YouTube embed/extension settings or download
+  subtitle preferences. Older backups retaining explicit `en` stay pinned.
   The custom playback-speed option list is bounded portable per-profile
   presentation configuration. It stores at most 16 unique values from 0.1 to
   4 with up to two decimal places; built-in speeds are omitted from the stored
@@ -297,15 +321,23 @@ archive with no such capability restores with public sharing denied.
   payloads remain transient; the persisted Community Post catalog and its
   synchronization state are rebuildable cache data. Neither is exported.
   `keep_watched_in_feed` is portable per-profile feed presentation
-  configuration. It defaults to disabled and only changes whether completed
-  inbox videos remain in the main chronological feed; watched state and archive
-  state stay independent. It is recorded by `profile.settings` schema v11.
+  configuration. It defaults to disabled. When enabled, completed inbox videos
+  remain in the chronological feed and partially watched inbox videos keep their
+  chronological position instead of moving to the Continue watching shelf;
+  feed continuation likewise includes those partials but still skips completed
+  videos. Watched state and archive state stay independent. It is recorded by
+  `profile.settings` schema v11.
   Schemas 1–10 remain readable: merge retains the target value when the key is
   absent, while replace uses the disabled application default.
+  `watch_autoplay_on_load` is portable per-profile playback configuration in
+  `profile.settings` schema v13. It defaults to off; when enabled the web
+  player attempts playback on opening a video, subject to browser policy.
+  Schemas 1–12 remain readable: replace uses the disabled default when the
+  key is absent, and merge retains the target's existing value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same
-  deep history scan as the manual sync button). Restore normalizes an unknown
+  deep history scan as the full-sync action in the channel's dropdown). Restore normalizes an unknown
   value to `off`. It is recorded by `profile.settings` schema v12; schemas 1–11
   remain readable: merge retains the target value when the key is absent, while
   replace uses the `off` application default. The sync cooldowns that keep an
@@ -543,15 +575,27 @@ archive with no such capability restores with public sharing denied.
 - `watch_time_log`, `scheduling_event_log`, `watch_tag_time_log`, and
   `sponsorblock_skip_log` if Insights/Pulse history is selected.
 - minimal channel/video metadata for objects referenced by the selected state.
-  This is a rehydration seed, not the entire cached feed/library.
+  This is a rehydration seed, not the entire cached feed/library. The referenced
+  video record includes both its displayed title and the uploader's title
+  (`library.referenced-videos` schema v2); older v1 records without the latter
+  remain importable with unknown provenance until the next metadata refresh.
 
 ### Rebuildable or transient — never portable by default
 
 - full `videos`, `video_creators`, fetched channel metadata, chapters, channel
   playlist cache, and `channel_playlist_videos`, except minimal referenced
-  records described above. YouTube availability tombstones and their last-check
-  timestamps are rebuildable catalog state and are not exported; a restored
-  referenced-video seed is checked again by normal channel synchronization
+  records described above. `videos.uploader_title` is rebuildable YouTube
+  catalog provenance: RSS, oEmbed and player metadata identify the uploader's
+  title while translated channel/watch headings determine the display title.
+  It is only portable as part of a referenced-video seed. YouTube availability
+  tombstones and their last-check timestamps are rebuildable catalog state and
+  are not exported; a restored referenced-video seed is checked again by
+  normal channel synchronization.
+  `videos.embeddable` is nullable rebuildable player-response metadata: unknown
+  rows retain NULL, while an explicit YouTube embed refusal selects the direct
+  stream before any iframe mounts. This server-specific availability fact is
+  not exported in minimal referenced-video records and is fetched again when
+  metadata refreshes after restore.
 - Shorts classification retry metadata on `videos` (`short_check_attempts`,
   `short_check_attempted_at`, and `short_check_next_attempt_at`) is likewise
   rebuildable local scheduler state. It is never exported, including in minimal
@@ -692,8 +736,15 @@ but an administrator must reconnect it and every profile must re-enter its own
 targets before anything is forwarded.
 
 The Discovery adapter exports validated settings, `blocked_terms`, and optional
-feedback; it does not export generated recommendations or `last_terms`. The
-TubeArchivist adapter exports only its harmless refresh interval and two-way
+feedback; it does not export generated recommendations or `last_terms`.
+
+The opt-in YouTube search-suggestions plugin exports its validated per-profile
+language and display limit as portable configuration through its profile
+adapter. Fetched completions are a bounded, short-lived in-memory cache and
+are never included in backups. Enabling the plugin sends typed queries to
+YouTube; the core local-channel type-ahead never makes an external request.
+
+The TubeArchivist adapter exports only its harmless refresh interval and two-way
 watched-sync policy. Its server URL is machine-bound, its API token is a secret,
 and its catalog rows (including imported watched state), comments/metadata,
 media locators, sync generation/errors and directional watched outbox are

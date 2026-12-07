@@ -3,11 +3,13 @@ import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as Reac
 import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Volume2, VolumeX } from "lucide-react";
 import type { AvailableSubtitle, SponsorSegment, VideoChapter, VideoSubtitle } from "../api";
 import { api, SB_CATEGORIES } from "../api";
-import { subtitleLanguageLabel } from "../subtitleLanguages";
+import { preferredSubtitle, subtitleLanguageLabel } from "../subtitleLanguages";
 import { useI18n } from "../i18n";
 import SubtitlePicker from "./SubtitlePicker";
 import { downloadScreenshotCanvas, type PlayerScreenshotFormat } from "../playerScreenshot";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
+import { isPlayerFullscreen, togglePlayerFullscreen } from "../playerFullscreen";
+import { suppressPlayerTooltips } from "../playerTooltips";
 import { stepPlaybackRate } from "../playbackSpeedStep";
 import { resolveShortcutBindings, shortcutActionMatches } from "../keyboardShortcuts";
 import {
@@ -60,8 +62,11 @@ function fmtTime(s: number): string {
   return `${m}:${String(sec).padStart(2, "0")}`;
 }
 
+
 const LocalPlayer = forwardRef<LocalPlayerHandle, {
   src: string;
+  /** Optional server-converted file, retried once after an unsupported codec. */
+  compatibilitySrc?: string;
   poster?: string;
   startSeconds?: number;
   playbackRate?: number;
@@ -87,6 +92,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   screenshotQuality?: number;
   screenshotFilenameTemplate?: string;
   videoId?: string;
+  downloaded?: boolean;
   /** Pre-authorized tracks for contexts that must not call the authenticated
    * video API, such as a public bearer-link page. */
   subtitleCatalog?: { subtitles: VideoSubtitle[]; available: AvailableSubtitle[] };
@@ -111,6 +117,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   downloadLabel?: string;
 }>(function LocalPlayer({
   src,
+  compatibilitySrc,
   poster,
   startSeconds = 0,
   playbackRate = 1,
@@ -132,6 +139,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   screenshotQuality = 0.92,
   screenshotFilenameTemplate,
   videoId,
+  downloaded = false,
   subtitleCatalog,
   ccDefaultOn = false,
   ccDefaultLang,
@@ -149,11 +157,15 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   downloadLabel,
 }, ref) {
   const { t } = useI18n();
+  const [incompatibleSource, setIncompatibleSource] = useState<{ src: string; position: number; playing: boolean } | null>(null);
+  const compatibility = incompatibleSource?.src === src && compatibilitySrc ? incompatibleSource : null;
+  const playbackSrc = compatibility ? compatibilitySrc! : src;
   const rootRef = useRef<HTMLDivElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const hideTimerRef = useRef<number | null>(null);
   const touchTapTimerRef = useRef<number | null>(null);
+  const mouseClickTimerRef = useRef<number | null>(null);
   const previousTouchTapRef = useRef<LocalPlayerTap | null>(null);
   const lastVideoPointerTypeRef = useRef("");
   const suppressTouchClickRef = useRef(false);
@@ -183,6 +195,9 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const [subLang, setSubLang] = useState<string | null>(null);
   const [subLoading, setSubLoading] = useState<string | null>(null);
   const [subError, setSubError] = useState<string | null>(null);
+  const [subRefreshing, setSubRefreshing] = useState(false);
+  const [subRefreshError, setSubRefreshError] = useState(false);
+  const [subGeneration, setSubGeneration] = useState(0);
   const [cueLines, setCueLines] = useState<string[]>([]);
 
   // The server returns local, archive, or proxied WebVTT tracks ready for use.
@@ -193,9 +208,10 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       setSubLang(null);
       setSubLoading(null);
       setSubError(null);
-      if (ccDefaultOn && ccDefaultLang && subtitleCatalog.subtitles.some((subtitle) => subtitle.lang === ccDefaultLang)) {
-        setSubLoading(ccDefaultLang);
-        setSubLang(ccDefaultLang);
+      const initial = ccDefaultOn ? preferredSubtitle(subtitleCatalog.subtitles, ccDefaultLang) : undefined;
+      if (initial) {
+        setSubLoading(initial.lang);
+        setSubLang(initial.lang);
       }
       return;
     }
@@ -211,14 +227,38 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       setSubs(r.subtitles);
       setAvailableSubs(r.available);
       if (!ccDefaultOn || !ccDefaultLang) return;
-      if (r.subtitles.some((subtitle) => subtitle.lang === ccDefaultLang)) {
-        setSubLoading(ccDefaultLang);
-        setSubLang(ccDefaultLang);
+      const initial = preferredSubtitle(r.subtitles, ccDefaultLang);
+      if (initial) {
+        setSubLoading(initial.lang);
+        setSubLang(initial.lang);
       }
     }).catch(() => {});
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ccDefaultLang, ccDefaultOn, subtitleCatalog, videoId]);
+  const refreshSubtitles = useCallback(async () => {
+    if (!videoId || subtitleCatalog || subRefreshing) return;
+    setSubRefreshing(true);
+    setSubRefreshError(false);
+    try {
+      if (downloaded) await api.downloadVideoSubtitles(videoId);
+      const result = await api.videoSubtitles(videoId, true);
+      setSubs(result.subtitles);
+      setAvailableSubs(result.available);
+      setSubGeneration((generation) => generation + 1);
+      if (ccDefaultOn && !subLang) {
+        const preferred = preferredSubtitle(result.subtitles, ccDefaultLang);
+        if (preferred) {
+          setSubLang(preferred.lang);
+          setSubLoading(preferred.lang);
+        }
+      }
+    } catch {
+      setSubRefreshError(true);
+    } finally {
+      setSubRefreshing(false);
+    }
+  }, [ccDefaultLang, ccDefaultOn, downloaded, subLang, subRefreshing, subtitleCatalog, videoId]);
 
   // Each available language already has an internal WebVTT URL. Loading it
   // must not interrupt media playback.
@@ -266,8 +306,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       void pickSubLang(null);
       return;
     }
-    const preferred = availableSubs.some((subtitle) => subtitle.lang === ccDefaultLang) ? ccDefaultLang
-      : subs[0]?.lang ?? availableSubs[0]?.lang ?? null;
+    const preferred = preferredSubtitle(subs, ccDefaultLang)?.lang ?? subs[0]?.lang ?? availableSubs[0]?.lang ?? null;
     if (preferred) void pickSubLang(preferred);
   }, [availableSubs, ccDefaultLang, pickSubLang, subLang, subs]);
   const changeSubtitleSize = (direction: -1 | 1) => {
@@ -332,7 +371,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const v = videoRef.current;
     if (!v) return;
     setDuration(Number.isFinite(v.duration) ? v.duration : 0);
-    if (!hls && startSeconds > 0 && startSeconds < v.duration - 5) v.currentTime = startSeconds;
+    const initialPosition = compatibility?.position ?? startSeconds;
+    if (!hls && initialPosition > 0 && initialPosition < v.duration - 5) v.currentTime = initialPosition;
     v.playbackRate = playbackRate;
     enforceLocalPlayerVolume(v, volume);
     v.muted = muted;
@@ -361,7 +401,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     mediaRef: videoRef,
     onFatalError: onError,
     onReady: tryStreamAutoplay,
-    src,
+    src: playbackSrc,
     startSeconds,
   });
 
@@ -403,8 +443,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const toggleFullscreen = useCallback(() => {
     const el = rootRef.current;
     if (!el) return;
-    if (document.fullscreenElement) document.exitFullscreen?.();
-    else el.requestFullscreen?.();
+    togglePlayerFullscreen(el);
   }, []);
 
   const clearPendingTouchTap = useCallback(() => {
@@ -456,11 +495,20 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       event.preventDefault();
       return;
     }
-    togglePlay();
+    if (mouseClickTimerRef.current !== null) window.clearTimeout(mouseClickTimerRef.current);
+    mouseClickTimerRef.current = null;
+    if (event.detail < 2) mouseClickTimerRef.current = window.setTimeout(() => {
+      mouseClickTimerRef.current = null;
+      togglePlay();
+    }, LOCAL_PLAYER_DOUBLE_TAP_MS);
   }, [togglePlay]);
 
-  const onVideoDoubleClick = useCallback((event: ReactMouseEvent<HTMLVideoElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect();
+  const onVideoDoubleClick = useCallback((event: ReactMouseEvent<HTMLDivElement>) => {
+    if ((event.target as Element).closest("button,input,a,[role=slider],.lp-controls,.lp-bar")) return;
+    if (mouseClickTimerRef.current !== null) window.clearTimeout(mouseClickTimerRef.current);
+    mouseClickTimerRef.current = null;
+    event.preventDefault();
+    const rect = videoRef.current?.getBoundingClientRect() ?? event.currentTarget.getBoundingClientRect();
     const action = resolveLocalPlayerDoubleActivation(
       lastVideoPointerTypeRef.current,
       event.clientX,
@@ -513,9 +561,19 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   }, [channelTitle, onShortcut, screenshotFilenameTemplate, screenshotFormat, screenshotQuality, showControls, title, videoId]);
 
   useEffect(() => {
-    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const video = videoRef.current;
+    const stopTooltips = rootRef.current ? suppressPlayerTooltips(rootRef.current) : () => {};
+    const onFs = () => setIsFullscreen(rootRef.current ? isPlayerFullscreen(rootRef.current) : false);
     document.addEventListener("fullscreenchange", onFs);
-    return () => document.removeEventListener("fullscreenchange", onFs);
+    video?.addEventListener("webkitbeginfullscreen", onFs);
+    video?.addEventListener("webkitendfullscreen", onFs);
+    return () => {
+      stopTooltips();
+      if (mouseClickTimerRef.current !== null) window.clearTimeout(mouseClickTimerRef.current);
+      document.removeEventListener("fullscreenchange", onFs);
+      video?.removeEventListener("webkitbeginfullscreen", onFs);
+      video?.removeEventListener("webkitendfullscreen", onFs);
+    };
   }, []);
 
   // Keyboard: playback-local keys. Page navigation, theater and the app-level
@@ -558,7 +616,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       if (matches("subtitleLarger", e)) { e.preventDefault(); changeSubtitleSize(1); }
       else if (matches("subtitleSmaller", e)) { e.preventDefault(); changeSubtitleSize(-1); }
       else if (matches("toggleCaptions", e)) {
-        e.preventDefault(); if (!e.repeat) { const captionsWereOn = Boolean(subLang); const preferred = subs.find((sub) => sub.lang === ccDefaultLang)?.lang ?? subs[0]?.lang ?? ccDefaultLang; toggleSubtitles(); if (captionsWereOn || preferred) onShortcut?.(captionsWereOn ? "captionsOff" : "captionsOn"); }
+        e.preventDefault(); if (!e.repeat) { const captionsWereOn = Boolean(subLang); const preferred = preferredSubtitle(subs, ccDefaultLang)?.lang ?? subs[0]?.lang ?? ccDefaultLang; toggleSubtitles(); if (captionsWereOn || preferred) onShortcut?.(captionsWereOn ? "captionsOff" : "captionsOn"); }
       } else if (matches("togglePlay", e)) { e.preventDefault(); togglePlay(); }
       else if (matches("seekBack10", e)) { e.preventDefault(); seekBy(-10); onShortcut?.("back", 10); }
       else if (matches("seekForward10", e)) { e.preventDefault(); seekBy(10); onShortcut?.("forward", 10); }
@@ -716,6 +774,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     <div
       ref={rootRef}
       className={`lp-root${controlsVisible || !playing ? "" : " lp-hide-cursor"}${transportLocked ? " lp-transport-locked" : ""}`}
+      onDoubleClick={onVideoDoubleClick}
       onMouseMove={showControls}
       onMouseLeave={() => { if (playing) setControlsVisible(false); }}
     >
@@ -724,15 +783,14 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         tabIndex={-1}
         className="lp-video"
         aria-label={title}
-        src={hls ? undefined : src}
+        src={hls ? undefined : playbackSrc}
         poster={poster}
-        autoPlay={autoplay}
+        autoPlay={autoplay || compatibility?.playing}
         playsInline
         aria-disabled={transportLocked || undefined}
         onPointerUp={onVideoPointerUp}
         onPointerCancel={onVideoPointerCancel}
         onClick={onVideoClick}
-        onDoubleClick={onVideoDoubleClick}
         onLoadedMetadata={onLoadedMetadata}
         onPlay={() => { setPlaying(true); endedRef.current = false; showControls(); }}
         onPause={() => { setPlaying(false); setControlsVisible(true); }}
@@ -756,11 +814,18 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           setControlsVisible(true);
           onEnded?.();
         }}
-        onError={() => { if (!hls) onError?.(); }}
+        onError={(event) => {
+          if (hls) return;
+          const code = event.currentTarget.error?.code;
+          if (compatibilitySrc && playbackSrc !== compatibilitySrc && (code === 3 || code === 4)) {
+            setIncompatibleSource({ src, position: currentTime > 0 ? currentTime : startSeconds, playing });
+            setBuffering(true);
+          } else onError?.();
+        }}
       >
         {activeSub && (
           <track
-            key={activeSub.lang}
+            key={`${activeSub.lang}-${subGeneration}`}
             ref={trackRef}
             kind="subtitles"
             src={activeSub.url}
@@ -873,6 +938,10 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             preferredLanguages={preferredSubtitleLanguages}
             loadingLanguage={subLoading}
             errorLanguage={subError}
+            downloaded={downloaded}
+            refreshing={subRefreshing}
+            refreshError={subRefreshError}
+            onRefresh={subtitleCatalog ? undefined : refreshSubtitles}
             onSelect={pickSubLang}
             onToggle={toggleSubtitles}
           />

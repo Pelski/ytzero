@@ -67,6 +67,7 @@ describe("metadata cookie fallback", () => {
       live_status: "was_live",
     }))).toEqual({
       videoId: "actual-id",
+      uploaderTitle: "Title",
       title: "Title",
       channelId: "UC123",
       channelTitle: "Channel",
@@ -76,6 +77,7 @@ describe("metadata cookie fallback", () => {
       publishedAt: "2026-09-08",
       duration: "62:03",
       liveStatus: "was_live",
+      embeddable: null,
     });
   });
 

@@ -3,12 +3,16 @@ import { audioHlsBufferConfig, shouldFallbackFromHlsJs, shouldFallbackFromNative
 
 export function useAudioMediaSource({
   audioRef,
+  autoplay,
+  hasPlayed,
   live,
   onFatalError,
   playlistSrc,
   progressiveSrc,
 }: {
   audioRef: RefObject<HTMLAudioElement | null>;
+  autoplay: boolean;
+  hasPlayed: () => boolean;
   live: boolean;
   onFatalError: () => void;
   playlistSrc?: string;
@@ -24,7 +28,7 @@ export function useAudioMediaSource({
     let networkRecoveryUsed = false;
     let mediaRecoveryUsed = false;
 
-    const tryPlay = () => { void audio.play().catch(() => {}); };
+    const tryPlay = () => { if (autoplay || hasPlayed()) void audio.play().catch(() => {}); };
     const fatal = () => { if (!cancelled) onFatalError(); };
     const attachProgressive = (): boolean => {
       if (live || !progressiveSrc || cancelled) return false;
@@ -87,7 +91,7 @@ export function useAudioMediaSource({
       instance.attachMedia(audioRef.current);
       instance.on(Hls.Events.MANIFEST_PARSED, () => {
         sourceReady = true;
-        void audioRef.current?.play().catch(() => {});
+        tryPlay();
       });
       instance.on(Hls.Events.ERROR, (_event, data) => {
         if (!data.fatal || cancelled) return;
@@ -113,5 +117,5 @@ export function useAudioMediaSource({
     });
 
     return cleanup;
-  }, [audioRef, live, onFatalError, playlistSrc, progressiveSrc]);
+  }, [audioRef, autoplay, hasPlayed, live, onFatalError, playlistSrc, progressiveSrc]);
 }

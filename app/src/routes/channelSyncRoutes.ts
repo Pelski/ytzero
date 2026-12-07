@@ -5,12 +5,14 @@ import { database } from "../database";
 import { syncChannel, syncChannelRecent } from "../refresher";
 import { log } from "../logger";
 import { ageMs } from "../routeCache";
+import { isLocalChannelId } from "../localChannels";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
 type ApiContext = Context<ApiEnvironment>;
 
 async function channelSyncIsDisabled(channelId: string): Promise<boolean> {
+  if (isLocalChannelId(channelId)) return true;
   const row = await database.prepare("SELECT manual_status FROM channels WHERE channel_id=?").get(channelId) as { manual_status: string } | null;
   return Boolean(row && row.manual_status !== "active");
 }
@@ -79,7 +81,7 @@ export function registerChannelSyncRoutes(api: Api, currentUserId: (context: Api
     if (channelIds.some((channelId) => !followedById.has(channelId) || followedById.get(channelId)!.external !== 0)) {
       return c.json({ error: "all channels must be followed by the active profile" }, 400);
     }
-    if (channelIds.some((channelId) => followedById.get(channelId)!.manual_status !== "active")) {
+    if (channelIds.some((channelId) => isLocalChannelId(channelId) || followedById.get(channelId)!.manual_status !== "active")) {
       return c.json({ error: "channel sync disabled" }, 409);
     }
 

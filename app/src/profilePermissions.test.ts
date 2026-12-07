@@ -75,6 +75,7 @@ describe("profile administrator permissions", () => {
   test("maps mutations without treating profile switching as administration", () => {
     expect(permissionAreaForMutation("/channels/UC123/follow")).toBe("channels");
     expect(permissionAreaForMutation("/channels/UC123/tags")).toBe("tags");
+    expect(permissionAreaForMutation("/channels/tags/bulk")).toBe("tags");
     expect(permissionAreaForMutation("/channels/UC123/playlists/sync")).toBe("followed_playlists");
     expect(permissionAreaForMutation("/channel-playlists/PL123/follow")).toBe("followed_playlists");
     expect(permissionAreaForMutation("/channels/import")).toBe("imports");

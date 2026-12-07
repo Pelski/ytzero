@@ -34,6 +34,20 @@ describe("live status discovery", () => {
     expect(resolveActiveLivestreams(null, undefined)).toEqual({ active: [], canDemoteMissing: true });
   });
 
+  test("demotes an abandoned primary upcoming stream even when it still owns /live", () => {
+    const now = Date.parse("2026-08-18T12:00:00Z");
+    const stale = { ...primary, isLiveNow: false, isUpcoming: true, scheduledStartTime: now - 8 * 24 * 60 * 60_000 };
+    expect(resolveActiveLivestreams(stale, [], now)).toEqual({ active: [], canDemoteMissing: true });
+    expect(resolveActiveLivestreams(stale, undefined, now)).toEqual({ active: [], canDemoteMissing: true });
+  });
+
+  test("keeps a delayed premiere for a week and keeps an upcoming stream without a known date", () => {
+    const now = Date.parse("2026-08-18T12:00:00Z");
+    const delayed = { ...primary, isLiveNow: false, isUpcoming: true, scheduledStartTime: now - 6 * 24 * 60 * 60_000 };
+    expect(resolveActiveLivestreams(delayed, [], now).active[0]?.status).toBe("upcoming");
+    expect(resolveActiveLivestreams({ ...delayed, scheduledStartTime: null }, [], now).active[0]?.status).toBe("upcoming");
+  });
+
   test("emits updates only when the stored active state actually changes", () => {
     const before = [
       { video_id: "one", live_status: "live" },

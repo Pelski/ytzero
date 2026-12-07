@@ -17,6 +17,7 @@ export interface VideoRow {
   is_private: number;
   is_unavailable?: number;
   external: number;
+  local_source?: number;
   live_status: string;
   status: string;
   bucket: string | null;

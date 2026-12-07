@@ -14,12 +14,13 @@ export function publicShareStatusLabel(share: ManagedPublicShare, t: ReturnType<
   return t("publicShareSuspended");
 }
 
-export function PublicShareEditor({ share, pending = false, settingsLayout = false, showStatus = true, showLinkLabel = true, onChange, onDelete }: {
+export function PublicShareEditor({ share, pending = false, settingsLayout = false, showStatus = true, showLinkLabel = true, currentTimeSeconds, onChange, onDelete }: {
   share: ManagedPublicShare;
   pending?: boolean;
   settingsLayout?: boolean;
   showStatus?: boolean;
   showLinkLabel?: boolean;
+  currentTimeSeconds?: () => number;
   onChange: (share: ManagedPublicShare) => void;
   onDelete: () => void;
 }) {
@@ -27,6 +28,13 @@ export function PublicShareEditor({ share, pending = false, settingsLayout = fal
   const [working, setWorking] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const disabled = pending || working;
+  const linkUrl = () => {
+    const seconds = currentTimeSeconds?.() ?? 0;
+    if (!Number.isFinite(seconds) || seconds <= 0) return share.url;
+    const url = new URL(share.url);
+    url.searchParams.set("t", String(Math.floor(seconds)));
+    return url.toString();
+  };
 
   const perform = async (task: () => Promise<ManagedPublicShare>, success?: string) => {
     setWorking(true);
@@ -44,7 +52,7 @@ export function PublicShareEditor({ share, pending = false, settingsLayout = fal
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(share.url);
+      await navigator.clipboard.writeText(linkUrl());
       setFeedback(t("publicShareCopied"));
     } catch {
       setFeedback(t("publicShareError"));
@@ -52,7 +60,7 @@ export function PublicShareEditor({ share, pending = false, settingsLayout = fal
   };
 
   const linkControl = <Inline wrap={false} className="public-share-editor__url">
-    <Input readOnly value={share.url} aria-label={t("publicShareAction")} />
+    <Input readOnly value={linkUrl()} aria-label={t("publicShareAction")} />
     <IconButton icon={<Copy />} label={t("publicShareCopy")} onClick={() => void copy()} />
   </Inline>;
   const localMediaControl = <Switch
@@ -111,11 +119,12 @@ export function PublicShareEditor({ share, pending = false, settingsLayout = fal
   </Stack>;
 }
 
-export default function PublicShareControl({ resourceType, resourceId, compact = false, embedded = false }: {
+export default function PublicShareControl({ resourceType, resourceId, compact = false, embedded = false, currentTimeSeconds }: {
   resourceType: PublicShareResourceType;
   resourceId: string | number;
   compact?: boolean;
   embedded?: boolean;
+  currentTimeSeconds?: () => number;
 }) {
   const { t } = useI18n();
   const [visible, setVisible] = useState(false);
@@ -151,7 +160,7 @@ export default function PublicShareControl({ resourceType, resourceId, compact =
     <Text as="div" size="sm" className="public-share-control__title"><Link2 /><strong>{t("publicShareAction")}</strong></Text>
     {!policyEnabled && <Alert variant="warning">{t("publicShareDisabledByAdmin")}</Alert>}
     {error && <Alert variant="danger">{t("publicShareError")}</Alert>}
-    {share ? <PublicShareEditor share={share} pending={working} showLinkLabel={!embedded} onChange={setShare} onDelete={() => setShare(null)} /> : <Button variant="primary" disabled={!policyEnabled || working} onClick={() => void create()}>{t("publicShareCreate")}</Button>}
+    {share ? <PublicShareEditor share={share} pending={working} showLinkLabel={!embedded} currentTimeSeconds={currentTimeSeconds} onChange={setShare} onDelete={() => setShare(null)} /> : <Button variant="primary" disabled={!policyEnabled || working} onClick={() => void create()}>{t("publicShareCreate")}</Button>}
   </Stack>;
 
   if (embedded) return content;

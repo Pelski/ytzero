@@ -39,7 +39,11 @@ export function shortsUiVisibilitySql(userId: number, alias = "v"): string {
 
 export function appendShortsFeedVisibility(where: string[], userId: number): void {
   const mode = shortsFeedMode(userId);
-  if (mode === "disabled" || mode === "0") {
+  if (mode === "disabled") {
+    // "Disable entirely" must not show unclassified videos: until the Shorts
+    // check succeeds, an unknown format could still be a Short.
+    where.push("v.is_short = 0");
+  } else if (mode === "0") {
     where.push("COALESCE(v.is_short, 0) = 0");
   } else if (mode === "selected") {
     where.push(`(
@@ -68,7 +72,7 @@ export function feedVisibilityWhere(
 ): { where: string[]; params: any[] } {
   const where: string[] = [];
   const params: any[] = [];
-  where.push("COALESCE(v.is_unavailable, 0) = 0");
+  where.push("COALESCE(v.is_private, 0) = 0 AND COALESCE(v.is_unavailable, 0) = 0");
   where.push("(v.published_at IS NOT NULL AND v.published_at != '')");
   const status = q.status ?? "inbox";
   if (status !== "all") {

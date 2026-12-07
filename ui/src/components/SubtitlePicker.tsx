@@ -1,8 +1,8 @@
-import { Captions, Check, LoaderCircle } from "lucide-react";
+import { Captions, Check, LoaderCircle, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import type { AvailableSubtitle } from "../api";
 import { useI18n } from "../i18n";
-import { FloatingPopover, Menu, MenuItem, MenuSeparator, ScrollArea, Switch } from "./ui";
+import { Button, FloatingPopover, Menu, MenuItem, MenuSeparator, ScrollArea, Switch } from "./ui";
 
 interface SubtitlePickerProps {
   videoId?: string;
@@ -11,6 +11,10 @@ interface SubtitlePickerProps {
   preferredLanguages: string[];
   loadingLanguage: string | null;
   errorLanguage: string | null;
+  downloaded?: boolean;
+  refreshing?: boolean;
+  refreshError?: boolean;
+  onRefresh?: () => void;
   onSelect: (language: string | null) => void;
   onToggle: () => void;
 }
@@ -22,6 +26,10 @@ export default function SubtitlePicker({
   preferredLanguages,
   loadingLanguage,
   errorLanguage,
+  downloaded,
+  refreshing,
+  refreshError,
+  onRefresh,
   onSelect,
   onToggle,
 }: SubtitlePickerProps) {
@@ -101,6 +109,12 @@ export default function SubtitlePicker({
             {available.length === 0 && <MenuItem disabled>{t("subtitlesNoneAvailable")}</MenuItem>}
           </Menu>
           </ScrollArea>
+          {onRefresh && <div className="lp-sub-refresh">
+            <Button size="sm" variant="ghost" disabled={refreshing} leadingIcon={refreshing ? <LoaderCircle className="spin" /> : <RefreshCw />} onClick={onRefresh}>
+              {t(downloaded ? "watchDownloadSubtitles" : "watchRefreshSubtitles")}
+            </Button>
+            {refreshError && <small role="alert">{t("watchRefreshSubtitlesFailed")}</small>}
+          </div>}
       </FloatingPopover>
     </div>
   );

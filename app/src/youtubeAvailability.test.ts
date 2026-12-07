@@ -7,6 +7,7 @@ import {
   PrivateVideoError,
   videoOEmbedAvailabilityFromStatus,
 } from "./youtube";
+import { firstAvailabilityFailure } from "./youtubeVideoAvailability";
 
 describe("private video errors", () => {
   test("recognizes typed and YouTube player errors", () => {
@@ -37,6 +38,14 @@ describe("deleted video errors", () => {
     expect(isDeletedVideoError(new Error("YouTube fetch failed (503)"))).toBe(false);
     expect(isDeletedVideoError(new Error("Sign in to confirm you're not a bot"))).toBe(false);
   });
+});
+
+test("uses the earliest authoritative availability verdict across watch, client and embed", () => {
+  const deleted = new DeletedVideoError();
+  const privateVideo = new PrivateVideoError();
+  expect(firstAvailabilityFailure([deleted, new Error("temporary failure"), privateVideo])).toBeInstanceOf(DeletedVideoError);
+  expect(firstAvailabilityFailure([new Error("temporary failure"), privateVideo, deleted])).toBeInstanceOf(PrivateVideoError);
+  expect(firstAvailabilityFailure([new Error("timeout"), new Error("503")])).toBeNull();
 });
 
 describe("oEmbed availability", () => {

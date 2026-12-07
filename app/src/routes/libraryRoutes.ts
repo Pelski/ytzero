@@ -1,10 +1,12 @@
 import type { Context, Hono } from "hono";
 import { database } from "../database";
+import { getUserSetting } from "../db";
 import { childLocalOnly, isChildUser } from "../childTime";
 import { profileDownloadsEnabled } from "../downloadConfig";
 import { cancelAutoDownloadIfUnwanted } from "../downloader";
 import { refreshDiscoveryInBackground } from "../plugins";
 import { searchYouTube } from "../youtube";
+import { searchQuerySuggestions } from "../searchSuggestions";
 import { feedSortSql, shortsUiVisibilitySql } from "../feedQuery";
 import { buildCleanupWhere, countCleanupMatches, listCleanupVideoIds, snapshotUserVideoState, applyCleanupAction, restoreUserVideoState, saveBulkUndo, loadBulkUndo, clearBulkUndo, type CleanupFilter } from "../cleanup";
 import { videoSelect, type VideoRow } from "../videoRoutesSupport";
@@ -84,9 +86,11 @@ api.get("/in-progress", async (c) => {
     ${videoSelect(uid)}
     JOIN (SELECT video_id, MAX(watched_at) AS last_watched FROM history WHERE user_id = ${uid} GROUP BY video_id) lw ON lw.video_id = v.video_id
     WHERE v.published_at IS NOT NULL AND v.published_at != ''
+      AND v.is_private = 0 AND v.is_unavailable = 0
       AND uv.watch_position IS NOT NULL AND uv.watch_duration IS NOT NULL
       AND uv.watch_duration > 30
       AND uv.watch_position >= 3
+      AND COALESCE(uv.watched, 0) = 0
       AND CAST(uv.watch_position AS REAL) / uv.watch_duration < 0.92
       AND COALESCE(uv.status, 'inbox') = 'inbox'
       AND ${shortsUiVisibilitySql(uid)}
@@ -94,6 +98,25 @@ api.get("/in-progress", async (c) => {
     LIMIT 20
   `).all() as VideoRow[];
   return c.json({ videos: await attachTags(uid, rows) });
+});
+
+api.get("/search/suggest", async (c) => {
+  const uid = currentUserId(c);
+  const query = (c.req.query("q") ?? "").trim().slice(0, 100);
+  if (query.length < 2) return c.json({ channels: [], suggestions: [] });
+  // Escape LIKE metacharacters so a user's literal prefix is matched literally.
+  const escaped = query.replace(/[\\%_]/g, "\\$&");
+  const pattern = `%${escaped}%`;
+  const channels = await database.prepare(`
+    SELECT ch.channel_id, COALESCE(NULLIF(ch.custom_title, ''), ch.title) AS title, ch.thumbnail
+    FROM user_channels uc JOIN channels ch ON ch.channel_id = uc.channel_id
+    WHERE uc.user_id = ? AND uc.followed = 1 AND ch.external = 0
+      AND COALESCE(NULLIF(ch.custom_title, ''), ch.title) LIKE ? ESCAPE '\\'
+    ORDER BY CASE WHEN COALESCE(NULLIF(ch.custom_title, ''), ch.title) LIKE ? ESCAPE '\\' THEN 0 ELSE 1 END,
+      title COLLATE NOCASE LIMIT 4
+  `).all(uid, pattern, `${escaped}%`) as { channel_id: string; title: string; thumbnail: string | null }[];
+  const suggestions = childLocalOnly(uid) ? [] : await searchQuerySuggestions(query, uid, getUserSetting(uid, "language"), c.req.raw.signal);
+  return c.json({ channels, suggestions });
 });
 
 api.get("/search/youtube", async (c) => {

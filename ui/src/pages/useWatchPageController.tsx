@@ -4,6 +4,10 @@ import { emit, emitToast, subscribe } from "../events";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
 import { flushProgressWrite, queueProgressWrite } from "../progressWriteQueue";
 import { isIncognitoMode } from "../incognitoMode";
+import { enterPlayerFullscreen, exitPlayerFullscreen } from "../playerFullscreen";
+import { suppressPlayerTooltips } from "../playerTooltips";
+import { applyPendingIframeCaptions, setIframeCaptions } from "../iframeCaptions";
+import { physicalOrientation, type PhysicalOrientation } from "../physicalOrientation";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, type AppSettings, type Bucket, type ChildOwnDownloadRequest, type PlaylistVideo, type SponsorSegment, type UserPlaylist, type Video, type VideoChapter, type VideoChannelPlaylist, type VideoCreator, type VideoInfo } from "../api";
 import { useI18n } from "../i18n";
@@ -34,6 +38,7 @@ import { useWatchPlaybackPosition } from "./useWatchPlaybackPosition";
 import { useYouTubeMediaSession } from "./useYouTubeMediaSession";
 import { resolveShortcutBindings, SHORTCUT_CLOSE_EVENT, shortcutActionMatches } from "../keyboardShortcuts";
 import { normalizeWatchCommentsMode } from "../../../shared/watchComments";
+import { resolvePlaybackLanguage } from "../../../shared/uiLanguages";
 
 const CINEMA_MODE_KEY = "watchCinemaMode";
 export function useWatchPageController(audioModeRequested: boolean = false) {
@@ -88,6 +93,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const [watchTogetherEnabled, setWatchTogetherEnabled] = useState(false);
   const [socialConfigReady, setSocialConfigReady] = useState(false);
   const [settings, setSettings] = useState<AppSettings | null>(null);
+  const shouldAutoplayOnLoad = !watchTogetherRoomId && (settings?.watch_autoplay_on_load === "1"
+    || (location.state as { watchAutoplayTransition?: unknown } | null)?.watchAutoplayTransition === true);
   // Withheld until settings load: for a profile that turned suggestions off,
   // rendering them first and pulling them away is worse than a brief gap.
   const showRelated = settings ? settings.watch_show_related !== "0" : false;
@@ -308,6 +315,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const streamingEnabled = experimentalStreaming && !isChildProfile && !skipStreaming;
   const playerKind = resolvePlayerKind({
     hasVideo: !!matchingVideo,
+    isLocal: matchingVideo?.local_source === 1,
+    embeddable: matchingVideo?.embeddable,
     isLive: matchingVideo?.live_status === "live" || matchingVideo?.live_status === "upcoming",
     downloadStatus,
     localMediaSource: matchingVideo?.local_media_source,
@@ -329,7 +338,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   canAutoArchiveRef.current = canAutoArchiveVideo(video, id);
   keepWatchedInFeedRef.current = settings?.keep_watched_in_feed === "1";
   const audioModeAvailable = canUseWatchAudioMode({
-    childProfile: isChildProfile,
+    childProfile: isChildProfile || matchingVideo?.local_source === 1,
     hasVideo: Boolean(matchingVideo),
     liveStatus: matchingVideo?.live_status ?? "none",
     membersOnly: Boolean(membersOnlyNotice),
@@ -351,11 +360,12 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     privateVideoNotice, sharedStartSeconds, video,
   });
   const currentPlaybackSeconds = useCallback(() => resolveShareTimestamp(
-    enhancePlayerStateRef.current?.state.currentTime,
+    playerKind === "youtube" && !audioActive && Date.now() - (enhancePlayerStateRef.current?.updatedAt ?? 0) < 2_500
+      ? enhancePlayerStateRef.current?.state.currentTime : undefined,
     () => playerRef.current?.getCurrentTime?.(),
     streamPositionRef.current,
     progressRef.current?.position,
-  ), [progressRef, streamPositionRef]);
+  ), [audioActive, playerKind, progressRef, streamPositionRef]);
   const keyboardSeekSeconds = Math.max(1, Number(settings?.keyboard_seek_seconds ?? "5") || 5);
   const screenshotFormat = parsePlayerScreenshotFormat(settings?.player_screenshot_format);
   const screenshotQuality = Math.min(1, Math.max(0.1, Number(settings?.player_screenshot_quality) || 0.92));
@@ -371,8 +381,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     channelMode: video?.channel_caption_mode,
     channelLanguage: video?.channel_caption_language,
     playerCc: settings?.player_cc,
-    playerCcLang: settings?.player_cc_lang,
-    playerHl: settings?.player_hl,
+    playerCcLang: resolvePlaybackLanguage(settings?.player_cc_lang, language),
+    playerHl: resolvePlaybackLanguage(settings?.player_hl, language),
   });
   const channelCaptionsOff = captions.channelOff;
   const captionsDefaultOn = captions.defaultOn;
@@ -549,7 +559,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
   useEffect(() => {
     setVideoCreators([]);
-    if (!video?.video_id || video.is_private === 1) return;
+    if (!video?.video_id || video.is_private === 1 || video.local_source === 1) return;
     let cancelled = false;
     api.videoCreators(video.video_id)
       .then((result) => { if (!cancelled) setVideoCreators(result.creators); })
@@ -564,7 +574,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // unknown privacy state and again as soon as the video request resolves.
     if (!id || video?.video_id !== id) return;
     let cancelled = false;
-    Promise.allSettled([video?.is_private === 1 ? Promise.resolve({ chapters: [] }) : api.chapters(id), api.videoPlaylists(id)]).then(([chapterResult, playlistResult]) => {
+    Promise.allSettled([video?.is_private === 1 || video?.local_source === 1 ? Promise.resolve({ chapters: [] }) : api.chapters(id), video?.local_source === 1 ? Promise.resolve({ playlists: [] }) : api.videoPlaylists(id)]).then(([chapterResult, playlistResult]) => {
       if (cancelled) return;
       setChapters(chapterResult.status === "fulfilled" ? chapterResult.value.chapters : []);
       setVideoPlaylists(playlistResult.status === "fulfilled" ? playlistResult.value.playlists : []);
@@ -632,7 +642,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   }, [nextPlaylistPath]);
 
   useEffect(() => {
-    if (!video || settings?.sponsorblock_enabled !== "1") {
+    if (!video || video.local_source === 1 || settings?.sponsorblock_enabled !== "1") {
       setSbSegments([]);
       return;
     }
@@ -672,7 +682,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
         setRelated(r.related);
         // External video already in DB but its RSS siblings were cleared:
         // refresh them in the background so the "related" panel refills.
-        if (r.video.external && r.related.length === 0) {
+        if (r.video.external && r.video.local_source !== 1 && r.related.length === 0) {
           api.videoInfo(id, true)
             .then(() => api.video(id))
             .then((r2) => { if (!cancelled) setRelated(r2.related); })
@@ -681,7 +691,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       })
       .catch((e: Error) => {
         if (cancelled) return;
-        if (isMissingVideoError(e)) {
+        if (isMissingVideoError(e) && !id.startsWith("local:")) {
           setMissingVideoId(id);
           api.videoInfo(id)
             .then((r) => {
@@ -720,19 +730,19 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // A watch room is tied to one video. Keep the ended player and chat in
     // place instead of silently navigating the host away from every guest.
     if (watchTogetherRoomId) return;
-    if (nextInPlaylistRef.current) navigate(nextInPlaylistRef.current);
+    if (nextInPlaylistRef.current) navigate(nextInPlaylistRef.current, { state: { watchAutoplayTransition: true } });
     else if (queueEndAction === "advance") playNextQueueVideo();
     else if (queueEndAction === "offer") showUpNextVideo();
   }, [id, navigate, playNextQueueVideo, queueEndAction, showUpNextVideo, watchTogetherRoomId]);
 
   const playNextVideo = useCallback(() => {
     if (watchTogetherRoomId) return;
-    if (nextPlaylistPath) navigate(nextPlaylistPath);
+    if (nextPlaylistPath) navigate(nextPlaylistPath, { state: { watchAutoplayTransition: true } });
     else playNextQueueVideo();
   }, [navigate, nextPlaylistPath, playNextQueueVideo, watchTogetherRoomId]);
   const playPreviousVideo = useCallback(() => {
     if (watchTogetherRoomId) return;
-    if (previousPlaylistPath) navigate(previousPlaylistPath);
+    if (previousPlaylistPath) navigate(previousPlaylistPath, { state: { watchAutoplayTransition: true } });
     else playPreviousQueueVideo();
   }, [navigate, playPreviousQueueVideo, previousPlaylistPath, watchTogetherRoomId]);
   const canPlayNextVideo = !watchTogetherRoomId && Boolean(
@@ -939,14 +949,14 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     attachPageLifecycle();
 
     const playerVars: Record<string, any> = {
-      autoplay: watchTogetherRoomId ? 0 : 1,
+      autoplay: shouldAutoplayOnLoad ? 1 : 0,
       rel: 0,
       iv_load_policy: 3,
       playsinline: 1,
       origin: window.location.origin,
     };
     if (startSeconds > 10) playerVars.start = startSeconds;
-    if (settings?.player_hl) playerVars.hl = settings.player_hl;
+    if (settings?.player_hl) playerVars.hl = resolvePlaybackLanguage(settings.player_hl, language);
     Object.assign(playerVars, captionPlayerVars(captionsDefaultOn, captionsDefaultLang));
     if (settings?.player_quality && settings.player_quality !== "auto") playerVars.vq = settings.player_quality;
 
@@ -956,6 +966,10 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     // YT resets the rate to 1× on load, so apply the desired speed once the
     // player is ready and again on the first PLAYING event to make it stick.
     let speedApplied = false;
+    let captionDefaultsApplied = false;
+    const applyCaptions = (player: WatchPlayerHandle) => {
+      if (!captionDefaultsApplied) captionDefaultsApplied = setIframeCaptions(player, captionsDefaultOn && !channelCaptionsOff, captionsDefaultLang);
+    };
     const applySpeed = (p: any) => {
       try { p?.setPlaybackRate(Number(speedRef.current)); } catch {}
     };
@@ -963,6 +977,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     const inner = document.createElement("div");
     inner.id = `yt-inner-${activeVideoId}`;
     wrap.appendChild(inner);
+    const stopTooltips = suppressPlayerTooltips(wrap);
 
     loadYouTubeApi().then(() => {
       if (destroyed) return;
@@ -985,13 +1000,17 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
             if (watchTogetherTransportLockedRef.current) {
               if (iframe) iframe.tabIndex = -1;
             }
-            if (channelCaptionsOff) {
-              try { e.target.unloadModule?.("captions"); } catch {}
-            }
-            if (!watchTogetherRoomId) requestYouTubePlayback();
+            applyCaptions(e.target);
+            if (shouldAutoplayOnLoad) requestYouTubePlayback();
           },
           onAutoplayBlocked: () => {
             if (!destroyed) setYoutubeAutoplayBlocked(true);
+          },
+          onApiChange: (e: { target: WatchPlayerHandle }) => {
+            if (destroyed) return;
+            const applied = applyPendingIframeCaptions(e.target);
+            if (applied === true) captionDefaultsApplied = true;
+            else if (applied === null) applyCaptions(e.target);
           },
           onStateChange: (e: any) => {
             // 1 === playing: apply the desired speed once (YT resets on load).
@@ -1029,6 +1048,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
     return () => {
       destroyed = true;
+      stopTooltips();
       clearInterval(pollInterval);
       saveOnExit();
       if (youtubePlayer) {
@@ -1037,7 +1057,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       }
       while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
     };
-  }, [playerTargetId, membersOnlyNotice, playerKind, audioActive, requestYouTubePlayback, captionsDefaultOn, captionsDefaultLang, channelCaptionsOff, sharedStartSeconds]);
+  }, [playerTargetId, membersOnlyNotice, playerKind, audioActive, requestYouTubePlayback, captionsDefaultOn, captionsDefaultLang, channelCaptionsOff, sharedStartSeconds, shouldAutoplayOnLoad, settings?.player_hl, language]);
 
   useYouTubeMediaSession({ audioActive, playerKind, playerRef, video, watchTogetherTransportLocked, onNext: canPlayNextVideo ? playNextVideo : undefined, onPrevious: canPlayPreviousVideo ? playPreviousVideo : undefined });
 
@@ -1132,21 +1152,36 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     };
     const enterFullscreen = () => {
       const el = playerWrapRef.current;
-      if (!el || document.fullscreenElement) return;
-      if (el.requestFullscreen) {
-        el.requestFullscreen().catch(() => {});
-      } else {
-        const vid = el.querySelector("video") as any;
-        try { vid?.webkitEnterFullscreen?.(); } catch {}
-      }
+      if (el) enterPlayerFullscreen(el);
     };
     const onOrientation = () => {
       if (isLandscape()) enterFullscreen();
-      else if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      else if (playerWrapRef.current) exitPlayerFullscreen(playerWrapRef.current);
+    };
+    // Screen orientation stays portrait when Android rotation lock is enabled.
+    // Sensor events still describe the physical device; require a stable pose
+    // and react only to transitions so a manual fullscreen exit stays respected.
+    let sensorPose: PhysicalOrientation = isLandscape() ? "landscape" : "portrait";
+    let candidate: PhysicalOrientation | null = null;
+    let candidateSince = 0;
+    const onDeviceOrientation = (event: DeviceOrientationEvent) => {
+      if (document.visibilityState === "hidden") return;
+      const pose = physicalOrientation(event.beta, event.gamma);
+      if (!pose) { candidate = null; return; }
+      if (pose !== candidate) {
+        candidate = pose;
+        candidateSince = performance.now();
+        return;
+      }
+      if (pose === sensorPose || performance.now() - candidateSince < 250) return;
+      sensorPose = pose;
+      if (pose === "landscape") enterFullscreen();
+      else if (playerWrapRef.current) exitPlayerFullscreen(playerWrapRef.current);
     };
     const orientation: any = (screen as any).orientation;
     orientation?.addEventListener?.("change", onOrientation);
     window.addEventListener("orientationchange", onOrientation);
+    window.addEventListener("deviceorientation", onDeviceOrientation);
     // Opened already in landscape: no rotation event will come. Try once —
     // the tap that navigated here usually still counts as user activation.
     let initialTimer: number | undefined;
@@ -1155,6 +1190,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       if (initialTimer) window.clearTimeout(initialTimer);
       orientation?.removeEventListener?.("change", onOrientation);
       window.removeEventListener("orientationchange", onOrientation);
+      window.removeEventListener("deviceorientation", onDeviceOrientation);
     };
   }, [settings?.auto_fullscreen_landscape, id]);
 
@@ -1187,6 +1223,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   }, [audioActive, canPlayNextVideo, canPlayPreviousVideo, closeWatchMode, id, navigate, playNextVideo, playPreviousVideo, playerKind, settings?.keyboard_shortcuts, watchTogetherRoomId]);
 
   useYouTubeKeyboardShortcuts({
+    captionLanguage: captionsDefaultLang,
     audioActive,
     chapters,
     frameRate: Math.max(1, Number(settings?.enhance_frame_fps ?? 30) || 30),
@@ -1355,11 +1392,8 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   };
 
   const shareLink = (destination: "webpage" | "youtube") => {
-    if (!video) return;
-    let seconds = 0;
-    if (shareWithTimestamp) {
-      seconds = resolveShareTimestamp(enhancePlayerStateRef.current?.state.currentTime, () => playerRef.current?.getCurrentTime?.(), streamPositionRef.current, progressRef.current?.position);
-    }
+    if (!video || (destination === "youtube" && video.local_source === 1)) return;
+    const seconds = shareWithTimestamp ? currentPlaybackSeconds() : 0;
     return destination === "webpage"
       ? `${window.location.origin}/watch/${video.video_id}${seconds ? `?t=${seconds}` : ""}`
       : markYouTubeUrl(`https://www.youtube.com/watch?v=${video.video_id}${seconds ? `&t=${seconds}s` : ""}`);
@@ -1572,6 +1606,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     setSocialShareOpen,
     setSourceChoice,
     setSpeedOpen,
+    shouldAutoplayOnLoad,
     settings,
     shareLink,
     shareOpen,

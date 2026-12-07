@@ -152,6 +152,8 @@
 .lp-sub-menu-list button:disabled { opacity: 0.55; cursor: default; }
 .lp-sub-error { font-size: 11px; color: #ff7d7d; }
 .lp-sub-option-status { display: inline-flex; align-items: center; justify-content: flex-end; min-width: 14px; }
+.lp-sub-refresh { display: flex; align-items: flex-start; flex-direction: column; gap: 5px; padding: 8px 4px 2px; border-top: 1px solid rgba(255, 255, 255, 0.09); }
+.lp-sub-refresh small { color: #ff7d7d; font-size: 11px; }
 
 .lp-bar {
   position: relative;

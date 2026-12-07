@@ -43,6 +43,7 @@ import { registerDownloadRoutes } from "./routes/downloadRoutes";
 import { migrateDownloadsFromPlugin, profileDownloadsEnabled } from "./downloadConfig";
 import { registerChannelPlaylistRoutes } from "./routes/channelPlaylistRoutes";
 import { playlistChannelSyncIsDisabled, registerChannelRoutes } from "./routes/channelRoutes";
+import { registerLocalChannelRoutes } from "./routes/localChannelRoutes";
 import { registerVideoActionRoutes } from "./routes/videoActionRoutes";
 import { registerPlaybackRoutes } from "./routes/playbackRoutes";
 import { registerNativePlaybackRoutes } from "./routes/nativePlaybackRoutes";
@@ -362,6 +363,7 @@ registerHistoryRoutes(api, { currentUserId, attachTags });
 registerBookmarkRoutes(api, { currentUserId, attachTags });
 
 registerChannelRoutes(api, { currentUserId, isAdmin, hasChildLockSession, attachTags, attachWatchedState });
+registerLocalChannelRoutes(api, { currentUserId, isAdmin });
 
 registerChannelPlaylistRoutes(api, { currentUserId, attachTags, playlistChannelSyncIsDisabled });
 

@@ -21,6 +21,14 @@ describe("download strategy", () => {
     );
     expect(downloadFormat("720", true)).toContain("[height<=720]");
   });
+  test("prefers a regional dub without losing the original and progressive fallbacks", () => {
+    expect(downloadFormat("720", false, "fr")).toBe(
+      "bestvideo[height<=720]+bestaudio[language^=fr]/bestvideo[height<=720]+bestaudio/bestvideo*[height<=720]/best[height<=720]",
+    );
+    expect(downloadFormat("best", true, "pt")).toBe(
+      "bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a][language^=pt]/bestvideo[vcodec^=avc1][height<=1080]+bestaudio[acodec^=mp4a]/best[ext=mp4][vcodec^=avc1][acodec^=mp4a][height<=1080]",
+    );
+  });
 
   test("tries public extraction before configured cookies", () => {
     expect(downloadCookieAttempts(true)).toEqual([false, true]);

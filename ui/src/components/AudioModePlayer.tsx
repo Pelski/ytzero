@@ -55,6 +55,7 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
   artworkUrl?: string;
   startSeconds?: number;
   playbackRate?: number;
+  autoplay?: boolean;
   keyboardSeekSeconds?: number;
   onEnded?: () => void;
   onReload?: () => void;
@@ -71,6 +72,7 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
   artworkUrl,
   startSeconds = 0,
   playbackRate = 1,
+  autoplay = false,
   keyboardSeekSeconds = 5,
   onEnded,
   onReload,
@@ -113,16 +115,19 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
   }, []);
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || status === "error") return;
+    if (!audio || status === "error" || !autoplay) return;
     return installInitialAudioPlaybackUnlock({
       audio,
       eventTarget: document,
       hasPlayed: () => playbackStartedRef.current,
       isExcludedTarget: (target) => target instanceof Node && Boolean(playButtonRef.current?.contains(target)),
     });
-  }, [status]);
+  }, [autoplay, status]);
+  const hasPlayed = useCallback(() => playbackStartedRef.current, []);
   useAudioMediaSource({
     audioRef,
+    autoplay,
+    hasPlayed,
     live,
     onFatalError: onFatalSourceError,
     playlistSrc: retryPlaylistSrc,
@@ -392,7 +397,7 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
       <audio
         ref={audioRef}
         className="audio-mode-media"
-        autoPlay
+        autoPlay={autoplay}
         preload="auto"
         playsInline
         aria-label={title ?? t("playerAudioMode")}

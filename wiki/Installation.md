@@ -30,6 +30,16 @@ similar platforms, see [Cloud Deployment](Cloud-Deployment).
 
 - Bun 1.3 or newer
 
+### Windows host
+
+On Windows, run the published Linux container with Docker Desktop and Compose
+(the Docker example below), or run the Debian/Ubuntu native installer inside
+WSL with systemd enabled. Both host the same headless web server, accessible
+from the Windows browser at `http://localhost:3001`. The native installer below
+is **not** a Windows installer: it requires `apt-get`, systemd, and Linux
+binaries. There is currently no packaged or validated native Windows
+background service; do not run the Linux installer directly in PowerShell.
+
 ## Docker
 
 Use the published GHCR image:

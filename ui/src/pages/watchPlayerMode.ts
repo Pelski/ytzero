@@ -20,6 +20,8 @@ export function resolvePlayerKind(input: {
   hasVideo: boolean;
   isLive: boolean;
   downloadStatus: string | null;
+  isLocal?: boolean;
+  embeddable?: number | null;
   localMediaSource?: "download" | "tubearchivist" | null;
   playerSource: "auto" | "youtube";
   defaultPlayer: "youtube" | "direct";
@@ -31,6 +33,8 @@ export function resolvePlayerKind(input: {
   streamingEnabled: boolean;
   keepStreamingAfterDownload: boolean;
 }): PlayerKind {
+  // Local-channel media must never route through a YouTube or yt-dlp source.
+  if (input.hasVideo && input.isLocal) return "local";
   const remoteForcedToYouTube = input.playerSource === "youtube";
   const wantsRemote = input.sourceChoice === "remote" || input.watchMode === "youtube";
   const streamEligible = input.streamingEnabled && input.defaultPlayer !== "direct" && !input.directFallback && !remoteForcedToYouTube && input.sourceChoice !== "remote";
@@ -57,6 +61,6 @@ export function resolvePlayerKind(input: {
   if (input.hasVideo && input.sourceChoice === "wait") return "waiting";
   if (input.hasVideo && input.watchMode === "download" && input.sourceChoice !== "remote") return "waiting";
   if (input.hasVideo && input.watchMode === "ask" && input.sourceChoice === "undecided") return "choice";
-  if (input.hasVideo && !remoteForcedToYouTube && (input.directFallback || (wantsRemote && input.defaultPlayer === "direct"))) return "direct";
+  if (input.hasVideo && (input.embeddable === 0 || (!remoteForcedToYouTube && (input.directFallback || (wantsRemote && input.defaultPlayer === "direct"))))) return "direct";
   return "youtube";
 }

@@ -8,3 +8,56 @@
   font-size: 12px;
   padding: 8px 12px;
 }
+
+.sidebar-playlist-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+  border-radius: 8px;
+}
+
+.sidebar-playlist-row:hover,
+.sidebar-playlist-row:focus-within {
+  background: var(--surface);
+}
+
+.sidebar-playlist-row .sidebar-playlist-item {
+  flex: 1;
+  min-width: 0;
+  padding-right: 74px;
+}
+
+.sidebar-playlist-row .sidebar-sub-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar-playlist-row .sidebar-playlist-count,
+.sidebar-playlist-actions {
+  position: absolute;
+  right: 8px;
+}
+
+.sidebar-playlist-actions {
+  display: flex;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sidebar-playlist-row:hover .sidebar-playlist-actions,
+.sidebar-playlist-row:focus-within .sidebar-playlist-actions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.sidebar-playlist-row:hover .sidebar-playlist-count:has(+ .sidebar-playlist-actions),
+.sidebar-playlist-row:focus-within .sidebar-playlist-count:has(+ .sidebar-playlist-actions) {
+  visibility: hidden;
+}
+
+@media (hover: none) {
+  .sidebar-playlist-actions { opacity: 1; pointer-events: auto; }
+  .sidebar-playlist-count:has(+ .sidebar-playlist-actions) { visibility: hidden; }
+}

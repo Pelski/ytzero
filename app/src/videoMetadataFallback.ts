@@ -104,6 +104,7 @@ export function parseYtdlpVideoInfo(videoId: string, serialized: string): VideoI
   return {
     videoId: typeof raw.id === "string" && raw.id ? raw.id : videoId,
     title: typeof raw.title === "string" ? raw.title : "",
+    uploaderTitle: typeof raw.title === "string" ? raw.title : "",
     channelId: typeof raw.channel_id === "string"
       ? raw.channel_id
       : typeof raw.uploader_id === "string" && raw.uploader_id.startsWith("UC") ? raw.uploader_id : "",
@@ -116,6 +117,9 @@ export function parseYtdlpVideoInfo(videoId: string, serialized: string): VideoI
     publishedAt: ytdlpDate(raw.upload_date) ?? ytdlpDate(raw.release_date),
     duration: ytdlpDuration(raw),
     liveStatus: ytdlpLiveStatus(raw),
+    // yt-dlp does not expose playerResponse.playabilityStatus.playableInEmbed
+    // as an authoritative field; unknown must never be treated as forbidden.
+    embeddable: null,
   };
 }
 

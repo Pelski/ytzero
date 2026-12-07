@@ -22,7 +22,7 @@ export function normalizeChannelSyncMode(value: unknown): ChannelSyncMode {
 /**
  * What opening a channel page does on its own: nothing (the historical
  * behaviour), a quick pass over the channel's latest uploads, or the same deep
- * history scan as the manual sync button.
+ * history scan as the full-sync action in the channel's dropdown.
  */
 export const CHANNEL_OPEN_SYNC_MODES = ["off", "recent", "full"] as const;
 

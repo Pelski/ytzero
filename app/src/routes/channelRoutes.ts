@@ -21,6 +21,7 @@ import { ABOUT_DB_TTL, ageMs, PLAYLISTS_DB_TTL } from "../routeCache";
 import { registerChannelSyncRoutes, registerSingleChannelSyncRoute } from "./channelSyncRoutes";
 import { registerChannelPostRoutes } from "./channelPostRoutes";
 import { normalizePlaybackSpeed } from "../../../shared/playbackSpeeds";
+import { isLocalChannelId } from "../localChannels";
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
 type ApiContext = Context<ApiEnvironment>;
@@ -63,6 +64,7 @@ function serializeChannel(ch: any) {
 }
 
 async function channelSyncIsDisabled(channelId: string): Promise<boolean> {
+  if (isLocalChannelId(channelId)) return true;
   const row = await database.prepare("SELECT manual_status FROM channels WHERE channel_id=?").get(channelId) as { manual_status: string } | null;
   return Boolean(row && row.manual_status !== "active");
 }
@@ -71,8 +73,8 @@ api.get("/channels", async (c) => {
   const uid = currentUserId(c);
   const channels = await database.prepare(
     `SELECT ch.*, uc.added_at AS subscribed_at, uc.playback_speed, uc.caption_mode, uc.caption_language, uc.members_only_visibility, uc.shorts_feed_visibility,
-       (SELECT MAX(v.published_at) FROM videos v WHERE v.channel_id = ch.channel_id) AS latest_video_at,
-       (SELECT COUNT(*) FROM videos v WHERE v.channel_id = ch.channel_id) AS video_count
+       (SELECT MAX(v.published_at) FROM videos v WHERE v.channel_id = ch.channel_id AND v.is_private = 0 AND v.is_unavailable = 0) AS latest_video_at,
+       (SELECT COUNT(*) FROM videos v WHERE v.channel_id = ch.channel_id AND v.is_private = 0 AND v.is_unavailable = 0) AS video_count
      FROM channels ch
      JOIN user_channels uc ON uc.channel_id = ch.channel_id AND uc.user_id = ? AND uc.followed = 1
      WHERE ch.external = 0 ORDER BY COALESCE(ch.custom_title, ch.title) COLLATE NOCASE`
@@ -184,6 +186,50 @@ api.put("/channels/:id/status", async (c) => {
   return c.json({ ok: true, status });
 });
 
+api.post("/channels/tags/bulk", async (c) => {
+  const uid = currentUserId(c);
+  const body = await c.req.json().catch(() => ({})) as { channel_ids?: unknown; tag_ids?: unknown; operation?: unknown };
+  const { channel_ids: channelIds, tag_ids: tagIds, operation } = body;
+  if (!Array.isArray(channelIds) || channelIds.length < 1 || channelIds.length > 500
+    || channelIds.some((id) => typeof id !== "string" || !id || id.length > 128)
+    || new Set(channelIds).size !== channelIds.length
+    || !Array.isArray(tagIds) || tagIds.length < 1 || tagIds.length > 100
+    || tagIds.some((id) => !Number.isSafeInteger(id) || id < 1)
+    || new Set(tagIds).size !== tagIds.length
+    || (operation !== "add" && operation !== "remove")) {
+    return c.json({ error: "invalid bulk tag selection" }, 400);
+  }
+  const channelPlaceholders = channelIds.map(() => "?").join(",");
+  const tagPlaceholders = tagIds.map(() => "?").join(",");
+  const ownedChannels = await database.prepare(
+    `SELECT COUNT(*) AS count FROM user_channels uc JOIN channels ch ON ch.channel_id=uc.channel_id
+     WHERE uc.user_id=? AND uc.followed=1 AND ch.external=0 AND uc.channel_id IN (${channelPlaceholders})`
+  ).get(uid, ...channelIds) as { count: number };
+  const ownedTags = await database.prepare(
+    `SELECT COUNT(*) AS count FROM tags WHERE user_id=? AND id IN (${tagPlaceholders})`
+  ).get(uid, ...tagIds) as { count: number };
+  if (Number(ownedChannels.count) !== channelIds.length || Number(ownedTags.count) !== tagIds.length) {
+    return c.json({ error: "channels or tags not found in this profile" }, 404);
+  }
+  await database.transaction(async () => {
+    const add = database.prepare("INSERT OR IGNORE INTO channel_tags(channel_id,tag_id) VALUES(?,?)");
+    const propagate = database.prepare("INSERT OR IGNORE INTO video_tags(video_id,tag_id,source) SELECT video_id,?,'channel' FROM videos WHERE channel_id=?");
+    const remove = database.prepare("DELETE FROM channel_tags WHERE channel_id=? AND tag_id=?");
+    const unpropagate = database.prepare("DELETE FROM video_tags WHERE tag_id=? AND source='channel' AND video_id IN (SELECT video_id FROM videos WHERE channel_id=?)");
+    for (const channelId of channelIds) for (const tagId of tagIds) {
+      if (operation === "add") {
+        await add.run(channelId, tagId);
+        await propagate.run(tagId, channelId);
+      } else {
+        await remove.run(channelId, tagId);
+        await unpropagate.run(tagId, channelId);
+      }
+    }
+  })();
+  refreshDiscoveryInBackground(uid);
+  return c.json({ ok: true });
+});
+
 api.post("/channels/:id/tags", async (c) => {
   const uid = currentUserId(c);
   const { tag_id } = await c.req.json();
@@ -259,9 +305,9 @@ api.get("/channels/:id/about", async (c) => {
   // UI has loaded (NULL is_short counts as a regular video, matching the UI).
   const row = await database.prepare(`
     SELECT
-      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND COALESCE(is_short, 0) = 0 THEN 1 ELSE 0 END), 0) AS videos,
-      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND is_short = 1 THEN 1 ELSE 0 END), 0) AS shorts,
-      COALESCE(SUM(CASE WHEN is_unavailable = 0 AND (published_at IS NULL OR published_at = '') THEN 1 ELSE 0 END), 0) AS processing
+      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND COALESCE(is_short, 0) = 0 THEN 1 ELSE 0 END), 0) AS videos,
+      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND published_at IS NOT NULL AND published_at != '' AND is_short = 1 THEN 1 ELSE 0 END), 0) AS shorts,
+      COALESCE(SUM(CASE WHEN is_private = 0 AND is_unavailable = 0 AND (published_at IS NULL OR published_at = '') THEN 1 ELSE 0 END), 0) AS processing
     FROM videos WHERE channel_id = ?
   `).get(channelId) as { videos: number; shorts: number; processing: number };
   const counts = row;
@@ -576,7 +622,7 @@ api.get("/channels/recent", async (c) => {
   const uid = currentUserId(c);
   // Sidebar ordering is navigation, not the main feed. Keep it stable by using
   // the latest regular upload regardless of the Shorts feed policy.
-  const shortsFilter = "AND COALESCE(is_short, 0) = 0 AND COALESCE(is_unavailable, 0) = 0";
+  const shortsFilter = "AND COALESCE(is_short, 0) = 0 AND is_private = 0 AND is_unavailable = 0";
   const rows = await database.prepare(`
     SELECT c.channel_id, COALESCE(c.custom_title, c.title) AS title, c.thumbnail,
            (SELECT thumbnail FROM videos WHERE channel_id = c.channel_id ${shortsFilter} ORDER BY COALESCE(published_at, created_at) DESC LIMIT 1) AS latest_thumbnail,

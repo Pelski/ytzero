@@ -43,9 +43,10 @@ export class YtZeroApi {
     if (!uri) return EMPTY_IMAGE_SOURCE;
     const existing = this.imageSources.get(uri);
     if (existing) return existing;
+    const sameOrigin = new URL(uri).origin === new URL(this.instanceUrl).origin;
     const source = {
       uri,
-      ...(this.accessToken ? { headers: { Authorization: `Bearer ${this.accessToken}` } } : {}),
+      ...(sameOrigin && this.accessToken ? { headers: { Authorization: `Bearer ${this.accessToken}` } } : {}),
     };
     this.imageSources.set(uri, source);
     if (this.imageSources.size > IMAGE_SOURCE_CACHE_LIMIT) {

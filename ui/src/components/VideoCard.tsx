@@ -208,7 +208,7 @@ export function VideoCard({
   const [committedFeedback, setCommittedFeedback] = useState<CardFeedback | null>(null);
   const [loadedThumbnailSrc, setLoadedThumbnailSrc] = useState<string | null>(null);
   const [previewActive, setPreviewActive] = useState(false);
-  const canDownloadLocally = video.live_status !== "live" && video.live_status !== "upcoming";
+  const canDownloadLocally = video.local_source !== 1 && video.live_status !== "live" && video.live_status !== "upcoming";
   const publishedTime = formatTimeAgo(video.published_at, language);
   const foundTime = formatTimeAgo(video.found_at ? `${video.found_at.replace(" ", "T")}Z` : null, language);
   const cardRef = useRef<HTMLDivElement>(null);
@@ -264,7 +264,7 @@ export function VideoCard({
     const mode = readVideoCardPreviewMode();
     const downloaded = downloadStatus === "done";
     if (mode === "off" || (mode === "downloaded" && !downloaded) || selectable || readOnly || actionPreview
-      || processing || video.is_private === 1 || video.live_status === "live" || video.live_status === "upcoming") return;
+      || processing || video.local_source === 1 || video.is_private === 1 || video.live_status === "live" || video.live_status === "upcoming") return;
     previewTimerRef.current = window.setTimeout(() => {
       previewTimerRef.current = null;
       claimVideoCardPreview(stopPreview);
@@ -704,7 +704,7 @@ export function VideoCard({
             aria-label={displayTitle}
           >
               <span
-                className={`video-card-thumbnail-color${loadedThumbnailSrc === displayThumbnail ? " video-card-thumbnail-color--loaded" : ""}`}
+                className={`video-card-thumbnail-color${loadedThumbnailSrc !== null ? " video-card-thumbnail-color--loaded" : ""}`}
                 style={thumbnailColorStyle(video.video_id)}
                 onLoadCapture={(event) => {
                   if ((event.target as HTMLElement).classList.contains("video-thumbnail-image")) setLoadedThumbnailSrc(displayThumbnail);
@@ -712,6 +712,7 @@ export function VideoCard({
               >
                 <VideoThumbnail
                   src={displayThumbnail}
+                  fallbackSrc={deArrowBranding?.thumbnail && !showOriginalBranding ? video.thumbnail : undefined}
                   watched={watched}
                   progress={status !== "archived" || showWatchProgress
                     ? watchProgress(shownVideo.watch_position, shownVideo.watch_duration)
