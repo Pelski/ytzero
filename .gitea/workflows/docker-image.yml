@@ -11,7 +11,6 @@ on:
 
 env:
   IMAGE_NAME: ytzero
-  REGISTRY: ${{ vars.REGISTRY }}
 
 jobs:
   docker:
@@ -57,20 +56,39 @@ jobs:
             release_year="${version%%.*}"
           fi
 
+          # Only main (edge) and release tags publish images; any other ref
+          # would build an image without a single tag to push.
+          if [[ "${is_edge}" != "true" && "${is_release}" != "true" ]]; then
+            echo "Nothing to publish for ${GITHUB_REF:-unknown ref}. Run on main or a YYYY.MM.N tag." >&2
+            exit 1
+          fi
+
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "commit=${commit}" >> "${GITHUB_OUTPUT}"
-          echo "short_commit=${commit:0:7}" >> "${GITHUB_OUTPUT}"
           echo "is_release=${is_release}" >> "${GITHUB_OUTPUT}"
           echo "is_edge=${is_edge}" >> "${GITHUB_OUTPUT}"
           echo "release_year_month=${release_year_month}" >> "${GITHUB_OUTPUT}"
           echo "release_year=${release_year}" >> "${GITHUB_OUTPUT}"
 
-      - name: Verify registry is set
+      - name: Resolve the Gitea Packages image
+        id: registry
+        shell: bash
         run: |
-          if [ -z "${REGISTRY:-}" ]; then
-            echo "REGISTRY is not set. Define it as a Gitea Actions variable." >&2
-            exit 1
-          fi
+          set -euo pipefail
+          # Gitea Packages serves the container registry on the instance host
+          # and requires lowercase owner names in image references.
+          host="${GITHUB_SERVER_URL#*://}"
+          host="${host%%/*}"
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "host=${host}" >> "${GITHUB_OUTPUT}"
+          echo "image=${host}/${owner}/${IMAGE_NAME}" >> "${GITHUB_OUTPUT}"
+
+      - name: Log in to Gitea Packages
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ steps.registry.outputs.host }}
+          username: ${{ gitea.actor }}
+          password: ${{ secrets.REGISTRY_TOKEN }}
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -79,16 +97,15 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          # main → edge + sha-xxxx (bleeding edge)
-          # release YYYY.MM.N → YYYY.MM.N, YYYY.MM, YYYY, latest oraz sha-xxxx
+          images: ${{ steps.registry.outputs.image }}
+          # main → edge
+          # release YYYY.MM.N → YYYY.MM.N, YYYY.MM, YYYY, latest
           tags: |
             type=raw,value=edge,enable=${{ steps.build-version.outputs.is_edge == 'true' }}
             type=raw,value=${{ steps.build-version.outputs.version }},enable=${{ steps.build-version.outputs.is_release == 'true' }}
             type=raw,value=${{ steps.build-version.outputs.release_year_month }},enable=${{ steps.build-version.outputs.is_release == 'true' }}
             type=raw,value=${{ steps.build-version.outputs.release_year }},enable=${{ steps.build-version.outputs.is_release == 'true' }}
             type=raw,value=latest,enable=${{ steps.build-version.outputs.is_release == 'true' }}
-            type=raw,value=sha-${{ steps.build-version.outputs.short_commit }}
 
       - name: Build and push image
         uses: docker/build-push-action@v6
@@ -105,11 +122,12 @@ jobs:
       - name: Verify the published release image tags
         if: steps.build-version.outputs.is_release == 'true'
         run: |
-          docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.build-version.outputs.version }}"
-          docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.build-version.outputs.release_year_month }}"
-          docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.build-version.outputs.release_year }}"
-          docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.version }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.release_year_month }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:${{ steps.build-version.outputs.release_year }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:latest"
 
-      - name: Verify the published commit image tag
+      - name: Verify the published edge image tag
+        if: steps.build-version.outputs.is_edge == 'true'
         run: |
-          docker buildx imagetools inspect "${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:sha-${{ steps.build-version.outputs.short_commit }}"
+          docker buildx imagetools inspect "${{ steps.registry.outputs.image }}:edge"
