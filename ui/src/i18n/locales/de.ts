@@ -1,20 +1,32 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { featureMessages } from "./featureMessages";
-import { surfaceMessages } from "./surfaceMessages";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { feedBuilderMessages } from "./feedBuilder";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceDe } from "./features/surface/de";
+import { publicSharingDe } from "./features/publicSharing/de";
+import { localChannelsDe } from "./features/localChannels/de";
+import { feedDayDividersDe } from "./features/feedDayDividers/de";
+import { scheduledProgressDe } from "./features/scheduledProgress/de";
+import { commentsLimitDe } from "./features/commentsLimit/de";
+import { clusterDe } from "./features/cluster/de";
+import { notificationsDe } from "./features/notifications/de";
+import { tvPairingDe } from "./features/tvPairing/de";
+import { remoteNavigationDe } from "./features/remoteNavigation/de";
+import { feedBuilderDe } from "./features/feedBuilder/de";
+import { watchTogetherDe } from "./features/watchTogether/de";
+import { channelSyncDe } from "./features/channelSync/de";
+import { keyboardShortcutsDe } from "./features/keyboardShortcuts/de";
 export const de: Locale = {
   messages: {
-    ...surfaceMessages.de,
-    ...clusterMessages.de,
-    ...notificationMessages.de,
-    ...tvPairingMessages.de,
-    ...remoteNavigationMessages.de,
-    ...feedBuilderMessages.de,
+    ...surfaceDe,
+    ...publicSharingDe,
+    ...localChannelsDe,
+    ...feedDayDividersDe,
+    ...scheduledProgressDe,
+    ...commentsLimitDe,
+    ...clusterDe,
+    ...notificationsDe,
+    ...tvPairingDe,
+    ...remoteNavigationDe,
+    ...feedBuilderDe,
     navToday: "Start",
     navSocial: "Social",
     navDiscovery: "Entdecken",
@@ -120,7 +132,9 @@ export const de: Locale = {
     socialSettingsHowHint: "Profile dieser Installation können Videos aus der Bibliothek teilen, mit beliebigen Emojis reagieren, sie in lokal gelikten Kommentaren besprechen und Profile mit @Benutzername erwähnen. Administrative Einstellungen gelten für alle, Benachrichtigungen nur für dein Profil.",
     socialResetHint: "Setzt die Standardwerte zurück und entfernt dauerhaft alle Social-Beiträge, Kommentare, Reaktionen, Likes und Erwähnungen.",
     socialResetConfirm: "Social zurücksetzen und alle geteilten Beiträge, Kommentare, Reaktionen, Kommentar-Likes und Erwähnungen aller Profile dauerhaft löschen?",
-    ...featureMessages.de,
+    ...watchTogetherDe,
+    ...channelSyncDe,
+    ...keyboardShortcutsDe,
     insightsEyebrow: "Einblicke ins Sehverhalten",
     insightsTitle: "Puls",
     insightsView: "Ansicht",

@@ -1,10 +1,12 @@
+import { lazy, Suspense } from "react";
 import AppBootstrap from "./app-shell/AppBootstrap";
 import RemoteNavigation from "./app-shell/RemoteNavigation";
 import AppShell from "./app-shell/AppShell";
 import LoginPage from "./pages/LoginPage";
-import PublicSharePage from "./pages/PublicSharePage";
 import { isPublicSharePath } from "./publicSharePath";
 import { useAuthBootstrap } from "./useAuthBootstrap";
+
+const PublicSharePage = lazy(() => import("./pages/PublicSharePage"));
 
 function AuthenticatedApp() {
   const auth = useAuthBootstrap();
@@ -17,6 +19,8 @@ function AuthenticatedApp() {
 export default function App() {
   return <>
     <RemoteNavigation />
-    {isPublicSharePath(window.location.pathname) ? <PublicSharePage /> : <AuthenticatedApp />}
+    {isPublicSharePath(window.location.pathname)
+      ? <Suspense fallback={<AppBootstrap />}><PublicSharePage /></Suspense>
+      : <AuthenticatedApp />}
   </>;
 }

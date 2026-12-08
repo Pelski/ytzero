@@ -1,5 +1,5 @@
 import { apiFetch } from "./apiTransport";
-import { http, sharedGet } from "./apiHttp";
+import { http, pageGet, sharedGet } from "./apiHttp";
 import { devicePairingApi } from "./devicePairingApi";
 import type { EmojiSkinTone } from "./emojiSkinTone";
 import { createSocialWatchPartyApi } from "./socialWatchPartyApi";
@@ -194,7 +194,7 @@ export const api = {
   youtubeSearch: (q: string) => http<{ results: SearchResult[]; channels: ChannelSearchResult[]; restricted?: boolean }>(`/search/youtube?q=${encodeURIComponent(q)}`),
   searchSuggestions: (q: string, signal?: AbortSignal) =>
     http<SearchSuggestionsResponse>(`/search/suggest?q=${encodeURIComponent(q)}`, { signal }),
-  plugins: () => sharedGet<{ plugins: PluginManifest[] }>("plugins", "/plugins"),
+  plugins: (options?: { fresh?: boolean }) => pageGet<{ plugins: PluginManifest[] }>("plugins", "/plugins", options),
   updatePlugin: (id: string, enabled: boolean) =>
     http<{ plugins: PluginManifest[] }>(`/plugins/${id}`, { method: "PUT", body: JSON.stringify({ enabled }) }),
   pluginSettings: (id: string) =>
@@ -424,8 +424,8 @@ export const api = {
     http<{ rule: FilterRule }>(`/filter-rules/${id}`, { method: "PATCH", body: JSON.stringify(patch) }),
   removeFilterRule: (id: number) => http(`/filter-rules/${id}`, { method: "DELETE" }),
   refresh: () => http<{ channels: number; added: number; errors: string[] }>("/refresh", { method: "POST" }),
-  settings: () => sharedGet<{ settings: AppSettings; settings_meta: { timezone_locked: boolean } }>("settings", "/settings"),
-  bootstrapSettings: () => sharedGet<{ settings: AppSettings; settings_meta: { timezone_locked: boolean } }>("bootstrap-settings", "/settings", { suppressAuthenticationNavigation: true }),
+  settings: (options?: { fresh?: boolean }) => pageGet<{ settings: AppSettings; settings_meta: { timezone_locked: boolean } }>("settings", "/settings", options),
+  bootstrapSettings: (options?: { fresh?: boolean }) => pageGet<{ settings: AppSettings; settings_meta: { timezone_locked: boolean } }>("settings", "/settings", { ...options, suppressAuthenticationNavigation: true }),
   updateSettings: (s: Partial<AppSettings>) =>
     http("/settings", { method: "PUT", body: JSON.stringify(s) }),
   childLock: () => sharedGet<{ child_lock: ChildLockStatus }>("child-lock", "/child-lock"),
@@ -559,7 +559,7 @@ export const api = {
   resetProfilePin: (id: number) => http<{ profile: Profile }>(`/profiles/${id}/reset-pin`, { method: "POST" }),
 
   // ---------- child profiles (time limits & requests) ----------
-  childStatus: () => sharedGet<ChildStatus>("child-status", "/child/status"),
+  childStatus: (options?: { fresh?: boolean }) => pageGet<ChildStatus>("child-status", "/child/status", options),
   childNowWatching: () => http<{ watching: ChildNowWatching[] }>("/child/now-watching"),
   stopChildWatching: (userId: number) =>
     http<{ ok: boolean }>(`/child/now-watching/${userId}/stop`, { method: "POST" }),
@@ -579,7 +579,7 @@ export const api = {
   config: () => sharedGet<{ app_url: string }>("config", "/config"),
   // ---------- authentication ----------
   ...devicePairingApi,
-  authStatus: () => sharedGet<AuthStatus>("auth-status", "/auth/status"),
+  authStatus: (options?: { fresh?: boolean }) => pageGet<AuthStatus>("auth-status", "/auth/status", options),
   passwordLogin: (username: string, password: string) =>
     http<{ ok: true; active_id?: number }>("/auth/password/login", { method: "POST", body: JSON.stringify({ username, password }) }),
   passkeyLoginOptions: () => http<{ options: any; flowId: string }>("/auth/passkey/login/options", { method: "POST", body: "{}" }),

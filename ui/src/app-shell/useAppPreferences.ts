@@ -25,8 +25,8 @@ export function useAppPreferences() {
   const [permissionsReady, setPermissionsReady] = useState(false);
   const removingLegacyFeedSortRef = useRef(false);
 
-  const loadSettings = useCallback(() => {
-    api.settings().then((result) => {
+  const loadSettings = useCallback((fresh = false) => {
+    api.settings({ fresh }).then((result) => {
       const settings = result.settings;
       setAppSettings(settings);
       setAppName(settings.app_name || "YT Zero");
@@ -52,7 +52,7 @@ export function useAppPreferences() {
   const feedSort: "published" | "arrival" = appSettings?.feed_sort === "arrival" ? "arrival" : "published";
   const changeFeedSort = useCallback((next: "published" | "arrival") => {
     setAppSettings((current) => current ? { ...current, feed_sort: next } : current);
-    queueSettingWrite("feed_sort", { feed_sort: next }, { onError: loadSettings });
+    queueSettingWrite("feed_sort", { feed_sort: next }, { onError: () => loadSettings(true) });
     if (location.pathname === "/" && new URLSearchParams(location.search).has("sort")) {
       removingLegacyFeedSortRef.current = true;
       const params = new URLSearchParams(location.search);
@@ -75,7 +75,7 @@ export function useAppPreferences() {
     if (feedSort !== "arrival") changeFeedSort("arrival");
   }, [location.pathname, location.search, appSettings, feedSort, changeFeedSort]);
 
-  useEffect(loadSettings, [loadSettings]);
+  useEffect(() => loadSettings(), [loadSettings]);
   useEffect(() => {
     api.profilePermissions()
       .then((result) => setProfilePermissions(result.permissions))
@@ -85,7 +85,7 @@ export function useAppPreferences() {
   useEffect(() => {
     const events = ["app-name-changed", "sidebar-nav-changed", "watched-style-changed", "video-card-size-changed", "feed-visibility-settings-changed",
       "video-card-actions-changed", "player-settings-changed", "child-watching-settings-changed", "top-channels-changed", "shorts-settings-changed"];
-    const unsubscribes = events.map((event) => subscribe(event, loadSettings));
+    const unsubscribes = events.map((event) => subscribe(event, () => loadSettings(true)));
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, [loadSettings]);
 

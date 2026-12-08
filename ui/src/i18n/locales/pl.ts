@@ -1,20 +1,32 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { featureMessages } from "./featureMessages";
-import { surfaceMessages } from "./surfaceMessages";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { feedBuilderMessages } from "./feedBuilder";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfacePl } from "./features/surface/pl";
+import { publicSharingPl } from "./features/publicSharing/pl";
+import { localChannelsPl } from "./features/localChannels/pl";
+import { feedDayDividersPl } from "./features/feedDayDividers/pl";
+import { scheduledProgressPl } from "./features/scheduledProgress/pl";
+import { commentsLimitPl } from "./features/commentsLimit/pl";
+import { clusterPl } from "./features/cluster/pl";
+import { notificationsPl } from "./features/notifications/pl";
+import { tvPairingPl } from "./features/tvPairing/pl";
+import { remoteNavigationPl } from "./features/remoteNavigation/pl";
+import { feedBuilderPl } from "./features/feedBuilder/pl";
+import { watchTogetherPl } from "./features/watchTogether/pl";
+import { channelSyncPl } from "./features/channelSync/pl";
+import { keyboardShortcutsPl } from "./features/keyboardShortcuts/pl";
 export const pl: Locale = {
   messages: {
-    ...surfaceMessages.pl,
-    ...clusterMessages.pl,
-    ...notificationMessages.pl,
-    ...tvPairingMessages.pl,
-    ...remoteNavigationMessages.pl,
-    ...feedBuilderMessages.pl,
+    ...surfacePl,
+    ...publicSharingPl,
+    ...localChannelsPl,
+    ...feedDayDividersPl,
+    ...scheduledProgressPl,
+    ...commentsLimitPl,
+    ...clusterPl,
+    ...notificationsPl,
+    ...tvPairingPl,
+    ...remoteNavigationPl,
+    ...feedBuilderPl,
     navToday: "Główna",
     navSocial: "Social",
     navDiscovery: "Odkrywanie",
@@ -120,7 +132,9 @@ export const pl: Locale = {
     socialSettingsHowHint: "Profile w tej instalacji mogą udostępniać filmy z biblioteki, dodawać dowolne reakcje emoji, rozmawiać w komentarzach z lokalnymi polubieniami i oznaczać profile przez @nazwa. Ustawienia administracyjne dotyczą wszystkich, a powiadomienia tylko Twojego profilu.",
     socialResetHint: "Przywraca wartości domyślne i trwale usuwa wszystkie posty, komentarze, reakcje, polubienia i oznaczenia Social.",
     socialResetConfirm: "Zresetować Social i trwale usunąć wszystkie udostępnione posty, komentarze, reakcje, polubienia komentarzy i oznaczenia wszystkich profili?",
-    ...featureMessages.pl,
+    ...watchTogetherPl,
+    ...channelSyncPl,
+    ...keyboardShortcutsPl,
     insightsEyebrow: "Wnioski z oglądania",
     insightsTitle: "Puls",
     insightsView: "Widok",

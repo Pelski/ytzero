@@ -37,7 +37,7 @@ export function useProfileSession() {
   useEffect(() => {
     if (!childStatus?.is_child) return;
     if (incognito) changeIncognito(false);
-    const load = () => { api.childStatus().then(setChildStatus).catch(() => {}); };
+    const load = () => { api.childStatus({ fresh: true }).then(setChildStatus).catch(() => {}); };
     return subscribeServerEvent("child-status", load);
   }, [childStatus?.is_child, incognito, changeIncognito]);
 

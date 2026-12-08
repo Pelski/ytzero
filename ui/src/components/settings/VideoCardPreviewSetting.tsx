@@ -14,7 +14,7 @@ export function VideoCardPreviewSetting({ showToast }: { showToast: (message: st
     scheduleSettingWrite("video_card_preview", { video_card_preview: next }, {
       onSaved: () => showToast(t("displaySettingsSaved")),
       onError: async (error) => {
-        const saved = await api.settings().then((result) => parseVideoCardPreviewMode(result.settings.video_card_preview)).catch(() => value);
+        const saved = await api.settings({ fresh: true }).then((result) => parseVideoCardPreviewMode(result.settings.video_card_preview)).catch(() => value);
         setValue(saved);
         applyVideoCardPreviewMode(saved);
         showToast(error instanceof Error ? error.message : t("error"));

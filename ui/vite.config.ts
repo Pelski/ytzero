@@ -9,12 +9,6 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes("node_modules/react") || id.includes("node_modules/scheduler")) return "react";
           if (id.includes("node_modules/lucide-react")) return "lucide";
-          if (id.endsWith("/src/pages/useSettingsPageController.tsx")) return "settings-controller";
-          if (id.endsWith("/src/components/settings/SettingsDisplayView.tsx")) return "settings-display";
-          if (id.endsWith("/src/components/settings/SettingsEditors.tsx")) return "settings-editors";
-          if (id.endsWith("/src/components/settings/ProfileSettings.tsx")) return "settings-profiles";
-          if (id.endsWith("/src/pages/useWatchPageController.tsx")) return "watch-controller";
-          if (id.includes("/src/components/watch/") || id.endsWith("/src/components/LocalPlayer.tsx") || id.endsWith("/src/components/useVideoHlsSource.ts")) return "watch-player";
         },
       },
     },

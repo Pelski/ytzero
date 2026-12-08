@@ -1,20 +1,30 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceJa } from "./features/surface/ja";
+import { publicSharingJa } from "./features/publicSharing/ja";
+import { localChannelsJa } from "./features/localChannels/ja";
+import { feedDayDividersJa } from "./features/feedDayDividers/ja";
+import { scheduledProgressJa } from "./features/scheduledProgress/ja";
+import { commentsLimitJa } from "./features/commentsLimit/ja";
+import { feedBuilderJa } from "./features/feedBuilder/ja";
+import { clusterJa } from "./features/cluster/ja";
+import { notificationsJa } from "./features/notifications/ja";
+import { tvPairingJa } from "./features/tvPairing/ja";
+import { remoteNavigationJa } from "./features/remoteNavigation/ja";
 
 export const ja: Locale = {
   messages: {
-    ...surfaceMessages.ja,
-    ...feedBuilderMessages.ja,
-    ...clusterMessages.ja,
-    ...notificationMessages.ja,
-    ...tvPairingMessages.ja,
-    ...remoteNavigationMessages.ja,
+    ...surfaceJa,
+    ...publicSharingJa,
+    ...localChannelsJa,
+    ...feedDayDividersJa,
+    ...scheduledProgressJa,
+    ...commentsLimitJa,
+    ...feedBuilderJa,
+    ...clusterJa,
+    ...notificationsJa,
+    ...tvPairingJa,
+    ...remoteNavigationJa,
     "navToday": "メインページ",
     "navSocial": "社会招聘",
     "navDiscovery": "ディスカバリー",

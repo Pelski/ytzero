@@ -1,20 +1,30 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfacePtBr } from "./features/surface/pt-BR";
+import { publicSharingPtBr } from "./features/publicSharing/pt-BR";
+import { localChannelsPtBr } from "./features/localChannels/pt-BR";
+import { feedDayDividersPtBr } from "./features/feedDayDividers/pt-BR";
+import { scheduledProgressPtBr } from "./features/scheduledProgress/pt-BR";
+import { commentsLimitPtBr } from "./features/commentsLimit/pt-BR";
+import { feedBuilderPtBr } from "./features/feedBuilder/pt-BR";
+import { clusterPtBr } from "./features/cluster/pt-BR";
+import { notificationsPtBr } from "./features/notifications/pt-BR";
+import { tvPairingPtBr } from "./features/tvPairing/pt-BR";
+import { remoteNavigationPtBr } from "./features/remoteNavigation/pt-BR";
 
 export const ptBR: Locale = {
   messages: {
-    ...surfaceMessages["pt-BR"],
-    ...feedBuilderMessages["pt-BR"],
-    ...clusterMessages["pt-BR"],
-    ...notificationMessages["pt-BR"],
-    ...tvPairingMessages["pt-BR"],
-    ...remoteNavigationMessages["pt-BR"],
+    ...surfacePtBr,
+    ...publicSharingPtBr,
+    ...localChannelsPtBr,
+    ...feedDayDividersPtBr,
+    ...scheduledProgressPtBr,
+    ...commentsLimitPtBr,
+    ...feedBuilderPtBr,
+    ...clusterPtBr,
+    ...notificationsPtBr,
+    ...tvPairingPtBr,
+    ...remoteNavigationPtBr,
     "navToday": "Principal",
     "navSocial": "Social",
     "navDiscovery": "Descoberta",

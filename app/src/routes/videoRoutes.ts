@@ -113,8 +113,10 @@ api.post("/discovery/recommendations/:id/dismiss", async (c) => {
 api.get("/live", async (c) => {
   const uid = currentUserId(c);
   if (childHidesLive(uid)) return c.json({ videos: [] });
+  // The subquery pins the scan to the handful of live/upcoming rows (idx_videos_live_status);
+  // filtering v.live_status directly let the planner walk every followed channel's uploads.
   const rows = await database
-    .prepare(`${videoSelect(uid)} WHERE v.live_status IN ('live','upcoming') AND COALESCE(uv.status, 'inbox') = 'inbox' AND v.is_private = 0 AND v.is_unavailable = 0 AND ${followedExists(uid)} ORDER BY v.live_status = 'live' DESC, v.published_at DESC`)
+    .prepare(`${videoSelect(uid)} WHERE v.video_id IN (SELECT lv.video_id FROM videos lv WHERE lv.live_status IN ('live','upcoming')) AND COALESCE(uv.status, 'inbox') = 'inbox' AND v.is_private = 0 AND v.is_unavailable = 0 AND ${followedExists(uid)} ORDER BY v.live_status = 'live' DESC, v.published_at DESC, v.video_id DESC`)
     .all() as VideoRow[];
   return c.json({ videos: await attachTags(uid, rows) });
 });
@@ -446,8 +448,13 @@ api.get("/videos/:id", async (c) => {
   };
 
   const need = () => RELATED_TARGET - related.length;
+  // Every stage requires a publication date, so COALESCE(published_at, created_at) is just
+  // published_at here. Ordering by the indexed column lets SQLite walk idx_videos_feed_order /
+  // idx_videos_channel_published and stop at the first matches instead of sorting the library.
+  const relatedOrder = "ORDER BY v.published_at DESC, v.video_id DESC";
 
-  // Step 1 — same tags (own + channel-inherited), non-archived, most recent
+  // Step 1 — same tags (own + channel-inherited), non-archived, most recent. Another video
+  // sharing a tag can only come from here, so no later stage repeats this search.
   if (tagRows.length > 0) {
     const tagIds = tagRows.map((t) => t.tag_id);
     const ph = tagIds.map(() => "?").join(",");
@@ -455,7 +462,7 @@ api.get("/videos/:id", async (c) => {
       `${videoSelect(uid)} WHERE v.video_id != ? AND v.published_at IS NOT NULL AND v.published_at != '' AND COALESCE(uv.status, 'inbox') != 'archived' AND COALESCE(uv.watched, 0) != 1 AND COALESCE(v.is_short, 0) = 0 AND v.is_private = 0 AND COALESCE(v.is_unavailable, 0) = 0 AND ${ownedByProfile}
        AND (EXISTS (SELECT 1 FROM video_tags vt WHERE vt.video_id = v.video_id AND vt.tag_id IN (${ph}))
          OR EXISTS (SELECT 1 FROM channel_tags ct WHERE ct.channel_id = v.channel_id AND ct.tag_id IN (${ph})))
-       ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT ?`
+       ${relatedOrder} LIMIT ?`
     ).all(row.video_id, ...tagIds, ...tagIds, RELATED_TARGET) as VideoRow[]);
   }
 
@@ -464,29 +471,16 @@ api.get("/videos/:id", async (c) => {
     const seenPh = [...seen].map(() => "?").join(",");
     fill(await database.prepare(
       `${videoSelect(uid)} WHERE v.channel_id = ? AND v.video_id NOT IN (${seenPh}) AND v.published_at IS NOT NULL AND v.published_at != '' AND COALESCE(uv.status, 'inbox') != 'archived' AND COALESCE(uv.watched, 0) != 1 AND COALESCE(v.is_short, 0) = 0 AND v.is_private = 0 AND COALESCE(v.is_unavailable, 0) = 0${row.external === 1 ? "" : ` AND ${ownedByProfile}`}
-       ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT ?`
+       ${relatedOrder} LIMIT ?`
     ).all(row.channel_id, ...seen, need()) as VideoRow[]);
   }
 
-  // Step 3 — other channels with any shared tag, fill what's missing
-  if (need() > 0 && tagRows.length > 0) {
-    const tagIds = tagRows.map((t) => t.tag_id);
-    const ph = tagIds.map(() => "?").join(",");
-    const seenPh = [...seen].map(() => "?").join(",");
-    fill(await database.prepare(
-      `${videoSelect(uid)} WHERE v.video_id NOT IN (${seenPh}) AND v.published_at IS NOT NULL AND v.published_at != '' AND COALESCE(uv.status, 'inbox') != 'archived' AND COALESCE(uv.watched, 0) != 1 AND COALESCE(v.is_short, 0) = 0 AND v.is_private = 0 AND COALESCE(v.is_unavailable, 0) = 0 AND ${ownedByProfile}
-       AND (EXISTS (SELECT 1 FROM video_tags vt WHERE vt.video_id = v.video_id AND vt.tag_id IN (${ph}))
-         OR EXISTS (SELECT 1 FROM channel_tags ct WHERE ct.channel_id = v.channel_id AND ct.tag_id IN (${ph})))
-       ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT ?`
-    ).all(...seen, ...tagIds, ...tagIds, need()) as VideoRow[]);
-  }
-
-  // Step 4 — any recent non-archived non-short inbox/queued videos
+  // Step 3 — any recent non-archived non-short inbox/queued videos
   if (need() > 0) {
     const seenPh = [...seen].map(() => "?").join(",");
     fill(await database.prepare(
       `${videoSelect(uid)} WHERE v.video_id NOT IN (${seenPh}) AND v.published_at IS NOT NULL AND v.published_at != '' AND COALESCE(uv.status, 'inbox') != 'archived' AND COALESCE(uv.watched, 0) != 1 AND COALESCE(v.is_short, 0) = 0 AND v.is_private = 0 AND COALESCE(v.is_unavailable, 0) = 0 AND ${ownedByProfile}
-       ORDER BY COALESCE(v.published_at, v.created_at) DESC LIMIT ?`
+       ${relatedOrder} LIMIT ?`
     ).all(...seen, need()) as VideoRow[]);
   }
 

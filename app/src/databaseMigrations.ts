@@ -610,6 +610,32 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "add-column", table: "download_rules", column: "max_duration_seconds", definition: "INTEGER NOT NULL DEFAULT 0" },
     ],
   },
+  {
+    // Indexes for request paths measured on a production-sized library: tag counts and
+    // tag-related videos, live lookups, and per-channel visible counts each scanned whole tables.
+    // idx_videos_channel_visible lives only here: is_private/is_unavailable are added after the
+    // canonical schema creates the videos table.
+    version: 122,
+    name: "read-path-indexes",
+    schemaHashes: {
+      "app/src/schema.sql": "b2f82fccca47d83b0c2b676f16ddb91b0f867ccbe8edb623d47fa5f8a71a3e60",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_video_tags_tag ON video_tags(tag_id, video_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_channel_tags_tag ON channel_tags(tag_id, channel_id)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_live_status ON videos(live_status)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {

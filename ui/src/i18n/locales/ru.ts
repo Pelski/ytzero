@@ -1,20 +1,30 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceRu } from "./features/surface/ru";
+import { publicSharingRu } from "./features/publicSharing/ru";
+import { localChannelsRu } from "./features/localChannels/ru";
+import { feedDayDividersRu } from "./features/feedDayDividers/ru";
+import { scheduledProgressRu } from "./features/scheduledProgress/ru";
+import { commentsLimitRu } from "./features/commentsLimit/ru";
+import { feedBuilderRu } from "./features/feedBuilder/ru";
+import { clusterRu } from "./features/cluster/ru";
+import { notificationsRu } from "./features/notifications/ru";
+import { tvPairingRu } from "./features/tvPairing/ru";
+import { remoteNavigationRu } from "./features/remoteNavigation/ru";
 
 export const ru: Locale = {
   messages: {
-    ...surfaceMessages.ru,
-    ...feedBuilderMessages.ru,
-    ...clusterMessages.ru,
-    ...notificationMessages.ru,
-    ...tvPairingMessages.ru,
-    ...remoteNavigationMessages.ru,
+    ...surfaceRu,
+    ...publicSharingRu,
+    ...localChannelsRu,
+    ...feedDayDividersRu,
+    ...scheduledProgressRu,
+    ...commentsLimitRu,
+    ...feedBuilderRu,
+    ...clusterRu,
+    ...notificationsRu,
+    ...tvPairingRu,
+    ...remoteNavigationRu,
     "navToday": "Главная",
     "navSocial": "Общение",
     "navDiscovery": "Открытия",

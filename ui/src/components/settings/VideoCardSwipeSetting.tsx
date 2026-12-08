@@ -26,7 +26,7 @@ export function VideoCardSwipeSetting({ showToast }: { showToast: (message: stri
     scheduleSettingWrite("video_card_swipe_devices", { video_card_swipe_devices: serialized }, {
       onSaved: () => showToast(t("displaySettingsSaved")),
       onError: async (error) => {
-        const saved = await api.settings().then((result) => parseVideoCardSwipeConfig(result.settings.video_card_swipe_devices).devices).catch(() => value);
+        const saved = await api.settings({ fresh: true }).then((result) => parseVideoCardSwipeConfig(result.settings.video_card_swipe_devices).devices).catch(() => value);
         setValue(saved);
         applyVideoCardSwipeConfig(serializeVideoCardSwipeConfig({ version: 1, devices: saved }));
         showToast(error instanceof Error ? error.message : t("error"));

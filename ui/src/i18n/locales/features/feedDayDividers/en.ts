@@ -1,0 +1,15 @@
+export const feedDayDividersEn = {
+  feedDayDividers: "Day dividers in feed",
+  feedDayDividersHint: "Splits the feed by day for the past week (publication date, or first-seen date when sorted by arrival). Older videos go under Earlier.",
+  feedDayToday: "Today",
+  feedDayYesterday: "Yesterday",
+  feedDayBeforeYesterday: "Day before yesterday",
+  feedDayWeekday0: "Sunday",
+  feedDayWeekday1: "Monday",
+  feedDayWeekday2: "Tuesday",
+  feedDayWeekday3: "Wednesday",
+  feedDayWeekday4: "Thursday",
+  feedDayWeekday5: "Friday",
+  feedDayWeekday6: "Saturday",
+  feedDayEarlier: "Earlier",
+};

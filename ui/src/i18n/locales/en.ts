@@ -1,20 +1,32 @@
 import { localeFormats } from "../localeFormats";
-import { featureMessages } from "./featureMessages";
-import { surfaceMessages } from "./surfaceMessages";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { feedBuilderMessages } from "./feedBuilder";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceEn } from "./features/surface/en";
+import { publicSharingEn } from "./features/publicSharing/en";
+import { localChannelsEn } from "./features/localChannels/en";
+import { feedDayDividersEn } from "./features/feedDayDividers/en";
+import { scheduledProgressEn } from "./features/scheduledProgress/en";
+import { commentsLimitEn } from "./features/commentsLimit/en";
+import { clusterEn } from "./features/cluster/en";
+import { notificationsEn } from "./features/notifications/en";
+import { tvPairingEn } from "./features/tvPairing/en";
+import { remoteNavigationEn } from "./features/remoteNavigation/en";
+import { feedBuilderEn } from "./features/feedBuilder/en";
+import { watchTogetherEn } from "./features/watchTogether/en";
+import { channelSyncEn } from "./features/channelSync/en";
+import { keyboardShortcutsEn } from "./features/keyboardShortcuts/en";
 // English defines the message keys; `pl` and `de` are type-checked against them.
 export const en = {
   messages: {
-    ...surfaceMessages.en,
-    ...clusterMessages.en,
-    ...notificationMessages.en,
-    ...tvPairingMessages.en,
-    ...remoteNavigationMessages.en,
-    ...feedBuilderMessages.en,
+    ...surfaceEn,
+    ...publicSharingEn,
+    ...localChannelsEn,
+    ...feedDayDividersEn,
+    ...scheduledProgressEn,
+    ...commentsLimitEn,
+    ...clusterEn,
+    ...notificationsEn,
+    ...tvPairingEn,
+    ...remoteNavigationEn,
+    ...feedBuilderEn,
     navToday: "Main",
     navSocial: "Social",
     navDiscovery: "Discovery",
@@ -120,7 +132,9 @@ export const en = {
     socialSettingsHowHint: "Profiles on this installation can share library videos, add any emoji reaction, discuss them with locally liked comments, and mention profiles by typing @username. Administrative controls apply to everyone; notification preferences apply only to your profile.",
     socialResetHint: "Restore defaults and permanently remove all Social posts, comments, reactions, likes and mentions.",
     socialResetConfirm: "Reset Social and permanently delete every shared post, comment, reaction, comment like and mention for all profiles?",
-    ...featureMessages.en,
+    ...watchTogetherEn,
+    ...channelSyncEn,
+    ...keyboardShortcutsEn,
     insightsEyebrow: "Viewing insights",
     insightsTitle: "Pulse",
     insightsView: "View",

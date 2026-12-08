@@ -1,20 +1,30 @@
 import { localeFormats } from "../localeFormats";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceEs } from "./features/surface/es";
+import { publicSharingEs } from "./features/publicSharing/es";
+import { localChannelsEs } from "./features/localChannels/es";
+import { feedDayDividersEs } from "./features/feedDayDividers/es";
+import { scheduledProgressEs } from "./features/scheduledProgress/es";
+import { commentsLimitEs } from "./features/commentsLimit/es";
+import { feedBuilderEs } from "./features/feedBuilder/es";
+import { clusterEs } from "./features/cluster/es";
+import { notificationsEs } from "./features/notifications/es";
+import { tvPairingEs } from "./features/tvPairing/es";
+import { remoteNavigationEs } from "./features/remoteNavigation/es";
 import type { Locale } from "../types";
 
 export const es: Locale = {
   messages: {
-    ...surfaceMessages.es,
-    ...feedBuilderMessages.es,
-    ...clusterMessages.es,
-    ...notificationMessages.es,
-    ...tvPairingMessages.es,
-    ...remoteNavigationMessages.es,
+    ...surfaceEs,
+    ...publicSharingEs,
+    ...localChannelsEs,
+    ...feedDayDividersEs,
+    ...scheduledProgressEs,
+    ...commentsLimitEs,
+    ...feedBuilderEs,
+    ...clusterEs,
+    ...notificationsEs,
+    ...tvPairingEs,
+    ...remoteNavigationEs,
     navToday: "Inicio",
     navSocial: "Social",
     navDiscovery: "Descubrir",

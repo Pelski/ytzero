@@ -110,9 +110,9 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>(() => publicShare ? browserLanguage() : normalizeLanguage(localStorage.getItem(LANGUAGE_KEY)));
   const [timeZone, setTimeZoneState] = useState(DEFAULT_TIME_ZONE);
 
-  const loadAppSettings = useCallback(() => {
+  const loadAppSettings = useCallback((fresh = false) => {
     return api
-      .bootstrapSettings()
+      .bootstrapSettings({ fresh })
       .then(async (r) => {
         const next = normalizeLanguage(r.settings.language);
         await loadLocale(next);
@@ -152,7 +152,7 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     void loadAppSettings();
-    return subscribe("app-settings-changed", () => { void loadAppSettings(); });
+    return subscribe("app-settings-changed", () => { void loadAppSettings(true); });
   }, [loadAppSettings, publicShare]);
 
   useEffect(() => {

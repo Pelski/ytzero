@@ -25,11 +25,23 @@ demand. An unknown stored language code is normalized to English.
 
 English in `ui/src/i18n/locales/en.ts` defines the message-key contract. Each
 supported language has a matching, complete module in `ui/src/i18n/locales/`.
-Feature groups shared by several locale modules are composed through
-`ui/src/i18n/locales/featureMessages.ts`. Messages used by downloads,
-automation, database, plugins, and backup/restore are collected in
-`ui/src/i18n/locales/surfaceMessages.ts`; screens still consume them only
-through `useI18n().t(...)`. Locale-specific plural forms and time units live in
+Only English is part of the initial bundle; every other locale module is a lazy
+chunk, so a language's strings must be reachable **only** from its own locale
+module. Never create a module that holds several languages' strings and is
+imported by more than one locale module: the bundler would ship every language
+to every user.
+
+Messages shared by a feature live in
+`ui/src/i18n/locales/features/<feature>/<language>.ts`, one module per
+language (`en.ts`, `pl.ts`, `pt-BR.ts`, ...). `<feature>/en.ts` exports
+`<feature>En` and defines that feature's keys; every other language exports
+`<feature><Lang>: Record<keyof typeof <feature>En, string>`, so a missing or
+unknown key fails the type check. Each locale module spreads its feature modules
+into `messages` (`...clusterPl`, `...notificationsPl`, and so on). Downloads,
+automation, database, plugins and backup/restore copy is the `surface` feature;
+screens still consume everything only through `useI18n().t(...)`. To add a
+feature catalogue, create the nine language files and spread them in the nine
+locale modules. Locale-specific plural forms and time units live in
 `ui/src/i18n/localeFormats.ts`.
 
 The server owns the labels and descriptions returned with download settings
@@ -46,8 +58,9 @@ Product names and technical terms may intentionally remain unchanged.
 
 1. Add the code, BCP 47 locale, native name, and base language to
    `shared/uiLanguages.ts`.
-2. Add a lazy loader in `ui/src/i18n/index.tsx` and a complete locale module in
-   `ui/src/i18n/locales/`.
+2. Add a lazy loader in `ui/src/i18n/index.tsx`, a complete locale module in
+   `ui/src/i18n/locales/`, and a `features/<feature>/<code>.ts` module for every
+   feature catalogue.
 3. Add locale-specific pluralization to `ui/src/i18n/localeFormats.ts`.
 4. Update the supported-language expectation and run the focused localization
    checks:

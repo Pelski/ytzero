@@ -72,9 +72,9 @@ export default function ShortsPage() {
   useEffect(loadTags, [loadTags]);
   useEffect(() => subscribe("tags-changed", loadTags), [loadTags]);
   useEffect(() => {
-    const loadSocial = () => api.plugins().then(({ plugins }) => setSocialEnabled(Boolean(plugins.find((plugin) => plugin.id === "social")?.enabled))).catch(() => setSocialEnabled(false));
+    const loadSocial = (fresh = false) => api.plugins({ fresh }).then(({ plugins }) => setSocialEnabled(Boolean(plugins.find((plugin) => plugin.id === "social")?.enabled))).catch(() => setSocialEnabled(false));
     void loadSocial();
-    return subscribe("plugins-changed", loadSocial);
+    return subscribe("plugins-changed", () => { void loadSocial(true); });
   }, []);
 
   useEffect(() => {

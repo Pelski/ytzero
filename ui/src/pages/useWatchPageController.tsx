@@ -105,10 +105,10 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const [prefetchNextPlaylistVideo, setPrefetchNextPlaylistVideo] = useState(false);
 
   useEffect(() => {
-    const loadSocial = async () => {
+    const loadSocial = async (fresh = false) => {
       setSocialConfigReady(false);
       try {
-        const { plugins } = await api.plugins();
+        const { plugins } = await api.plugins({ fresh });
         const enabled = Boolean(plugins.find((plugin) => plugin.id === "social")?.enabled);
         setSocialEnabled(enabled);
         if (!enabled) {
@@ -125,7 +125,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       }
     };
     void loadSocial();
-    return subscribe("plugins-changed", loadSocial);
+    return subscribe("plugins-changed", () => { void loadSocial(true); });
   }, []);
   const [playbackPolicy, setPlaybackPolicy] = useState<{
     ready: boolean;

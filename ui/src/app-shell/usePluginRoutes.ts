@@ -10,8 +10,8 @@ export function usePluginRoutes() {
   const [knownPluginRoutes, setKnownPluginRoutes] = useState<Set<string>>(new Set());
   const [ready, setReady] = useState(false);
 
-  const loadPlugins = useCallback(() => {
-    api.plugins()
+  const loadPlugins = useCallback((fresh = false) => {
+    api.plugins({ fresh })
       .then((result) => {
         setKnownPluginRoutes(new Set(result.plugins.flatMap((plugin) => plugin.route ? [plugin.route] : [])));
         setEnabledPluginRoutes(new Set(result.plugins.filter((plugin) => plugin.enabled).flatMap((plugin) => plugin.route ? [plugin.route] : [])));
@@ -30,8 +30,8 @@ export function usePluginRoutes() {
       .finally(() => setReady(true));
   }, []);
 
-  useEffect(loadPlugins, [loadPlugins]);
-  useEffect(() => subscribe("plugins-changed", loadPlugins), [loadPlugins]);
+  useEffect(() => loadPlugins(), [loadPlugins]);
+  useEffect(() => subscribe("plugins-changed", () => loadPlugins(true)), [loadPlugins]);
   useEffect(() => {
     if (!enabledPluginRoutes) return;
     if (knownPluginRoutes.has(location.pathname) && !enabledPluginRoutes.has(location.pathname)) {

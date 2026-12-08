@@ -1,21 +1,33 @@
 import { localeFormats } from "../localeFormats";
-import { featureMessages } from "./featureMessages";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceHu } from "./features/surface/hu";
+import { publicSharingHu } from "./features/publicSharing/hu";
+import { localChannelsHu } from "./features/localChannels/hu";
+import { feedDayDividersHu } from "./features/feedDayDividers/hu";
+import { scheduledProgressHu } from "./features/scheduledProgress/hu";
+import { commentsLimitHu } from "./features/commentsLimit/hu";
+import { feedBuilderHu } from "./features/feedBuilder/hu";
+import { clusterHu } from "./features/cluster/hu";
+import { notificationsHu } from "./features/notifications/hu";
+import { tvPairingHu } from "./features/tvPairing/hu";
+import { remoteNavigationHu } from "./features/remoteNavigation/hu";
+import { watchTogetherHu } from "./features/watchTogether/hu";
+import { channelSyncHu } from "./features/channelSync/hu";
+import { keyboardShortcutsHu } from "./features/keyboardShortcuts/hu";
 import type { Locale } from "../types";
 
 export const hu: Locale = {
   messages: {
-    ...surfaceMessages.hu,
-    ...feedBuilderMessages.hu,
-    ...clusterMessages.hu,
-    ...notificationMessages.hu,
-    ...tvPairingMessages.hu,
-    ...remoteNavigationMessages.hu,
+    ...surfaceHu,
+    ...publicSharingHu,
+    ...localChannelsHu,
+    ...feedDayDividersHu,
+    ...scheduledProgressHu,
+    ...commentsLimitHu,
+    ...feedBuilderHu,
+    ...clusterHu,
+    ...notificationsHu,
+    ...tvPairingHu,
+    ...remoteNavigationHu,
     navToday: "Kezdőlap",
     navSocial: "Közösség",
     navDiscovery: "Felfedezés",
@@ -121,7 +133,9 @@ export const hu: Locale = {
     socialSettingsHowHint: "Az ezen a felületen regisztrált felhasználók megoszthatják a könyvtár videóit, bármilyen emoji-reakciót hozzáadhatnak, helyi lájkolással ellátott hozzászólásokkal vitathatják meg azokat, valamint az @felhasználónév beírásával megemlíthetik más felhasználókat. Az adminisztrációs beállítások mindenkire vonatkoznak; az értesítési beállítások viszont csak a saját profilodra vonatkoznak.",
     socialResetHint: "Visszaállítás az alapértelmezett beállításokra, és véglegesen törli az összes közösségi média-bejegyzést, hozzászólást, reakciót, lájkot és említést.",
     socialResetConfirm: "Visszaállítod a közösségi beállításokat, és véglegesen törölni minden megosztott bejegyzést, hozzászólást, reakciót, lájkolást és említést az összes profil esetében?",
-    ...featureMessages.hu,
+    ...watchTogetherHu,
+    ...channelSyncHu,
+    ...keyboardShortcutsHu,
     insightsEyebrow: "Elemzések megtekintése",
     insightsTitle: "Impulzus",
     insightsView: "Megtekintés",

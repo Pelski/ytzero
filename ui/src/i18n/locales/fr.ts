@@ -1,20 +1,30 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
-import { surfaceMessages } from "./surfaceMessages";
-import { feedBuilderMessages } from "./feedBuilder";
-import { clusterMessages } from "./cluster";
-import { notificationMessages } from "./notifications";
-import { tvPairingMessages } from "./tvPairing";
-import { remoteNavigationMessages } from "./remoteNavigation";
+import { surfaceFr } from "./features/surface/fr";
+import { publicSharingFr } from "./features/publicSharing/fr";
+import { localChannelsFr } from "./features/localChannels/fr";
+import { feedDayDividersFr } from "./features/feedDayDividers/fr";
+import { scheduledProgressFr } from "./features/scheduledProgress/fr";
+import { commentsLimitFr } from "./features/commentsLimit/fr";
+import { feedBuilderFr } from "./features/feedBuilder/fr";
+import { clusterFr } from "./features/cluster/fr";
+import { notificationsFr } from "./features/notifications/fr";
+import { tvPairingFr } from "./features/tvPairing/fr";
+import { remoteNavigationFr } from "./features/remoteNavigation/fr";
 
 export const fr: Locale = {
   messages: {
-    ...surfaceMessages.fr,
-    ...feedBuilderMessages.fr,
-    ...clusterMessages.fr,
-    ...notificationMessages.fr,
-    ...tvPairingMessages.fr,
-    ...remoteNavigationMessages.fr,
+    ...surfaceFr,
+    ...publicSharingFr,
+    ...localChannelsFr,
+    ...feedDayDividersFr,
+    ...scheduledProgressFr,
+    ...commentsLimitFr,
+    ...feedBuilderFr,
+    ...clusterFr,
+    ...notificationsFr,
+    ...tvPairingFr,
+    ...remoteNavigationFr,
     "navToday": "Accueil",
     "navSocial": "Social",
     "navDiscovery": "Découverte",
