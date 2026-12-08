@@ -80,7 +80,7 @@ YT Zero removes that layer. It keeps subscriptions, watch progress, playlists, t
 - **Tags & rules** — tag videos and channels, inherit channel tags to videos, and automate sorting with rules.
 - **User playlists** — local playlists with icons, manual additions, and rules.
 - **Profiles** — multiple isolated profiles on one install, each with its own state.
-- **Pulse** — an optional, default-hidden sidebar view with combined and per-profile viewing patterns, favorite channels and tags, activity hours, content mix, and time saved by SponsorBlock.
+- **Pulse** — an optional, default-hidden sidebar view with combined and per-profile viewing time, finished videos, video-length habits, favorite channels and tags, activity hours, how much of your subscriptions you actually watch (and which followed channels you no longer do), scheduled-video follow-through, new channels, and time saved by SponsorBlock.
 - **Authentication** — none, shared login, per-profile login, OIDC, or proxy headers, with password and passkey support. Per-profile logins derive from profile names; an administrator can generate or reset a one-time temporary password for one profile at a time, and each profile can replace it after signing in.
 - **Public sharing** — optional, default-off bearer links for individual videos, personal playlists, and followed YouTube playlists, with per-link local-media access and a separate read-only `/share/*` surface. Public links bypass normal sign-in; read the [security and proxy guide](docs/public-sharing.md) before enabling or exposing them.
 - **Child lock** — PIN-protect household settings while leaving each profile's own tags and playlists editable.

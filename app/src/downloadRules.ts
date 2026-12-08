@@ -195,7 +195,7 @@ export async function deleteDownloadRule(userId: number, id: number): Promise<bo
   return (await database.prepare("DELETE FROM download_rules WHERE id=? AND user_id=?").run(id, userId)).changes > 0;
 }
 
-function parseDurationSeconds(raw: string | null): number | null {
+export function parseDurationSeconds(raw: string | null): number | null {
   if (!raw) return null;
   const parts = raw.split(":").map(Number);
   if (!parts.length || parts.some((part) => !Number.isFinite(part))) return null;

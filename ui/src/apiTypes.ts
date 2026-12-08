@@ -1026,54 +1026,24 @@ export interface HouseholdInsights {
   available_profiles: InsightProfileRef[];
   summary: {
     total_seconds: number;
-    daily_average_seconds: number;
-    video_count: number;
-    active_days: number;
-    active_profiles: number;
-    streak_days: number;
     previous_seconds: number;
     change_percent: number | null;
-    favorite_hour: number | null;
-    favorite_weekday: number | null;
+    daily_average_seconds: number;
+    active_day_average_seconds: number;
+    active_days: number;
+    streak_days: number;
+    longest_streak_days: number;
+    videos_started: number;
+    videos_completed: number;
+    average_completion_percent: number;
     sponsorblock_saved_seconds: number;
+    sponsorblock_skips: number;
   };
   daily: { day: string; seconds: number }[];
-  hours: { hour: number; seconds: number }[];
   heatmap: { weekday: number; hours: { hour: number; seconds: number }[] }[];
+  peak: { hour: number | null; weekday: number | null };
   time_of_day: { key: "night" | "morning" | "afternoon" | "evening"; seconds: number }[];
-  content: { key: "regular" | "shorts" | "live"; seconds: number }[];
-  profiles: (InsightProfileRef & {
-    seconds: number;
-    video_count: number;
-    share: number;
-    top_channel: { channel_id: string; title: string; seconds: number } | null;
-    top_tag: { name: string; color: string; seconds: number } | null;
-  })[];
-  channels: {
-    channel_id: string;
-    title: string;
-    thumbnail: string;
-    seconds: number;
-    video_count: number;
-    profile_count: number;
-    profiles: { user_id: number; seconds: number }[];
-  }[];
-  tags: {
-    name: string;
-    color: string;
-    seconds: number;
-    video_count: number;
-    profile_count: number;
-    profiles: { user_id: number; seconds: number }[];
-  }[];
-  tag_rhythms: (InsightProfileRef & {
-    tags: {
-      name: string;
-      seconds: number;
-      peak_hour: number | null;
-      hours: { hour: number; seconds: number }[];
-    }[];
-  })[];
+  content: { key: "regular" | "shorts" | "live"; seconds: number; videos: number }[];
   completion: {
     completed: number;
     in_progress: number;
@@ -1081,25 +1051,35 @@ export interface HouseholdInsights {
     total: number;
     average_percent: number;
   };
-  completion_channels: {
+  lengths: { key: "short" | "medium" | "long" | "marathon"; videos: number; seconds: number; completion_percent: number | null }[];
+  channels: {
     channel_id: string;
     title: string;
     thumbnail: string;
+    seconds: number;
+    share: number;
+    videos: number;
     completed: number;
-    total: number;
-    completion_percent: number;
+    active_days: number;
+    followed: boolean;
   }[];
-  regular_returns: {
-    channels: { channel_id: string; title: string; thumbnail: string; active_days: number; seconds: number }[];
-    tags: { name: string; color: string; active_days: number; seconds: number }[];
+  tags: { name: string; color: string; seconds: number; share: number; peak_hour: number | null }[];
+  subscriptions: {
+    followed_channels: number;
+    watched_channels: number;
+    published_videos: number;
+    watched_published_videos: number;
+    unwatched_channels: { channel_id: string; title: string; thumbnail: string; published: number; last_watched_day: string | null }[];
   };
-  discoveries: {
-    channels: { channel_id: string; title: string; thumbnail: string; first_day: string; seconds: number }[];
-    tags: { name: string; color: string; first_day: string; seconds: number }[];
-  };
-  shared_interests: {
-    channels: { channel_id: string; title: string; thumbnail: string; profile_count: number; seconds: number }[];
-  };
+  planning: { scheduled: number; watched: number; still_planned: number };
+  discoveries: { channel_id: string; title: string; thumbnail: string; first_day: string; seconds: number; followed: boolean }[];
+  profiles: (InsightProfileRef & {
+    seconds: number;
+    share: number;
+    videos: number;
+    top_channel: { channel_id: string; title: string } | null;
+    top_tag: { name: string; color: string } | null;
+  })[];
   sponsorblock_categories: { category: string; seconds: number; skip_count: number }[];
 }
 

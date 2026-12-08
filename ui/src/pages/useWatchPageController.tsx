@@ -19,6 +19,7 @@ import { normalizeSponsorSegments } from "../sponsorblock";
 import { markYouTubeUrl } from "../youtubeUrl";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat } from "../playerScreenshot";
 import { dispatchEnhanceEvent, ENHANCE_BRIDGE_EVENTS, ENHANCE_BRIDGE_VERSION, parseEnhanceEventDetail, parseEnhancePlayerEvent, resolveEnhanceContentType, sendPlayerCommand, type EnhancePlayerState } from "../enhanceBridge";
+import { detectSponsorBlockJump, type PlaybackSample } from "../sponsorBlockSkipDetection";
 import { subscribeServerEvent } from "../serverEvents";
 import { isPlaybackQueueContext, type PlaybackQueueContext } from "../playbackQueue";
 import { sessionPlayQueueContext, useSessionPlayQueue } from "../sessionPlayQueue";
@@ -256,6 +257,16 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const sbPausedRef = useRef(false);
   const disabledSegsRef = useRef<Set<string>>(new Set());
   const recordedSbSegsRef = useRef<Set<string>>(new Set());
+  const lastEnhanceSampleRef = useRef<PlaybackSample | null>(null);
+  // One record per segment and page visit, whichever player performed the skip.
+  const recordSponsorBlockSkip = useCallback((videoId: string, segment: SponsorSegment, skippedSeconds: number) => {
+    if (isIncognitoMode() || skippedSeconds <= 0 || recordedSbSegsRef.current.has(segment.UUID)) return;
+    recordedSbSegsRef.current.add(segment.UUID);
+    api.recordSponsorBlockSkip(videoId, segment, skippedSeconds).catch((error) => {
+      console.warn("SponsorBlock skip could not be recorded", error);
+      recordedSbSegsRef.current.delete(segment.UUID);
+    });
+  }, []);
   const endedHandledRef = useRef<string | null>(null);
   const watchedVisitRef = useRef<string | null>(null);
 
@@ -772,6 +783,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   useEffect(() => {
     endedHandledRef.current = null;
     enhancePlayerStateRef.current = null;
+    lastEnhanceSampleRef.current = null;
   }, [id]);
 
   useEffect(() => {
@@ -785,6 +797,14 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
 
       if (message.type === "ready" || message.type === "state") {
         enhancePlayerStateRef.current = { state: message.payload.state, updatedAt: Date.now() };
+        // Enhance skips segments itself; recover the skip from the position jump.
+        const { currentTime, playbackRate, paused } = message.payload.state;
+        const sample: PlaybackSample = { currentTime, playbackRate, at: Date.now() };
+        const jump = paused || watchTogetherTransportLockedRef.current
+          ? null
+          : detectSponsorBlockJump(lastEnhanceSampleRef.current, sample, sbSegmentsRef.current);
+        lastEnhanceSampleRef.current = sample;
+        if (jump) recordSponsorBlockSkip(id, jump.segment, jump.skippedSeconds);
         try {
           if ("mediaSession" in navigator) {
             navigator.mediaSession.playbackState = message.payload.state.ended
@@ -822,7 +842,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     };
     document.addEventListener(ENHANCE_BRIDGE_EVENTS.playerEvent, onPlayerEvent);
     return () => document.removeEventListener(ENHANCE_BRIDGE_EVENTS.playerEvent, onPlayerEvent);
-  }, [audioActive, canPlayNextVideo, canPlayPreviousVideo, closeWatchMode, id, keyboardSeekSeconds, navigate, playerKind, playNextVideo, playPreviousVideo, showShortcutFeedback, watchTogetherRoomId]);
+  }, [audioActive, canPlayNextVideo, canPlayPreviousVideo, closeWatchMode, id, keyboardSeekSeconds, navigate, playerKind, playNextVideo, playPreviousVideo, recordSponsorBlockSkip, showShortcutFeedback, watchTogetherRoomId]);
 
   // Create the player (YT iframe or the ref populated by LocalPlayer) and poll
   // progress every second. The poll runs against the shared YT-shaped player
@@ -888,13 +908,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
               const skippedSeconds = seg.segment[1] - position;
               p?.seekTo?.(seg.segment[1], true);
               showShortcutFeedback("sponsorblock", skippedSeconds, seg.category);
-              if (!isIncognitoMode() && !recordedSbSegsRef.current.has(seg.UUID)) {
-                recordedSbSegsRef.current.add(seg.UUID);
-                api.recordSponsorBlockSkip(activeVideoId, seg, skippedSeconds).catch((error) => {
-                  console.warn("SponsorBlock skip could not be recorded", error);
-                  recordedSbSegsRef.current.delete(seg.UUID);
-                });
-              }
+              recordSponsorBlockSkip(activeVideoId, seg, skippedSeconds);
               break;
             }
           }
@@ -1063,7 +1077,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       }
       while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
     };
-  }, [playerTargetId, membersOnlyNotice, playerKind, audioActive, requestYouTubePlayback, captionsDefaultOn, captionsDefaultLang, channelCaptionsOff, sharedStartSeconds, shouldAutoplayOnLoad, settings?.player_hl, language]);
+  }, [playerTargetId, membersOnlyNotice, playerKind, audioActive, recordSponsorBlockSkip, requestYouTubePlayback, captionsDefaultOn, captionsDefaultLang, channelCaptionsOff, sharedStartSeconds, shouldAutoplayOnLoad, settings?.player_hl, language]);
 
   useYouTubeMediaSession({ audioActive, playerKind, playerRef, video, watchTogetherTransportLocked, onNext: canPlayNextVideo ? playNextVideo : undefined, onPrevious: canPlayPreviousVideo ? playPreviousVideo : undefined });
 
