@@ -14,7 +14,10 @@
   </p>
 </div>
 
-YT Zero turns YouTube back into a simple reader for channels you chose on purpose. No Google account. No API key. No algorithmic home feed pushing videos you did not ask for.
+> [!IMPORTANT]
+> This project is no longer actively developed. More information: [#240](https://github.com/Pelski/ytzero/issues/240).
+>
+> Occasional releases with fixes may still appear, as I use YT Zero myself.
 
 > **Fix embedded player and get more!** 
 > 
