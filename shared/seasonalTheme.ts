@@ -24,6 +24,54 @@ export function normalizeSeasonalThemeSetting(value: unknown): SeasonalThemeSett
   return isSeasonalThemeSetting(value) ? value : "auto";
 }
 
+/** Where the particles are drawn: over the page, behind the page content, inside the top bar, or nowhere. */
+export const SEASONAL_PARTICLE_PLACEMENTS = ["screen", "background", "topbar", "off"] as const;
+export type SeasonalParticlePlacement = (typeof SEASONAL_PARTICLE_PLACEMENTS)[number];
+
+export function isSeasonalParticlePlacement(value: unknown): value is SeasonalParticlePlacement {
+  return typeof value === "string" && (SEASONAL_PARTICLE_PLACEMENTS as readonly string[]).includes(value);
+}
+
+export function normalizeSeasonalParticlePlacement(value: unknown): SeasonalParticlePlacement {
+  return isSeasonalParticlePlacement(value) ? value : "screen";
+}
+
+export function isSeasonalLogoSetting(value: unknown): value is "0" | "1" {
+  return value === "0" || value === "1";
+}
+
+export function normalizeSeasonalLogoSetting(value: unknown): "0" | "1" {
+  return value === "0" ? "0" : "1";
+}
+
+function isSeasonalTheme(value: unknown): value is SeasonalTheme {
+  return typeof value === "string" && (SEASONAL_THEMES as readonly string[]).includes(value);
+}
+
+/** Themes the profile does not want, stored as a JSON array of ids. Returns null when the value is not an array of known ids. */
+export function parseSeasonalThemeHidden(value: unknown): SeasonalTheme[] | null {
+  let list: unknown = value;
+  if (typeof value === "string") {
+    try { list = JSON.parse(value); } catch { return null; }
+  }
+  if (!Array.isArray(list) || !list.every(isSeasonalTheme)) return null;
+  return SEASONAL_THEMES.filter((theme) => list.includes(theme));
+}
+
+/** Lenient form for stored and restored values: unknown ids are dropped, duplicates collapsed, canonical order. */
+export function normalizeSeasonalThemeHidden(value: unknown): SeasonalTheme[] {
+  let list: unknown = value;
+  if (typeof value === "string") {
+    try { list = JSON.parse(value); } catch { return []; }
+  }
+  if (!Array.isArray(list)) return [];
+  return SEASONAL_THEMES.filter((theme) => list.includes(theme));
+}
+
+export function serializeSeasonalThemeHidden(value: unknown): string {
+  return JSON.stringify(normalizeSeasonalThemeHidden(value));
+}
+
 /**
  * Fixed automatic windows, inclusive [month, day] pairs on the calendar of the
  * instance time zone. They never overlap each other (see the test over a full year).
@@ -87,9 +135,11 @@ export function seasonalThemeFor(now: Date, timeZone: string): SeasonalTheme | n
   return offset >= -EASTER_DAYS_BEFORE && offset <= EASTER_DAYS_AFTER ? "easter" : null;
 }
 
-/** The theme to show for a stored setting. */
-export function resolveSeasonalTheme(setting: unknown, now: Date, timeZone: string): SeasonalTheme | null {
+/** The theme to show for a stored setting. Hidden themes never activate automatically; an explicit choice is always honoured. */
+export function resolveSeasonalTheme(setting: unknown, now: Date, timeZone: string, hidden: readonly SeasonalTheme[] = []): SeasonalTheme | null {
   const normalized = normalizeSeasonalThemeSetting(setting);
   if (normalized === "off") return null;
-  return normalized === "auto" ? seasonalThemeFor(now, timeZone) : normalized;
+  if (normalized !== "auto") return normalized;
+  const theme = seasonalThemeFor(now, timeZone);
+  return theme && !hidden.includes(theme) ? theme : null;
 }

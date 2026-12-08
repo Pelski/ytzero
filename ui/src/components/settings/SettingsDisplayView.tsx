@@ -11,8 +11,8 @@ import { WATCHED_STYLES } from "../../watchedStyle";
 import { VIDEO_CARD_ACTIONS_MODES, type VideoCardActionsMode } from "../../videoCardActionOptions";
 import { useSettingsPageController } from "../../pages/useSettingsPageController";
 import Popconfirm from "../Popconfirm";
-import { Button, ColorPicker, Divider, Inline, Input, InputGroup, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
-import { SEASONAL_THEME_SETTINGS, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
+import { Button, ColorPicker, Divider, Inline, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
+import { ATMOSPHERE_THEMES, EVENT_THEMES, SEASONAL_PARTICLE_PLACEMENTS, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES, type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
 import type { I18nKey } from "../../i18n";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
@@ -37,6 +37,10 @@ const FEED_MAX_AGE_UNITS: Exclude<FeedMaxAgeUnit, "off">[] = ["days", "weeks", "
 const FEED_MAX_AGE_VALUES = Array.from({ length: 30 }, (_, index) => String(index + 1));
 
 type SettingsController = ReturnType<typeof useSettingsPageController>;
+const SEASONAL_PARTICLE_LABELS: Record<SeasonalParticlePlacement, I18nKey> = {
+  screen: "seasonalParticlesScreen", background: "seasonalParticlesBackground", topbar: "seasonalParticlesTopbar", off: "seasonalParticlesOff",
+};
+
 const SEASONAL_THEME_LABELS: Record<SeasonalThemeSetting, I18nKey> = {
   auto: "seasonalThemeAuto", off: "seasonalThemeOff",
   christmas: "seasonalThemeChristmas", newyear: "seasonalThemeNewYear", valentines: "seasonalThemeValentines", halloween: "seasonalThemeHalloween",
@@ -62,7 +66,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
-    changeSeasonalTheme,
+    changeSeasonal,
     changeWatchCommentsMode,
     changeWatchCommentsLimit,
     changeWatchedStyle,
@@ -143,10 +147,17 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchShowRelated,
     watchedStyle,
     uiFont,
-    seasonalTheme,
+    seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
   } = controller;
+  // Hidden themes leave the picker unless one is currently selected; a separator marks the first event and first atmosphere shown.
+  const visibleSeasonalThemes = SEASONAL_THEME_SETTINGS.filter((value) => !(SEASONAL_THEMES as readonly string[]).includes(value) || !seasonalHidden.includes(value as SeasonalTheme) || value === seasonalTheme);
+  const firstEvent = visibleSeasonalThemes.find((value) => (EVENT_THEMES as readonly string[]).includes(value));
+  const firstAtmosphere = visibleSeasonalThemes.find((value) => (ATMOSPHERE_THEMES as readonly string[]).includes(value));
+  const seasonalThemeOptions = visibleSeasonalThemes.map((value) => ({
+    value, label: t(SEASONAL_THEME_LABELS[value]), searchText: t(SEASONAL_THEME_LABELS[value]), separatorBefore: value === firstEvent || value === firstAtmosphere,
+  }));
 
   if (isCurrentTabLocked || tab !== "display") return null;
 
@@ -232,11 +243,33 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               searchable
               searchPlaceholder={t("seasonalThemeSearch")}
               emptyLabel={t("seasonalThemeNoMatches")}
-              options={SEASONAL_THEME_SETTINGS.map((value) => ({
-                value, label: t(SEASONAL_THEME_LABELS[value]), searchText: t(SEASONAL_THEME_LABELS[value]),
-                separatorBefore: value === "christmas" || value === "winter",
+              options={seasonalThemeOptions}
+              onChange={(theme) => changeSeasonal({ theme })}
+            />
+          </SettingRow>
+          <SettingRow label={t("seasonalParticlesLabel")} description={t("seasonalParticlesHint")}>
+            <SelectMenu
+              label={t("seasonalParticlesLabel")}
+              value={seasonalParticles}
+              options={SEASONAL_PARTICLE_PLACEMENTS.map((value) => ({ value, label: t(SEASONAL_PARTICLE_LABELS[value]) }))}
+              onChange={(particles) => changeSeasonal({ particles })}
+            />
+          </SettingRow>
+          <SettingRow label={t("seasonalLogoLabel")} description={t("seasonalLogoHint")}>
+            <Switch checked={seasonalLogo} onCheckedChange={(logo) => changeSeasonal({ logo })} />
+          </SettingRow>
+          <SettingRow label={t("seasonalHiddenLabel")} description={t("seasonalHiddenHint")}>
+            <MultiSelectMenu
+              label={t("seasonalHiddenLabel")}
+              values={seasonalHidden}
+              searchable
+              searchPlaceholder={t("seasonalThemeSearch")}
+              emptyLabel={t("seasonalThemeNoMatches")}
+              options={SEASONAL_THEMES.map((value) => ({
+                value, label: t(SEASONAL_THEME_LABELS[value]), searchText: t(SEASONAL_THEME_LABELS[value]), separatorBefore: value === ATMOSPHERE_THEMES[0],
               }))}
-              onChange={changeSeasonalTheme}
+              summary={(selected) => selected.length === 0 ? t("seasonalHiddenNone") : selected.length === 1 ? t(SEASONAL_THEME_LABELS[selected[0]]) : t("seasonalHiddenCount", { count: selected.length })}
+              onChange={(hidden) => changeSeasonal({ hidden: SEASONAL_THEMES.filter((theme) => hidden.includes(theme)) })}
             />
           </SettingRow>
 

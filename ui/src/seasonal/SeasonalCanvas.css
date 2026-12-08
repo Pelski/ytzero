@@ -1,4 +1,9 @@
-/* Above page content, below the sticky top bar (50), toasts (200) and dialogs (1000). */
-.seasonal-canvas { height: 100%; inset: 0; pointer-events: none; position: fixed; width: 100%; z-index: 40; }
-/* The player (and its control overlays) stays above the snow layer. */
+.seasonal-canvas { height: 100%; inset: 0; pointer-events: none; position: fixed; width: 100%; }
+/* Over the page: above content, below the sticky top bar (50), toasts (200) and dialogs (1000). */
+.seasonal-canvas--screen { z-index: 40; }
+/* Behind the page: above the body background, below all content, so it only shows where nothing opaque is drawn. */
+.seasonal-canvas--background { z-index: -1; }
+/* Inside the top bar: above its background, below its controls. */
+.seasonal-canvas--topbar { position: absolute; z-index: -1; }
+/* The player (and its control overlays) stays above the particle layer that is over the page. */
 html[data-seasonal-effect] .cinema-player-wrap { z-index: 41; }

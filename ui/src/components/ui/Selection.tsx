@@ -30,7 +30,7 @@ export function SelectMenu<T extends string | number>({ value, options, onChange
 }
 
 /** Like SelectMenu, but for choosing any number of options at once (checkmarks instead of a single active row). */
-export function MultiSelectMenu<T extends string | number>({ values, options, onChange, label, size = "md", disabled, searchable = false, searchPlaceholder = "Search…", emptyLabel = "—", summary, className, floating = false }: { values: readonly T[]; options: readonly { value: T; label: ReactNode; icon?: ReactNode; disabled?: boolean; searchText?: string }[]; onChange: (values: T[]) => void; label: string; size?: ButtonSize; disabled?: boolean; searchable?: boolean; searchPlaceholder?: string; emptyLabel?: ReactNode; /** Renders the trigger text for the current selection; defaults to the single option's label or the raw count. */ summary?: (selected: readonly T[]) => ReactNode; className?: string; floating?: boolean }) {
+export function MultiSelectMenu<T extends string | number>({ values, options, onChange, label, size = "md", disabled, searchable = false, searchPlaceholder = "Search…", emptyLabel = "—", summary, className, floating = false }: { values: readonly T[]; options: readonly { value: T; label: ReactNode; icon?: ReactNode; disabled?: boolean; searchText?: string; separatorBefore?: boolean }[]; onChange: (values: T[]) => void; label: string; size?: ButtonSize; disabled?: boolean; searchable?: boolean; searchPlaceholder?: string; emptyLabel?: ReactNode; /** Renders the trigger text for the current selection; defaults to the single option's label or the raw count. */ summary?: (selected: readonly T[]) => ReactNode; className?: string; floating?: boolean }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const selectedSet = new Set(values);
@@ -50,7 +50,7 @@ export function MultiSelectMenu<T extends string | number>({ values, options, on
     {searchable && <input className="ui-input ui-input--sm ui-select-menu__search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={searchPlaceholder} autoFocus />}
     <ScrollArea viewportClassName="ui-select-menu__options">
       {visibleOptions.length > 0 ? <Menu>
-        {visibleOptions.map((option) => <MenuItem key={option.value} icon={option.icon} selected={selectedSet.has(option.value)} disabled={option.disabled} onClick={() => toggle(option.value)}>{option.label}</MenuItem>)}
+        {visibleOptions.map((option) => <div key={option.value}>{option.separatorBefore && <MenuSeparator />}<MenuItem icon={option.icon} selected={selectedSet.has(option.value)} disabled={option.disabled} onClick={() => toggle(option.value)}>{option.label}</MenuItem></div>)}
       </Menu> : <div className="ui-select-menu__empty">{emptyLabel}</div>}
     </ScrollArea>
   </>;

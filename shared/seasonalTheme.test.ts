@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  easterSunday, isSeasonalThemeSetting, normalizeSeasonalThemeSetting, resolveSeasonalTheme, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES,
+  easterSunday, isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, normalizeSeasonalThemeHidden, parseSeasonalThemeHidden, normalizeSeasonalThemeSetting, resolveSeasonalTheme, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES,
   SEASONAL_WINDOWS, seasonalThemeFor,
 } from "./seasonalTheme";
 
@@ -103,5 +103,30 @@ describe("setting resolution", () => {
     for (const value of SEASONAL_THEME_SETTINGS) expect(isSeasonalThemeSetting(value)).toBe(true);
     for (const value of ["on", "", null, 1, "Christmas", "easterr"]) expect(isSeasonalThemeSetting(value)).toBe(false);
     expect(normalizeSeasonalThemeSetting("bogus")).toBe("auto");
+  });
+
+  test("hidden themes never activate automatically but an explicit choice is honoured", () => {
+    const xmas = new Date("2026-12-25T12:00:00Z");
+    expect(resolveSeasonalTheme("auto", xmas, "UTC", ["christmas"])).toBe(null);
+    expect(resolveSeasonalTheme("auto", xmas, "UTC", ["rain"])).toBe("christmas");
+    expect(resolveSeasonalTheme("christmas", xmas, "UTC", ["christmas"])).toBe("christmas");
+    // A hidden fixed window does not fall through to Easter.
+    expect(resolveSeasonalTheme("auto", new Date("2018-04-01T12:00:00Z"), "UTC", ["aprilfools"])).toBe(null);
+  });
+
+  test("hidden list parsing", () => {
+    expect(parseSeasonalThemeHidden('["rain","christmas","rain"]')).toEqual(["christmas", "rain"]);
+    expect(parseSeasonalThemeHidden(["space"])).toEqual(["space"]);
+    expect(parseSeasonalThemeHidden("[]")).toEqual([]);
+    for (const value of ['["nope"]', "x", "{}", null, 3]) expect(parseSeasonalThemeHidden(value)).toBe(null);
+    expect(normalizeSeasonalThemeHidden('["nope","rain","rain"]')).toEqual(["rain"]);
+    expect(normalizeSeasonalThemeHidden("garbage")).toEqual([]);
+  });
+
+  test("placement and logo values", () => {
+    for (const value of ["screen", "background", "topbar", "off"]) expect(isSeasonalParticlePlacement(value)).toBe(true);
+    for (const value of ["", "on", 1]) expect(isSeasonalParticlePlacement(value)).toBe(false);
+    expect(isSeasonalLogoSetting("0") && isSeasonalLogoSetting("1")).toBe(true);
+    expect(isSeasonalLogoSetting("true")).toBe(false);
   });
 });

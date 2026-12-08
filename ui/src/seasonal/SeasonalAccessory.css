@@ -1,14 +1,57 @@
+/* Seasonal logo mark: per-theme colour, pattern and a gentle signal dot that reuses the incognito logo's keyframes and 2.8s rhythm. */
+.logo-mark--seasonal[data-seasonal-theme] {
+  background: var(--sl-pattern, linear-gradient(transparent, transparent)), var(--sl-bg, var(--logo-icon-color));
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.18), 0 0 10px color-mix(in srgb, var(--sl-accent, #fff) 30%, transparent);
+}
+.logo-mark--seasonal[data-seasonal-theme]::after {
+  animation: incognito-signal 2.8s ease-in-out infinite;
+  background: var(--sl-accent, #fff);
+  border-radius: 50%;
+  bottom: 2px;
+  box-shadow: 0 0 6px var(--sl-accent, #fff);
+  content: "";
+  height: 3px;
+  position: absolute;
+  right: 2px;
+  width: 3px;
+}
+.logo-mark[data-seasonal-theme="christmas"] { --sl-bg: linear-gradient(145deg,#e0344a,#8f1226); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="newyear"] { --sl-bg: linear-gradient(145deg,#1d2250,#4a3a86); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #f5c542; }
+.logo-mark[data-seasonal-theme="valentines"] { --sl-bg: linear-gradient(145deg,#ff6b95,#d6245f); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #ffd1de; }
+.logo-mark[data-seasonal-theme="halloween"] { --sl-bg: linear-gradient(145deg,#ff9a2e,#6f2aa8); --sl-pattern: repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 2px,transparent 2px 6px); --sl-accent: #ffd36b; }
+.logo-mark[data-seasonal-theme="easter"] { --sl-bg: linear-gradient(145deg,#ffc2d8,#b4dcff); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="stpatricks"] { --sl-bg: linear-gradient(145deg,#38b85b,#17632f); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #d9ffe2; }
+.logo-mark[data-seasonal-theme="aprilfools"] { --sl-bg: linear-gradient(145deg,#8a4fd8,#f2c230); --sl-pattern: repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 2px,transparent 2px 6px); --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="earthday"] { --sl-bg: linear-gradient(145deg,#3fae5d,#1f6fb8); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #d8f5ff; }
+.logo-mark[data-seasonal-theme="starwars"] { --sl-bg: linear-gradient(145deg,#080b18,#1f2f66); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #ffd54a; }
+.logo-mark[data-seasonal-theme="pride"] { --sl-bg: linear-gradient(180deg,#e40303 0 16.6%,#ff8c00 0 33.3%,#ffed00 0 50%,#008026 0 66.6%,#24408e 0 83.3%,#732982 0); --sl-pattern: linear-gradient(transparent,transparent); --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="childrensday"] { --sl-bg: linear-gradient(145deg,#ff5f6e,#ffb84a); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="party"] { --sl-bg: linear-gradient(145deg,#ff5f8f,#4cb8ff); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #ffe36b; }
+.logo-mark[data-seasonal-theme="winter"] { --sl-bg: linear-gradient(145deg,#5fa8f5,#bcdcff); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="spring"] { --sl-bg: linear-gradient(145deg,#ff9ec0,#8fdc9a); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="summer"] { --sl-bg: linear-gradient(145deg,#ffcf3a,#ff7a3d); --sl-pattern: linear-gradient(transparent,transparent); --sl-accent: #fff3a8; }
+.logo-mark[data-seasonal-theme="autumn"] { --sl-bg: linear-gradient(145deg,#e8862a,#8e3b13); --sl-pattern: repeating-linear-gradient(135deg,rgba(255,255,255,.16) 0 2px,transparent 2px 6px); --sl-accent: #ffd98a; }
+.logo-mark[data-seasonal-theme="rain"] { --sl-bg: linear-gradient(145deg,#4a90e2,#2a4a85); --sl-pattern: repeating-linear-gradient(100deg,rgba(255,255,255,.22) 0 1px,transparent 1px 5px); --sl-accent: #cfe6ff; }
+.logo-mark[data-seasonal-theme="space"] { --sl-bg: linear-gradient(145deg,#161240,#4d2b92); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #fff; }
+.logo-mark[data-seasonal-theme="ocean"] { --sl-bg: linear-gradient(160deg,#35b4e6,#0b4686); --sl-pattern: radial-gradient(circle,rgba(255,255,255,.5) .7px,transparent 1.3px) 0 0/7px 7px,radial-gradient(circle,rgba(255,255,255,.3) .6px,transparent 1.2px) 3.5px 3.5px/7px 7px; --sl-accent: #dff6ff; }
+.logo-mark[data-seasonal-theme="retro"] { --sl-bg: linear-gradient(160deg,#2a0e55,#ff46c8); --sl-pattern: linear-gradient(rgba(70,225,255,.38) 1px,transparent 1px) 0 0/6px 6px,linear-gradient(90deg,rgba(70,225,255,.38) 1px,transparent 1px) 0 0/6px 6px; --sl-accent: #46e1ff; }
+
 /* Sits on the top-left corner of the logo mark and scales with it. */
 .logo-mark .seasonal-accessory {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.3));
   fill: none;
-  height: 62%;
-  left: -22%;
+  height: 70%;
+  left: -26%;
   pointer-events: none;
   position: absolute;
-  top: -34%;
-  transform: rotate(-16deg);
-  width: 62%;
+  rotate: -14deg;
+  top: -42%;
+  width: 70%;
   z-index: 1;
 }
-.logo-mark .seasonal-accessory--christmas { height: 74%; left: -24%; top: -46%; width: 74%; }
-.logo-mark .seasonal-accessory--valentines { height: 48%; left: auto; right: -20%; top: -22%; transform: rotate(14deg); width: 48%; }
+/* Tip the accessory on hover, like the incognito logo's hat. */
+.topbar-logo:hover .seasonal-accessory { animation: incognito-hat-tip 620ms cubic-bezier(0.16, 1, 0.3, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .logo-mark--seasonal[data-seasonal-theme]::after,
+  .topbar-logo:hover .seasonal-accessory { animation: none; }
+}

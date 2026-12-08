@@ -381,7 +381,7 @@ contains no token, digest, signing key or label.
   1–16 remain readable: replace uses the default when the key is absent, and
   merge retains the target's value.
   `seasonal_theme` is portable per-profile presentation configuration in
-  `profile.settings` schema v18: the seasonal decoration chosen under
+  `profile.settings` schema v19: the seasonal decoration chosen under
   Display → Appearance. Values: `auto` (the default; the theme whose date window
   contains today in the instance time zone), `off`, or a fixed theme shown on
   any day — events `christmas`, `newyear`, `valentines`, `halloween`, `easter`,
@@ -392,8 +392,18 @@ contains no token, digest, signing key or label.
   Earth Day 22 Apr, Star Wars Day 4 May, Children's Day 1 Jun, Halloween 25–31
   Oct, and Easter Saturday–Monday (computed per year). Fixed windows never
   overlap; when Easter coincides with one of them the fixed date wins. Restore
-  normalizes any other value to `auto`. Schemas 1–17 remain readable: replace
-  uses the default when the key is absent, and merge retains the target's value.
+  normalizes any other value to `auto`.
+  Three companion keys are portable with it. `seasonal_particles` is where the
+  particles are drawn: `screen` (default, over the page), `background` (behind
+  page content), `topbar` (confined to the top bar) or `off`; any other value
+  restores as `screen`. `seasonal_logo` (`1` default, `0`) restyles the logo
+  mark and adds the small accessory during a theme; any other value restores as
+  `1`. `seasonal_theme_hidden` is a JSON array of theme ids the profile never
+  wants automatically (they never activate in `auto` and are left out of the
+  theme picker unless selected); restore drops unknown ids, collapses
+  duplicates and stores the canonical order. Schemas 1–18 remain readable:
+  replace uses each default (`screen`, `1`, `[]`) when a key is absent, and
+  merge retains the target's values.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

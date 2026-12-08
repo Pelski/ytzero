@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { SeasonalTheme } from "../../../shared/seasonalTheme";
+import type { SeasonalParticlePlacement, SeasonalTheme } from "../../../shared/seasonalTheme";
 import "./SeasonalCanvas.css";
 
 type Draw = "dot" | "flake" | "sparkle" | "heart" | "leaf" | "petal" | "bat" | "drop" | "egg" | "clover" | "balloon" | "confetti" | "star" | "streak" | "bubble" | "firefly" | "plus";
@@ -64,22 +64,26 @@ const THEMES: Record<SeasonalTheme, ThemeSpec> = {
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 const between = ([min, max]: Range) => rand(min, max);
 
-function create(spec: ThemeSpec, width: number, height: number, initial: boolean, index: number): Particle {
+function create(spec: ThemeSpec, width: number, height: number, initial: boolean, index: number, scale: number): Particle {
   const s = spec.shapes[index % spec.shapes.length];
-  const speed = between(s.speed);
+  const speed = between(s.speed) * scale;
   const p: Particle = {
-    s, x: rand(0, width), y: rand(0, height), vx: s.vx ? between(s.vx) : rand(-6, 6), vy: 0,
-    size: between(s.size), alpha: between(s.alpha), color: spec.palette[Math.floor(Math.random() * spec.palette.length)],
+    s, x: rand(0, width), y: rand(0, height), vx: (s.vx ? between(s.vx) : rand(-6, 6)) * scale, vy: 0,
+    size: between(s.size) * scale, alpha: between(s.alpha), color: spec.palette[Math.floor(Math.random() * spec.palette.length)],
     phase: rand(0, 6.28), rot: rand(0, 6.28), spin: s.spin ? rand(-s.spin, s.spin) : 0,
   };
   if (s.dir === "down") { p.vy = speed; if (!initial) p.y = rand(-20, -4); }
   else if (s.dir === "up") { p.vy = -speed; if (!initial) p.y = height + rand(10, 40); }
-  else if (s.dir === "side") { p.vy = rand(-6, 6); p.y = rand(height * 0.08, height * 0.6); if (!initial) p.x = -50; }
+  else if (s.dir === "side") { p.vy = rand(-6, 6) * scale; p.y = rand(height * 0.08, height * 0.6); if (!initial) p.x = -50; }
   else p.vy = rand(-1, 1) * Math.max(speed, 1);
   return p;
 }
 
-function particleCount(spec: ThemeSpec, width: number, height: number) {
+/** The top bar is a thin strip: fewer, smaller and slower particles. */
+const TOPBAR_SCALE = 0.6;
+
+function particleCount(spec: ThemeSpec, width: number, height: number, placement: SeasonalParticlePlacement) {
+  if (placement === "topbar") return Math.min(22, Math.max(5, Math.round(spec.count * 0.3 * Math.min(1.5, width / 1920))));
   const scale = Math.min(1.5, Math.max(0.45, (width * height) / (1920 * 1080)));
   return Math.max(6, Math.round(spec.count * scale));
 }
@@ -182,7 +186,7 @@ function useFullscreen() {
   return fullscreen;
 }
 
-export default function SeasonalCanvas({ theme }: { theme: SeasonalTheme }) {
+export default function SeasonalCanvas({ theme, placement }: { theme: SeasonalTheme; placement: SeasonalParticlePlacement }) {
   const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const fullscreen = useFullscreen();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -193,6 +197,8 @@ export default function SeasonalCanvas({ theme }: { theme: SeasonalTheme }) {
     const ctx = canvas?.getContext("2d");
     if (!enabled || !canvas || !ctx) return;
     const spec = THEMES[theme];
+    const host = placement === "topbar" ? canvas.parentElement : null;
+    const scale = placement === "topbar" ? TOPBAR_SCALE : 1;
     let width = 0;
     let height = 0;
     let particles: Particle[] = [];
@@ -201,13 +207,13 @@ export default function SeasonalCanvas({ theme }: { theme: SeasonalTheme }) {
 
     const resize = () => {
       const ratio = window.devicePixelRatio || 1;
-      width = window.innerWidth;
-      height = window.innerHeight;
+      width = host ? host.clientWidth : window.innerWidth;
+      height = host ? host.clientHeight : window.innerHeight;
       canvas.width = Math.round(width * ratio);
       canvas.height = Math.round(height * ratio);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      const target = particleCount(spec, width, height);
-      while (particles.length < target) particles.push(create(spec, width, height, true, particles.length));
+      const target = particleCount(spec, width, height, placement);
+      while (particles.length < target) particles.push(create(spec, width, height, true, particles.length, scale));
       particles.length = Math.min(particles.length, target);
     };
 
@@ -223,7 +229,7 @@ export default function SeasonalCanvas({ theme }: { theme: SeasonalTheme }) {
         p.y += p.vy * dt;
         p.rot += p.spin * dt;
         if (p.y > height + 40 || p.y < -80 || p.x > width + 80 || p.x < -80) {
-          particles[i] = create(spec, width, height, false, i);
+          particles[i] = create(spec, width, height, false, i, scale);
           continue;
         }
         draw(ctx, p, seconds);
@@ -243,17 +249,20 @@ export default function SeasonalCanvas({ theme }: { theme: SeasonalTheme }) {
 
     resize();
     start();
-    window.addEventListener("resize", resize);
+    const observer = host ? new ResizeObserver(resize) : null;
+    if (host) observer?.observe(host);
+    else window.addEventListener("resize", resize);
     document.addEventListener("visibilitychange", onVisibility);
-    document.documentElement.dataset.seasonalEffect = theme;
+    if (placement === "screen") document.documentElement.dataset.seasonalEffect = theme;
     return () => {
       stop();
+      observer?.disconnect();
       window.removeEventListener("resize", resize);
       document.removeEventListener("visibilitychange", onVisibility);
-      delete document.documentElement.dataset.seasonalEffect;
+      if (placement === "screen") delete document.documentElement.dataset.seasonalEffect;
     };
-  }, [enabled, theme]);
+  }, [enabled, theme, placement]);
 
   if (!enabled) return null;
-  return <canvas ref={canvasRef} className="seasonal-canvas" aria-hidden="true" />;
+  return <canvas ref={canvasRef} className={`seasonal-canvas seasonal-canvas--${placement}`} aria-hidden="true" />;
 }

@@ -316,6 +316,9 @@ export interface AppSettings {
   watched_style: string;
   ui_font: string;
   seasonal_theme: string;
+  seasonal_particles: string;
+  seasonal_logo: string;
+  seasonal_theme_hidden: string;
   sidebar_nav: string;
   sponsorblock_enabled: string;
   sponsorblock_categories: string;

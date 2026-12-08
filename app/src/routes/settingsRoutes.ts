@@ -15,7 +15,7 @@ import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { parseUiFontSetting } from "../../../shared/uiFont";
-import { isSeasonalThemeSetting } from "../../../shared/seasonalTheme";
+import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, serializeSeasonalThemeHidden } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -273,6 +273,15 @@ api.put("/settings", async (c) => {
   if ("seasonal_theme" in body && !isSeasonalThemeSetting(body.seasonal_theme)) {
     return c.json({ error: "invalid seasonal theme" }, 400);
   }
+  if ("seasonal_particles" in body && !isSeasonalParticlePlacement(body.seasonal_particles)) {
+    return c.json({ error: "invalid seasonal particle placement" }, 400);
+  }
+  if ("seasonal_logo" in body && !isSeasonalLogoSetting(body.seasonal_logo)) {
+    return c.json({ error: "invalid seasonal logo setting" }, 400);
+  }
+  if ("seasonal_theme_hidden" in body && parseSeasonalThemeHidden(body.seasonal_theme_hidden) === null) {
+    return c.json({ error: "invalid hidden seasonal themes" }, 400);
+  }
   if ("ui_font" in body && parseUiFontSetting(body.ui_font) === null) {
     return c.json({ error: "invalid interface font" }, 400);
   }
@@ -293,7 +302,9 @@ api.put("/settings", async (c) => {
               ? normalizeWatchCommentsMode(body[key])
               : key === "ui_font"
                 ? parseUiFontSetting(body[key])!
-                : normalizeVideoCardSetting(key, body[key]);
+                : key === "seasonal_theme_hidden"
+                  ? serializeSeasonalThemeHidden(body[key])
+                  : normalizeVideoCardSetting(key, body[key]);
       await setUserSetting(uid, key, value);
     }
   }

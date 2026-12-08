@@ -41,4 +41,42 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       expect(getUserSetting(1, "seasonal_theme")).toBe("halloween");
     });
   });
+
+  describe("seasonal particle placement, logo and hidden themes", () => {
+    test("defaults and valid values", async () => {
+      const initial = await (await api.request("http://localhost/settings", { headers: { Cookie: "ytzero_profile=1" } })).json() as any;
+      expect(initial.settings.seasonal_particles).toBe("screen");
+      expect(initial.settings.seasonal_logo).toBe("1");
+      expect(initial.settings.seasonal_theme_hidden).toBe("[]");
+      for (const seasonal_particles of ["background", "topbar", "off", "screen"]) {
+        expect((await put({ seasonal_particles })).status).toBe(200);
+        expect(getUserSetting(1, "seasonal_particles")).toBe(seasonal_particles);
+      }
+      for (const seasonal_logo of ["0", "1"]) {
+        expect((await put({ seasonal_logo })).status).toBe(200);
+        expect(getUserSetting(1, "seasonal_logo")).toBe(seasonal_logo);
+      }
+    });
+
+    test("hidden themes are validated, deduplicated and stored in canonical order", async () => {
+      expect((await put({ seasonal_theme_hidden: '["rain","christmas","rain"]' })).status).toBe(200);
+      expect(getUserSetting(1, "seasonal_theme_hidden")).toBe('["christmas","rain"]');
+      expect((await put({ seasonal_theme_hidden: "[]" })).status).toBe(200);
+      expect(getUserSetting(1, "seasonal_theme_hidden")).toBe("[]");
+    });
+
+    test("rejects invalid values and keeps the stored ones", async () => {
+      expect((await put({ seasonal_particles: "topbar" })).status).toBe(200);
+      expect((await put({ seasonal_logo: "1" })).status).toBe(200);
+      expect((await put({ seasonal_theme_hidden: '["rain"]' })).status).toBe(200);
+      for (const seasonal_particles of ["", "Screen", "over", 1, null]) expect((await put({ seasonal_particles })).status).toBe(400);
+      for (const seasonal_logo of ["", "yes", "true", 1, true, null]) expect((await put({ seasonal_logo })).status).toBe(400);
+      for (const seasonal_theme_hidden of ['["bogus"]', "not json", '{"a":1}', '"rain"', 5, null]) {
+        expect((await put({ seasonal_theme_hidden })).status).toBe(400);
+      }
+      expect(getUserSetting(1, "seasonal_particles")).toBe("topbar");
+      expect(getUserSetting(1, "seasonal_logo")).toBe("1");
+      expect(getUserSetting(1, "seasonal_theme_hidden")).toBe('["rain"]');
+    });
+  });
 }

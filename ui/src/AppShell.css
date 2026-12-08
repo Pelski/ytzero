@@ -113,6 +113,8 @@ body.sidebar-hidden .sidebar { width: 0; padding: 0; }
   transition: box-shadow 220ms ease;
 }
 .logo-mark svg { width: 16px; height: 16px; fill: #fff; }
+/* Seasonal logo: the chosen icon colour until the theme styles load. */
+.logo-mark--seasonal { background: var(--logo-icon-color); }
 .logo-mark--incognito {
   background: linear-gradient(145deg, #151826, #090b11);
   border: 1px solid rgba(124, 255, 190, 0.42);

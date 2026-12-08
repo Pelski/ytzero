@@ -22,8 +22,11 @@ import { emit } from "../events";
 import { formatAgeUnit, formatVideoCount, LANGUAGES, languageName, useI18n, type I18nKey, type Language } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { applyUiFont } from "../uiFonts";
-import { normalizeSeasonalThemeSetting, type SeasonalThemeSetting } from "../../../shared/seasonalTheme";
-import { setSeasonalThemeSetting } from "../seasonalTheme";
+import {
+  normalizeSeasonalLogoSetting, normalizeSeasonalParticlePlacement, normalizeSeasonalThemeHidden, normalizeSeasonalThemeSetting,
+  type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSetting,
+} from "../../../shared/seasonalTheme";
+import { setSeasonalPreferences } from "../seasonalTheme";
 import { applyWatchedStyle, parseWatchedStyle, WATCHED_STYLES, type WatchedStyle } from "../watchedStyle";
 import { applyVideoCardActionsMode, parseVideoCardActionsMode, type VideoCardActionsMode } from "../videoCardActions";
 import { applyVideoCardActionConfig, parseVideoCardActionConfig, serializeVideoCardActionConfig, type VideoCardActionConfig } from "../videoCardActionConfig";
@@ -198,6 +201,9 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [watchedStyle, setWatchedStyle] = useState<WatchedStyle>("dimmed");
   const [uiFont, setUiFont] = useState("");
   const [seasonalTheme, setSeasonalTheme] = useState<SeasonalThemeSetting>("auto");
+  const [seasonalParticles, setSeasonalParticles] = useState<SeasonalParticlePlacement>("screen");
+  const [seasonalLogo, setSeasonalLogo] = useState(true);
+  const [seasonalHidden, setSeasonalHidden] = useState<SeasonalTheme[]>([]);
   const [videoCardActions, setVideoCardActions] = useState<VideoCardActionsMode>("hover");
   const [videoCardActionConfig, setVideoCardActionConfig] = useState<VideoCardActionConfig>(() => parseVideoCardActionConfig(null));
   const [videoCardSize, setVideoCardSize] = useState(248);
@@ -485,6 +491,9 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setWatchedStyle(parseWatchedStyle(r.settings.watched_style));
       setUiFont(r.settings.ui_font ?? "");
       setSeasonalTheme(normalizeSeasonalThemeSetting(r.settings.seasonal_theme));
+      setSeasonalParticles(normalizeSeasonalParticlePlacement(r.settings.seasonal_particles));
+      setSeasonalLogo(normalizeSeasonalLogoSetting(r.settings.seasonal_logo) === "1");
+      setSeasonalHidden(normalizeSeasonalThemeHidden(r.settings.seasonal_theme_hidden));
       setVideoCardActions(parseVideoCardActionsMode(r.settings.video_card_actions)); setVideoCardActionConfig(parseVideoCardActionConfig(r.settings.video_card_action_buttons));
       setVideoCardSize(parseVideoCardSize(r.settings.grid_size));
       const raw = r.settings.sidebar_nav;
@@ -844,16 +853,27 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     }
   };
 
-  const changeSeasonalTheme = async (next: SeasonalThemeSetting) => {
-    const previous = seasonalTheme;
-    setSeasonalTheme(next);
-    setSeasonalThemeSetting(next);
+  const changeSeasonal = async (patch: { theme?: SeasonalThemeSetting; particles?: SeasonalParticlePlacement; logo?: boolean; hidden?: SeasonalTheme[] }) => {
+    const previous = { theme: seasonalTheme, particles: seasonalParticles, logo: seasonalLogo, hidden: seasonalHidden };
+    const apply = (value: typeof previous) => {
+      setSeasonalTheme(value.theme);
+      setSeasonalParticles(value.particles);
+      setSeasonalLogo(value.logo);
+      setSeasonalHidden(value.hidden);
+      setSeasonalPreferences({ seasonal_theme: value.theme, seasonal_particles: value.particles, seasonal_logo: value.logo ? "1" : "0", seasonal_theme_hidden: value.hidden });
+    };
+    const next = { ...previous, ...patch };
+    apply(next);
     try {
-      await api.updateSettings({ seasonal_theme: next });
+      await api.updateSettings({
+        ...(patch.theme !== undefined && { seasonal_theme: next.theme }),
+        ...(patch.particles !== undefined && { seasonal_particles: next.particles }),
+        ...(patch.logo !== undefined && { seasonal_logo: next.logo ? "1" : "0" }),
+        ...(patch.hidden !== undefined && { seasonal_theme_hidden: JSON.stringify(next.hidden) }),
+      });
       showToast(t("displaySettingsSaved"));
     } catch (error) {
-      setSeasonalTheme(previous);
-      setSeasonalThemeSetting(previous);
+      apply(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1321,7 +1341,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
-    changeSeasonalTheme,
+    changeSeasonal,
     changeWatchedStyle,
     changelog,
     changelogRemoteError,
@@ -1525,7 +1545,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     watchShowRelated,
     watchedStyle,
     uiFont,
-    seasonalTheme,
+    seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden,
     videoCardActions, changeVideoCardActions,
     videoCardActionConfig, changeVideoCardActionConfig,
     youtubeTitleLanguage,
