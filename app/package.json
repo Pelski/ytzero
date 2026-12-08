@@ -2,7 +2,7 @@
   "name": "ytzero-app",
   "version": "0.1.0",
   "private": true,
-  "license": "AGPL-3.0-only",
+  "license": "Unlicense",
   "type": "module",
   "scripts": {
     "dev": "bun --watch src/index.ts",

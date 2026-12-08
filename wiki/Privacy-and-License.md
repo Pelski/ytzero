@@ -61,6 +61,6 @@ YouTube is a trademark of Google LLC. This project is not affiliated with, endor
 
 ## License
 
-This project is licensed under the **GNU Affero General Public License v3.0 only** (`AGPL-3.0-only`).
+This project is released into the public domain under **The Unlicense** (`Unlicense`).
 
 See [LICENSE](https://github.com/Pelski/ytzero/blob/main/LICENSE) for the full license text.
