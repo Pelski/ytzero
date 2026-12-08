@@ -362,6 +362,7 @@ export const api = {
   untagVideo: (id: string, tagId: number) =>
     http(`/videos/${id}/tags/${tagId}`, { method: "DELETE" }),
   channels: () => sharedGet<{ channels: Channel[]; instance_has_data: boolean }>("channels", "/channels"),
+  subscriptionState: () => sharedGet<{ has_subscriptions: boolean; instance_has_data: boolean }>("channels-subscription-state", "/channels/subscription-state"),
   channel: (id: string) => http<{ channel: Channel }>(`/channels/${id}`),
   recentChannels: () => sharedGet<{ channels: (Channel & { latest_thumbnail: string | null; latest_video_id: string | null; watched: number; watch_position: number | null; watch_duration: number | null })[] }>("channels-recent", "/channels/recent"),
   topChannels: () => sharedGet<{ channels: (Channel & { watch_count: number; is_live: number })[] }>("channels-top", "/channels/top"),

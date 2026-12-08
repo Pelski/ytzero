@@ -85,14 +85,16 @@ api.get("/channels", async (c) => {
     )
     .all(uid) as any[];
   return c.json({
-    channels: channels.map((ch) => ({
+    // The stored About and playlist JSON blobs are channel-page caches; the list never shows them,
+    // and with hundreds of subscriptions they made up most of a multi-megabyte response.
+    channels: channels.map(({ about_json, playlists_json: _playlists, ...ch }) => ({
       ...serializeChannel(ch),
       // This endpoint only returns subscriptions of the active profile. Do not
       // leak the legacy global channels.followed value into profile UI state.
       followed: 1,
       ...(() => {
         try {
-          const about = JSON.parse(ch.about_json ?? "{}") as { handle?: unknown; description?: unknown };
+          const about = JSON.parse(about_json ?? "{}") as { handle?: unknown; description?: unknown };
           return {
             handle: typeof about.handle === "string" ? about.handle : "",
             description: typeof about.description === "string" ? about.description : "",
@@ -108,6 +110,17 @@ api.get("/channels", async (c) => {
     // already has channels/videos from another profile or an import.
     instance_has_data: await instanceHasData(),
   });
+});
+
+// What the main feed needs to choose between the feed, "follow something" and the full
+// onboarding, without loading every subscription.
+api.get("/channels/subscription-state", async (c) => {
+  const uid = currentUserId(c);
+  const following = await database.prepare(
+    `SELECT 1 FROM user_channels uc JOIN channels ch ON ch.channel_id = uc.channel_id
+     WHERE uc.user_id = ? AND uc.followed = 1 AND ch.external = 0 LIMIT 1`
+  ).get(uid);
+  return c.json({ has_subscriptions: Boolean(following), instance_has_data: await instanceHasData() });
 });
 
 api.post("/channels", async (c) => {

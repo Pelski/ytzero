@@ -1,9 +1,15 @@
+// Channel avatars come from YouTube at 900px; the largest one the UI draws is 84 CSS px,
+// so anything bigger than twice that is only extra bytes to download and decode.
+const AVATAR_SIZE = /^(https:\/\/yt3\.(?:googleusercontent|ggpht)\.com\/[^?#]*=s)(\d+)(?=[-?#]|$)/;
+const MAX_AVATAR_PX = 176;
+
 // Route YouTube image URLs through the backend cache/proxy so they are stored
 // locally and survive origin rate-limiting (HTTP 429).
 export function img(url: string | null | undefined, options?: { onMiss?: "error" }): string {
   if (!url) return "";
   if (!/^https?:\/\//.test(url)) return url;
-  const proxyUrl = `/api/img?u=${encodeURIComponent(url)}`;
+  const sized = url.replace(AVATAR_SIZE, (match, prefix: string, size: string) => Number(size) > MAX_AVATAR_PX ? `${prefix}${MAX_AVATAR_PX}` : match);
+  const proxyUrl = `/api/img?u=${encodeURIComponent(sized)}`;
   return options?.onMiss === "error" ? `${proxyUrl}&onMiss=error` : proxyUrl;
 }
 

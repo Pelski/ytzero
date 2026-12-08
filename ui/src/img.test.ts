@@ -15,6 +15,16 @@ describe("image proxy URLs", () => {
   test("does not append proxy options to local image paths", () => {
     expect(img("/assets/poster.jpg", { onMiss: "error" })).toBe("/assets/poster.jpg");
   });
+
+  test("asks YouTube for channel avatars no larger than the UI draws them", () => {
+    const proxied = (url: string) => decodeURIComponent(img(url).slice("/api/img?u=".length));
+    expect(proxied("https://yt3.googleusercontent.com/abc=s900-c-k-c0x00ffffff-no-rj"))
+      .toBe("https://yt3.googleusercontent.com/abc=s176-c-k-c0x00ffffff-no-rj");
+    expect(proxied("https://yt3.ggpht.com/ytc/abc=s800")).toBe("https://yt3.ggpht.com/ytc/abc=s176");
+    expect(proxied("https://yt3.googleusercontent.com/abc=s88-c-k")).toBe("https://yt3.googleusercontent.com/abc=s88-c-k");
+    // Banners use width parameters and keep their resolution.
+    expect(proxied("https://yt3.googleusercontent.com/banner=w2560-fcrop64=1")).toBe("https://yt3.googleusercontent.com/banner=w2560-fcrop64=1");
+  });
 });
 
 describe("video thumbnail placeholders", () => {

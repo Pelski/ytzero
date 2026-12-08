@@ -274,8 +274,8 @@ export default function FeedPage({
 
   const loadSubscriptionState = useCallback(() => {
     setSubscriptionStateLoading(true);
-    return api.channels().then((r) => {
-      setHasSubscriptions(r.channels.some((channel) => channel.followed !== 0));
+    return api.subscriptionState().then((r) => {
+      setHasSubscriptions(r.has_subscriptions);
       setInstanceHasData(r.instance_has_data);
       setSubscriptionStateLoading(false);
     }).catch(console.error);
