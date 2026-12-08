@@ -9,7 +9,7 @@ import { useDocumentTitle } from "../useDocumentTitle";
 import { EmptyState, SelectMenu } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
 import { formatCalendarDay } from "../dateTime";
-import { PageSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton } from "../components/LoadingState";
 
 const RANGES = [7, 30, 90, 365];
 
@@ -61,6 +61,125 @@ function InsightMiniList({ title, items, empty }: { title?: string; items: Insig
   </div>;
 }
 
+const SKELETON_BAR_HEIGHTS = [38, 54, 30, 66, 48, 82, 44, 58, 36, 72, 50, 28, 62, 46, 78, 40, 56, 34, 68, 52, 42, 74, 32, 60, 46, 54, 38, 70, 44, 58];
+
+function InsightsCardHeadSkeleton() {
+  return (
+    <div className="insights-card-head">
+      <div className="insights-skeleton-head">
+        <div className="skeleton skeleton-line insights-skeleton-title" />
+        <div className="skeleton skeleton-line insights-skeleton-hint" />
+      </div>
+    </div>
+  );
+}
+
+function InsightsRankingsSkeleton() {
+  return (
+    <article className="insights-card">
+      <InsightsCardHeadSkeleton />
+      <div className="insights-ranking-list">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div className="insights-ranking" key={index}>
+            <div className="skeleton skeleton-line insights-skeleton-rank" />
+            <div className="skeleton insights-skeleton-avatar" />
+            <div className="insights-ranking-main">
+              <div className="skeleton skeleton-line insights-skeleton-ranking-title" />
+              <i />
+            </div>
+            <div className="skeleton skeleton-line insights-skeleton-time" />
+          </div>
+        ))}
+      </div>
+    </article>
+  );
+}
+
+function InsightsSkeleton() {
+  const { t } = useI18n();
+  return (
+    <div className="insights-page" role="status" aria-label={t("loading")}>
+      <header className="insights-hero" aria-hidden="true">
+        <div>
+          <span className="insights-eyebrow"><Activity size={15} /> {t("insightsEyebrow")}</span>
+          <h1>{t("insightsTitle")}</h1>
+        </div>
+        <div className="insights-filters">
+          <div className="skeleton insights-skeleton-select" />
+          <div className="skeleton insights-skeleton-range" />
+        </div>
+      </header>
+
+      <DelayedSkeleton>
+        <section className="insights-summary" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, index) => (
+            <article key={index}>
+              <div className="skeleton skeleton-line insights-skeleton-label" />
+              <div className="skeleton insights-skeleton-value" />
+              <div className="skeleton skeleton-line insights-skeleton-detail" />
+            </article>
+          ))}
+        </section>
+
+        <section className="insights-grid insights-grid-top" aria-hidden="true">
+          <article className="insights-card insights-trend-card">
+            <InsightsCardHeadSkeleton />
+            <div className="insights-daily-chart">
+              <div className="insights-daily-bars">
+                {SKELETON_BAR_HEIGHTS.map((height, index) => (
+                  <div className="insights-daily-column" key={index}>
+                    <div className="skeleton insights-skeleton-bar" style={{ height: `${height}%` }} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          </article>
+          <article className="insights-card">
+            <InsightsCardHeadSkeleton />
+            <div className="skeleton insights-skeleton-stack" />
+            <div className="insights-legend">
+              {[0, 1, 2].map((index) => <div key={index}><div className="skeleton skeleton-line insights-skeleton-legend" /></div>)}
+            </div>
+            <div className="insights-lengths">
+              {[0, 1, 2, 3].map((index) => (
+                <div key={index}>
+                  <span>
+                    <div className="skeleton skeleton-line insights-skeleton-length-title" />
+                    <div className="skeleton skeleton-line insights-skeleton-length-meta" />
+                  </span>
+                  <div className="skeleton skeleton-line insights-skeleton-time" />
+                  <i />
+                </div>
+              ))}
+            </div>
+            <div className="skeleton insights-skeleton-stack" />
+          </article>
+        </section>
+
+        <section className="insights-card insights-rhythm" aria-hidden="true">
+          <InsightsCardHeadSkeleton />
+          <div className="insights-heatmap-wrap">
+            <div className="insights-heatmap">
+              {Array.from({ length: 7 }, (_, row) => (
+                <div className="insights-heat-row insights-heat-row--skeleton" key={row}>
+                  <strong />
+                  {Array.from({ length: 24 }, (_, cell) => <span key={cell} />)}
+                </div>
+              ))}
+              <div className="insights-heat-row insights-heat-axis"><span /></div>
+            </div>
+          </div>
+        </section>
+
+        <section className="insights-grid insights-rankings" aria-hidden="true">
+          <InsightsRankingsSkeleton />
+          <InsightsRankingsSkeleton />
+        </section>
+      </DelayedSkeleton>
+    </div>
+  );
+}
+
 export default function InsightsPage({ shortsEnabled }: { shortsEnabled: boolean }) {
   const { t, locale, language } = useI18n();
   useDocumentTitle(t("insightsTitle"));
@@ -88,7 +207,7 @@ export default function InsightsPage({ shortsEnabled }: { shortsEnabled: boolean
     return formatCalendarDay(`2024-01-0${index + 1}`, locale, { weekday: "long" });
   }), [locale]);
 
-  if (!data && loading) return <PageSkeleton />;
+  if (!data && loading) return <InsightsSkeleton />;
   // An error is a failure, not a milestone — only the genuine no-data case gets art.
   if (!data) return error
     ? <EmptyState title={error} />

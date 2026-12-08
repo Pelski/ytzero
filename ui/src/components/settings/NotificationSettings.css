@@ -1,5 +1,4 @@
 .notification-settings { display: grid; gap: 12px; }
-.notification-settings__loading { min-height: 120px; display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--text-2); }
 .notification-settings__group { display: grid; gap: 8px; }
 .notification-settings__search { margin-bottom: 16px; }
 .notification-settings__group h3 { margin: 0; font-size: 14px; font-weight: 600; }

@@ -633,7 +633,6 @@ export const hu: Locale = {
     channelOpenSyncRecent: "Legújabb videók",
     channelOpenSyncFull: "Teljes előzmény",
     channelPosts: "Bejegyzések",
-    channelPostsLoading: "Bejegyzések betöltése…",
     channelPostsError: "A bejegyzéseket nem sikerült betölteni",
     channelPostsEmpty: "Nincsenek bejegyzések",
     channelPostsEmptyHint: "Ennek a csatornának nincs nyilvános közösségi bejegyzése, vagy a YouTube nem adta vissza őket.",

@@ -20,6 +20,28 @@
 .ui-form-actions--start { justify-content: flex-start; }
 .ui-form-actions--end { justify-content: flex-end; }
 .ui-form-actions--between { justify-content: space-between; }
+.ui-settings-skeleton { min-width: 0; }
+.ui-settings-skeleton__bar { border-radius: 99px; display: block; height: 11px; max-width: 100%; }
+.ui-settings-skeleton__bar--title { height: 14px; margin: 2px 0; width: min(230px, 58%); }
+.ui-settings-skeleton__bar--text { height: 10px; margin: 4px 0; }
+.ui-setting-row-skeleton__description .ui-settings-skeleton__bar--text { margin: 0; }
+.ui-settings-skeleton__bar--title-line { height: 12px; margin: 3px 0; }
+.ui-settings-skeleton__media--avatar { border-radius: 50%; height: 34px; width: 34px; }
+.ui-settings-skeleton__media--icon { border-radius: 8px; height: 34px; width: 34px; }
+.ui-settings-skeleton__media--thumb { aspect-ratio: 16 / 9; border-radius: 7px; height: 54px; }
+.ui-settings-skeleton__action { border-radius: 99px; display: block; }
+.ui-settings-skeleton__action--sm { height: 30px; }
+.ui-settings-skeleton__action--md { height: 36px; }
+.ui-setting-row-skeleton .ui-setting-row__copy { flex: 1 1 auto; }
+.ui-setting-row-skeleton__label, .ui-setting-row-skeleton__description { align-items: center; display: flex; }
+.ui-setting-row-skeleton__label { height: 18px; }
+.ui-setting-row-skeleton__description { height: 17px; margin-top: 2px; }
+.ui-settings-skeleton__control { border-radius: 99px; display: block; }
+.ui-settings-skeleton__control--switch { height: 22px; width: 40px; }
+.ui-settings-skeleton__control--select { border-radius: 8px; height: 36px; width: 160px; }
+.ui-settings-skeleton__control--input { border-radius: 8px; height: 36px; width: min(240px, 100%); }
+.ui-settings-skeleton__control--button { border-radius: 99px; height: 36px; width: 108px; }
+.ui-settings-skeleton__control--segmented { border-radius: 8px; height: 36px; width: 210px; }
 .settings-advanced-head { margin-bottom: 16px; }
 .settings-changelog { display: grid; gap: 14px; }
 .settings-changelog-head { margin-bottom: 2px; }

@@ -11,7 +11,7 @@ import TagPickerMenu from "../components/TagPickerMenu";
 import Tooltip from "../components/Tooltip";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, SectionHeaderSkeleton, VideoGridSkeleton } from "../components/LoadingState";
 import { img } from "../img";
 import { emit } from "../events";
 import { formatAddedVideos, formatPlaylistVideoCount, useI18n } from "../i18n";
@@ -31,6 +31,19 @@ import { HeaderSettingsHeader, HeaderSettingsItem, HeaderSettingsOption, HeaderS
 type Tab = "videos" | "shorts" | "playlists" | "posts" | "processing";
 // Matches the server's default /feed page size.
 const CHANNEL_PAGE_SIZE = 40;
+
+function ChannelSearchSkeleton() {
+  return (
+    <DelayedSkeleton>
+      <div className="channel-content-search-results">
+        <section>
+          <SectionHeaderSkeleton />
+          <VideoGridSkeleton delay={0} showAvatar={false} />
+        </section>
+      </div>
+    </DelayedSkeleton>
+  );
+}
 
 export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: { onPlay: (v: Video) => void; shortsEnabled: boolean; channelOpenSync: ChannelOpenSyncMode }) {
   const { t, language, locale, timeZone } = useI18n();
@@ -524,11 +537,17 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
         )}
       </div>
       <div className="channel-header">
-        {about?.avatar && <img className="channel-avatar" src={img(about.avatar)} alt="" />}
+        {about ? about.avatar && <img className="channel-avatar" src={img(about.avatar)} alt="" /> : <div className="channel-avatar skeleton" aria-hidden="true" />}
         <div className="channel-info">
-          <div className="channel-title-line"><h1 className="channel-title">{about?.title ?? "…"}</h1>{manualStatus !== "active" && <Badge variant="warning">{manualStatusLabel}</Badge>}</div>
+          <div className="channel-title-line"><h1 className="channel-title" aria-label={about ? undefined : t("loading")}>{about ? about.title : <span className="skeleton channel-skeleton-title" aria-hidden="true" />}</h1>{manualStatus !== "active" && <Badge variant="warning">{manualStatusLabel}</Badge>}</div>
           {localFolder && <div className="channel-status-note">{t("localChannelServerFolder", { folder: localFolder })}</div>}
           {manualStatus !== "active" && <div className="channel-status-note">{t("channelStatusSyncDisabled")}</div>}
+          {!about && (
+            <div aria-hidden="true">
+              <div className="channel-stats"><span className="skeleton channel-skeleton-stats" /></div>
+              <div className="channel-skeleton-desc"><span className="skeleton channel-skeleton-line" /><span className="skeleton channel-skeleton-line channel-skeleton-line--short" /></div>
+            </div>
+          )}
           {about && (about.subscriberCount || about.stats.length > 0) && (
             <div className="channel-stats">
               {about.subscriberCount && <span>{about.subscriberCount} {t("subscribers")}</span>}
@@ -736,7 +755,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
       </div>
 
       {searchActive && (
-        searchLoading ? <VideoGridSkeleton /> : matchingPlaylists.length === 0 && searchVideos.length === 0 ?
+        searchLoading ? <ChannelSearchSkeleton /> : matchingPlaylists.length === 0 && searchVideos.length === 0 ?
           <EmptyState title={t("channelSearchEmpty")} /> :
           <div className="channel-content-search-results">
             {matchingPlaylists.length > 0 && <section>
@@ -755,7 +774,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
 
       {!searchActive && tab === "videos" &&
         (videosLoading ? (
-          <VideoGridSkeleton />
+          <VideoGridSkeleton showAvatar={false} />
         ) : regularVideos.length === 0 ? (
           <EmptyState title={t("channelVideosEmpty")} description={local ? t("localChannelEmpty") : manualStatus !== "active" ? t("channelStatusSyncDisabled") : t("channelVideosEmptyHint")} action={manualStatus === "active" && (!local || localFolder) && <Button variant="primary" onClick={() => void handleSync()} disabled={syncing}>
               <RefreshCw size={15} className={channelSyncActive ? "channel-spin" : undefined} />
@@ -771,7 +790,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
 
       {shortsEnabled && !searchActive && tab === "shorts" && (
         videosLoading ? (
-          <VideoGridSkeleton />
+          <VideoGridSkeleton showAvatar={false} />
         ) : (
           <div className="video-grid">
             {shorts.map((v) => (
@@ -783,7 +802,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
 
       {!searchActive && tab === "processing" && (
         processingLoading ? (
-          <VideoGridSkeleton />
+          <VideoGridSkeleton showAvatar={false} />
         ) : processingVideos.length === 0 ? (
           <EmptyState title={t("processingEmpty")} description={t("processingEmptyHint")} />
         ) : (
@@ -797,7 +816,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
 
       {!searchActive && tab === "playlists" &&
         (playlists === null ? (
-          <VideoGridSkeleton />
+          <VideoGridSkeleton showAvatar={false} showMeta={false} />
         ) : playlists.length === 0 ? (
           <EmptyState title={t("publicPlaylistsEmpty")} />
         ) : (
@@ -831,7 +850,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
 
       {!searchActive && (tab === "videos" || tab === "shorts" || tab === "processing") && (tab === "processing" ? !processingLoading : !videosLoading) && (
         <>
-          {(tab === "processing" ? processingLoadingMore : loadingMore) && <VideoGridSkeleton count={4} />}
+          {(tab === "processing" ? processingLoadingMore : loadingMore) && <VideoGridSkeleton count={4} showAvatar={false} />}
           {(tab === "processing" ? processingHasMore : hasMore) && <div ref={loadMoreRef} style={{ height: 1 }} />}
         </>
       )}

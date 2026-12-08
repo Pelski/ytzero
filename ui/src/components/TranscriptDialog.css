@@ -36,18 +36,20 @@
 }
 
 .transcript-dialog__loading {
-  align-content: center;
-  color: var(--text-2);
+  align-content: start;
   display: grid;
-  gap: 10px;
+  gap: 14px;
   inset: 16px;
-  justify-items: center;
   position: absolute;
 }
 
-.transcript-dialog__loading svg {
-  color: var(--text-3);
+.transcript-dialog__loading-line {
+  height: 11px;
 }
+
+.transcript-dialog__loading-line:nth-child(3n) { width: 82%; }
+.transcript-dialog__loading-line:nth-child(3n + 1) { width: 94%; }
+.transcript-dialog__loading-line:nth-child(3n + 2) { width: 68%; }
 
 .transcript-dialog__failure {
   align-items: center;

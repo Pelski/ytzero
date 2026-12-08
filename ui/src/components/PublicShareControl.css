@@ -43,7 +43,6 @@
 }
 
 .public-sharing-settings { display: grid; gap: 12px; }
-.public-sharing-settings__loading { align-items: center; color: var(--text-2); display: flex; gap: 10px; justify-content: center; min-height: 120px; }
 .public-sharing-settings__list .ui-list-row__content { min-width: 0; }
 .public-sharing-settings__resource-icon { align-items: center; background: var(--surface-2); border-radius: 8px; color: var(--text-2); display: flex; height: 36px; justify-content: center; width: 36px; }
 .public-sharing-settings__resource-icon svg { height: 18px; width: 18px; }

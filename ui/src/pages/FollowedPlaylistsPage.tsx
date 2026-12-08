@@ -7,10 +7,37 @@ import { img } from "../img";
 import { formatTimeAgo, useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { VideoThumbnail, watchProgress } from "../components/VideoThumbnail";
-import { VideoGridSkeleton } from "../components/LoadingState";
 import { Badge, EmptyState, PageHeader } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
-import ChannelPlaylistHero from "../components/ChannelPlaylistHero";
+import ChannelPlaylistHero, { ChannelPlaylistHeroSkeleton } from "../components/ChannelPlaylistHero";
+import { useDelayedVisibility } from "../components/LoadingState";
+
+function FollowedPlaylistsSkeleton({ sections = 2, rows = 3, delay = 200 }: { sections?: number; rows?: number; delay?: number }) {
+  const { t } = useI18n();
+  const visible = useDelayedVisibility(delay);
+  if (!visible) return null;
+  return (
+    <div className="followed-playlists-view" role="status" aria-label={t("loading")}>
+      {Array.from({ length: sections }, (_, section) => (
+        <section className="followed-playlist-section" aria-hidden="true" key={section}>
+          <ChannelPlaylistHeroSkeleton compact delay={0} decorative />
+          <div className="scheduled-list followed-playlist-videos">
+            {Array.from({ length: rows }, (_, row) => (
+              <article className="scheduled-item followed-playlist-video" key={row}>
+                <div className="skeleton followed-playlist-skeleton__thumb" />
+                <div className="scheduled-info">
+                  <div className="skeleton followed-playlist-skeleton__title" />
+                  <div className="skeleton followed-playlist-skeleton__channel" />
+                </div>
+                <div className="skeleton followed-playlist-skeleton__date" />
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
 
 export default function FollowedPlaylistsPage() {
   const { t, language } = useI18n();
@@ -34,7 +61,7 @@ export default function FollowedPlaylistsPage() {
     <>
       <PageHeader title={t("navFollowedPlaylists")} />
       {loading && playlists.length === 0 ? (
-        <VideoGridSkeleton gridSize="sm" />
+        <FollowedPlaylistsSkeleton />
       ) : playlists.length === 0 ? (
         <EmptyState
           art={<EmptyArt scene="playlistEmpty" />}

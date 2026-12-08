@@ -15,7 +15,6 @@ export const clusterPtBr: Record<keyof typeof clusterEn, string> = {
   clusterTab: "Cluster",
   clusterTitle: "Saúde do cluster",
   clusterDescription: "Heartbeats PostgreSQL em tempo real, funções dos nós, versões e configurações de execução sem segredos.",
-  clusterLoading: "Carregando o estado do cluster…",
   clusterHealthy: "Saudável",
   clusterNeedsAttention: "Requer atenção",
   clusterRefresh: "Atualizar",

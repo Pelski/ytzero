@@ -105,3 +105,11 @@
   .dl-row { flex-wrap: wrap; }
   .dl-library-search { max-width: none; width: 100%; }
 }
+
+/* ---------- loading skeleton ---------- */
+.dl-skeleton-icon { border-radius: 4px; flex-shrink: 0; height: 15px; width: 15px; }
+.dl-storage-info .dl-skeleton-storage-text { height: 12px; width: 120px; }
+.dl-skeleton-chip { border-radius: 9px; height: 34px; width: 64px; }
+.dl-library-tools .dl-skeleton-search { border-radius: 8px; height: 32px; width: 280px; }
+.dl-info .dl-skeleton-meta { width: 40%; }
+.dl-skeleton-action { border-radius: 8px; height: 32px; width: 32px; }

@@ -27,6 +27,8 @@
 .profile-notification .ui-list-row__description { font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-notification-comment-quote { display: -webkit-box; font-style: italic; line-height: 1.35; overflow: hidden; white-space: normal; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .profile-notification time { color: var(--text-3); font-size: 10.5px; line-height: 1.2; }
+.profile-notifications-skeleton__title { display: block; height: 12px; margin-bottom: 4px; max-width: 78%; }
+.profile-notifications-skeleton__description { display: block; height: 10px; width: 52%; }
 .profile-notifications-empty { color: var(--text-3); font-size: 13px; padding: 22px 12px; text-align: center; }
 .profile-notifications-read-all { background: transparent; border: 0; border-radius: 8px; color: var(--accent); cursor: pointer; font-size: 11.5px; margin-top: 5px; padding: 6px 8px; text-align: center; width: 100%; }
 .profile-notifications-read-all:hover { background: var(--surface); }

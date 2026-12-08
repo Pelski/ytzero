@@ -5,7 +5,7 @@ import { ChevronDown, ChevronUp, Download, Edit3, Gauge, GripVertical, ListFilte
 import { api, type DownloadQuality, type UserPlaylist, type Video } from "../api";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { VideoGridSkeleton, useDelayedVisibility } from "../components/LoadingState";
 import { PlaylistIcon, PlaylistIconPicker } from "../components/PlaylistIcon";
 import Popconfirm from "../components/Popconfirm";
 import { emit } from "../events";
@@ -18,6 +18,25 @@ import type { PlayVideo, PlaybackQueueContext } from "../playbackQueue";
 import { normalizeUserPlaylistSort, type UserPlaylistSort } from "../playlistSort";
 import { HeaderSettingsHeader, HeaderSettingsItem, HeaderSettingsOption, HeaderSettingsPopover } from "../components/HeaderSettingsMenu";
 import PublicShareControl from "../components/PublicShareControl";
+
+function UserPlaylistHeaderSkeleton({ delay = 200 }: { delay?: number }) {
+  const visible = useDelayedVisibility(delay);
+  if (!visible) return null;
+  return (
+    <div aria-hidden="true">
+      <PageHeader
+        icon={<div className="playlist-icon skeleton" />}
+        title={<span className="skeleton user-playlist-skeleton__title" />}
+        description={<span className="skeleton user-playlist-skeleton__description" />}
+        actions={<>
+          <span className="skeleton user-playlist-skeleton__action" />
+          <span className="skeleton user-playlist-skeleton__action user-playlist-skeleton__action--icon" />
+          <span className="skeleton user-playlist-skeleton__action user-playlist-skeleton__action--icon" />
+        </>}
+      />
+    </div>
+  );
+}
 
 export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
   const { t, language } = useI18n();
@@ -207,7 +226,7 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
     { value: "title-desc", label: t("playlistSortTitleDesc") },
   ];
   const sortLabel = sortOptions.find((option) => option.value === sort)?.label ?? t("playlistSortAddedNewest");
-  if (!playlist && loading) return <VideoGridSkeleton gridSize="sm" />;
+  if (!playlist && loading) return <><UserPlaylistHeaderSkeleton /><VideoGridSkeleton gridSize="sm" /></>;
   if (!playlist) return null;
   const playlistSettingsAction = <HeaderSettingsPopover
     open={settingsOpen}

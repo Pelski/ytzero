@@ -4,7 +4,34 @@ import { Link } from "react-router-dom";
 import type { FollowedPlaylist } from "../api";
 import { img } from "../img";
 import { formatPlaylistVideoCount, useI18n } from "../i18n";
+import { useDelayedVisibility } from "./LoadingState";
 import "./ChannelPlaylistHero.css";
+
+export function ChannelPlaylistHeroSkeleton({ compact = false, delay = 200, decorative = false }: { compact?: boolean; delay?: number; decorative?: boolean }) {
+  const { t } = useI18n();
+  const visible = useDelayedVisibility(delay);
+  if (!visible) return null;
+  return (
+    <header className={`channel-playlist-hero channel-playlist-hero--skeleton${compact ? " channel-playlist-hero--compact" : ""}`} {...(decorative ? { "aria-hidden": true } : { role: "status", "aria-label": t("loading") })}>
+      <div className="channel-playlist-hero__media skeleton" aria-hidden="true" />
+      <div className="channel-playlist-hero__content" aria-hidden="true">
+        <div className="skeleton channel-playlist-hero-skeleton__eyebrow" />
+        <div className="skeleton channel-playlist-hero-skeleton__title" />
+        <div className="channel-playlist-hero__channel">
+          <span className="skeleton channel-playlist-hero__avatar-fallback" />
+          <span className="channel-playlist-hero__channel-copy">
+            <span className="skeleton channel-playlist-hero-skeleton__channel-label" />
+            <span className="skeleton channel-playlist-hero-skeleton__channel-name" />
+          </span>
+        </div>
+        {!compact && <div className="channel-playlist-hero__actions">
+          <span className="skeleton channel-playlist-hero-skeleton__action" />
+          <span className="skeleton channel-playlist-hero-skeleton__action channel-playlist-hero-skeleton__action--icon" />
+        </div>}
+      </div>
+    </header>
+  );
+}
 
 export default function ChannelPlaylistHero({ playlist, compact = false, status, actions }: {
   playlist: FollowedPlaylist;

@@ -52,9 +52,7 @@ export default function DiscoveryPage({ onPlay }: { onPlay: (v: Video) => void }
     }));
   };
 
-  if (loading) return <VideoGridSkeleton gridSize={gridSize} />;
-
-  if (!enabled) {
+  if (!loading && !enabled) {
     return (
       <EmptyState icon={<Sparkles />} title={t("discoveryDisabled")} />
     );
@@ -62,9 +60,13 @@ export default function DiscoveryPage({ onPlay }: { onPlay: (v: Video) => void }
 
   return (
     <>
-      <PageHeader title={t("discoveryTitle")} actions={<IconButton label={t("refresh")} icon={<RefreshCw className={refreshing ? "spin" : undefined} />} onClick={refresh} disabled={refreshing} />} />
+      <PageHeader title={t("discoveryTitle")} actions={<IconButton label={t("refresh")} icon={<RefreshCw className={refreshing ? "spin" : undefined} />} onClick={refresh} disabled={refreshing || loading} />} />
 
-      {local.length === 0 ? (
+      {loading ? (
+        <section className="discovery-section">
+          <VideoGridSkeleton gridSize={gridSize} />
+        </section>
+      ) : local.length === 0 ? (
         <EmptyState art={<EmptyArt scene="noDiscovery" />} title={t("discoveryEmpty")} description={t("discoveryEmptyHint")} />
       ) : null}
 

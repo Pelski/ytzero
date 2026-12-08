@@ -3,6 +3,9 @@
 .profile-management-toolbar__access { display: flex; flex-wrap: wrap; gap: 8px; }
 .profile-management-list { display: grid; gap: 10px; }
 .profile-management-item { background: var(--surface-2); border: 1px solid var(--surface-3); border-radius: 12px; min-width: 0; overflow: hidden; }
+.profile-management-skeleton__avatar { border-radius: 50%; height: 44px; width: 44px; }
+.profile-management-skeleton__select { border-radius: 8px; display: block; height: 36px; width: 100%; }
+.profile-management-skeleton__edit { border-radius: 99px; display: block; height: 36px; width: 82px; }
 .profile-management-item--active { border-color: color-mix(in srgb,var(--accent) 72%,var(--surface-3)); }
 .profile-management-item__summary { align-items: center; display: grid; gap: 14px; grid-template-columns: auto minmax(150px,1fr) minmax(190px,260px) auto; min-width: 0; padding: 13px 14px; }
 .profile-management-item__identity { display: grid; gap: 5px; min-width: 0; }

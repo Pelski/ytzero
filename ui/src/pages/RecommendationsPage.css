@@ -71,6 +71,12 @@
 .recommendations-signal__copy strong { color: var(--text); font-size: 12.5px; font-weight: 650; }
 .recommendations-signal__copy small { color: var(--text-3); font-size: 11px; }
 
+.recommendations-signal-skeleton {
+  border-radius: 7px;
+  height: 38px;
+  width: 150px;
+}
+
 .recommendations-inline-error {
   margin-bottom: 16px;
 }

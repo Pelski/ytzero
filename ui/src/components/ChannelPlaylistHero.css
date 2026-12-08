@@ -16,6 +16,16 @@
 .channel-playlist-hero__channel-copy strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .channel-playlist-hero__channel > svg { color: var(--text-2); flex: 0 0 auto; height: 17px; width: 17px; }
 .channel-playlist-hero__actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.channel-playlist-hero--skeleton { pointer-events: none; }
+.channel-playlist-hero--skeleton .channel-playlist-hero__avatar-fallback { background: var(--surface-3); }
+.channel-playlist-hero-skeleton__eyebrow { border-radius: 99px; height: 11px; margin-bottom: 7px; width: 96px; }
+.channel-playlist-hero-skeleton__title { border-radius: 10px; height: 36px; margin-bottom: 18px; max-width: 100%; width: 420px; }
+.channel-playlist-hero-skeleton__channel-label { border-radius: 99px; height: 9px; margin-bottom: 4px; width: 64px; }
+.channel-playlist-hero-skeleton__channel-name { border-radius: 99px; height: 13px; width: 55%; }
+.channel-playlist-hero-skeleton__action { border-radius: 8px; height: 36px; width: 120px; }
+.channel-playlist-hero-skeleton__action--icon { width: 36px; }
+.channel-playlist-hero--compact .channel-playlist-hero-skeleton__eyebrow { margin-bottom: 4px; }
+.channel-playlist-hero--compact .channel-playlist-hero-skeleton__title { height: 24px; margin-bottom: 0; }
 
 @media (max-width: 860px) { .channel-playlist-hero { grid-template-columns: minmax(210px, 260px) minmax(0, 1fr); } }
 @media (max-width: 660px) {

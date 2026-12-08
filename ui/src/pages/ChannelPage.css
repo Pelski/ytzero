@@ -56,6 +56,11 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.channel-skeleton-title { border-radius: 99px; display: block; height: 20px; margin: 3px 0; max-width: 100%; width: 220px; }
+.channel-skeleton-stats { border-radius: 99px; height: 11px; margin: 3px 0; width: 260px; }
+.channel-skeleton-desc { display: grid; gap: 8.75px; max-width: 720px; padding-bottom: 8.75px; }
+.channel-skeleton-line { border-radius: 99px; height: 10px; }
+.channel-skeleton-line--short { width: 60%; }
 
 .channel-about-extra {
   margin-top: 12px;

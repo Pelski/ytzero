@@ -30,6 +30,10 @@
   height: 26px;
   stroke-width: 1.7;
 }
+.user-playlist-skeleton__title { border-radius: 99px; display: block; height: 16px; margin: 3px 0; width: 200px; }
+.user-playlist-skeleton__description { border-radius: 99px; display: block; height: 11px; margin: 4px 0; width: 90px; }
+.user-playlist-skeleton__action { border-radius: 8px; height: 36px; width: 110px; }
+.user-playlist-skeleton__action--icon { width: 36px; }
 .playlist-title-edit {
   opacity: 0;
   transform: translateX(-4px);

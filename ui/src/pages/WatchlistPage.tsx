@@ -8,7 +8,7 @@ import { useI18n, type I18nKey } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { SchedulePicker } from "../components/VideoScheduleActions";
 import { formatVideoDuration, parseVideoDurationSeconds } from "../components/VideoCard";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, SectionHeaderSkeleton } from "../components/LoadingState";
 import { VideoThumbnail, watchProgress } from "../components/VideoThumbnail";
 import { EmptyState, IconButton, LocalToast, PageHeader, SectionHeader, SelectMenu } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
@@ -38,6 +38,32 @@ function formatShowFrom(showFrom: string, t: TranslateFn, locale: string, timeZo
   const weekday = formatAppDate(showFrom, locale, timeZone, { weekday: "long" });
   const date = formatAppDate(showFrom, locale, timeZone, { day: "numeric", month: "short" });
   return t("scheduledAt", { weekday, date, time });
+}
+
+function WatchlistSkeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <DelayedSkeleton>
+      <section className="bucket-section">
+        <SectionHeaderSkeleton />
+        <div className="scheduled-list" aria-hidden="true">
+          {Array.from({ length: rows }, (_, index) => (
+            <div className="scheduled-item" key={index}>
+              <div className="skeleton watchlist-skeleton-thumb" />
+              <div className="scheduled-info">
+                <div className="skeleton skeleton-line skeleton-line-title" />
+                <div className="skeleton skeleton-line skeleton-line-channel watchlist-skeleton-channel" />
+              </div>
+              <div className="scheduled-date"><div className="skeleton skeleton-line watchlist-skeleton-date" /></div>
+              <div className="scheduled-actions">
+                <div className="skeleton watchlist-skeleton-schedule" />
+                <div className="skeleton watchlist-skeleton-remove" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </DelayedSkeleton>
+  );
 }
 
 export default function WatchlistPage() {
@@ -96,7 +122,7 @@ export default function WatchlistPage() {
     <>
       <PageHeader
         title={t("navWatchlist")}
-        actions={videos.length > 0 && (
+        actions={videos.length > 0 ? (
           <SelectMenu
             value={sort}
             label={t("watchlistSort")}
@@ -112,10 +138,10 @@ export default function WatchlistPage() {
               sessionStorage.setItem("watchlistSort", next);
             }}
           />
-        )}
+        ) : loading ? <div className="skeleton watchlist-skeleton-sort" aria-hidden="true" /> : null}
       />
       {loading && videos.length === 0 ? (
-        <VideoGridSkeleton />
+        <WatchlistSkeleton />
       ) : videos.length === 0 ? (
         <EmptyState art={<EmptyArt scene="scheduleClear" />} title={t("watchlistEmpty")} description={t("watchlistEmptyHint")} />
       ) : (

@@ -11,7 +11,8 @@ import { WATCHED_STYLES } from "../../watchedStyle";
 import { VIDEO_CARD_ACTIONS_MODES, type VideoCardActionsMode } from "../../videoCardActionOptions";
 import { useSettingsPageController } from "../../pages/useSettingsPageController";
 import Popconfirm from "../Popconfirm";
-import { Button, ColorPicker, Divider, Inline, Input, InputGroup, SelectMenu, SettingRow, SettingsSection, Slider, Switch, Text } from "../ui";
+import { Button, ColorPicker, Divider, Inline, Input, InputGroup, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
+import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
@@ -327,7 +328,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
           </SettingsSection>
           }
           {FeedBuilderSettings && displaySubTab === "feed" && canManageArea("feed") && (
-            <Suspense fallback={null}><FeedBuilderSettings showToast={showToast} /></Suspense>
+            <Suspense fallback={<FeedBuilderSettingsSkeleton />}><FeedBuilderSettings showToast={showToast} /></Suspense>
           )}
           {displaySubTab === "playback" && canManageArea("playback") && <SettingsSection title={t("displayPlayback")} className="settings-display-group">
           <SettingRow label={t("videoCardActionsLabel")} description={t("videoCardActionsHint")}>
@@ -353,7 +354,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
           <SettingRow label={t("itemOrder")} description={t("itemOrderHint")} align="start" className="video-card-action-setting">
             <VideoCardActionEditor value={videoCardActionConfig} mode={videoCardActions} onChange={changeVideoCardActionConfig} />
           </SettingRow>
-          <Suspense fallback={<SettingRow label={t("videoCardSwipeLabel")}><span /></SettingRow>}><VideoCardSwipeSetting showToast={showToast} /></Suspense>
+          <Suspense fallback={<SettingRowSkeleton align="start" control="segmented" />}><VideoCardSwipeSetting showToast={showToast} /></Suspense>
           <SettingRow label={t("watchShowRelated")} description={t("watchShowRelatedHint")}>
             <Switch checked={watchShowRelated} onCheckedChange={() => toggleWatchRelated()} />
           </SettingRow>

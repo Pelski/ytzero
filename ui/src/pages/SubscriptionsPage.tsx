@@ -10,7 +10,7 @@ import TagChip from "../components/TagChip";
 import TagCreateForm from "../components/TagCreateForm";
 import TagFilterBar from "../components/TagFilterBar";
 import TagPickerMenu from "../components/TagPickerMenu";
-import { TableSkeleton } from "../components/LoadingState";
+import "../components/LoadingState.css";
 import ChannelSearchPicker from "../components/ChannelSearchPicker";
 import ChannelSyncDialog from "../components/ChannelSyncDialog";
 import { Badge, Button, Checkbox, EmptyState, IconButton, PageHeader, Popover, ProgressBar, SelectMenu, useHorizontalDragScroll } from "../components/ui";
@@ -164,6 +164,28 @@ function ChannelTagsRow({ channel, tags, onApply, onTagCreated }: { channel: Cha
         </div>
       </div>
       <ChannelTagPicker channel={channel} tags={tags} onApply={onApply} onTagCreated={onTagCreated} />
+    </div>
+  );
+}
+
+function SubscriptionsSkeleton({ count = 12 }: { count?: number }) {
+  const { t } = useI18n();
+  return (
+    <div className="subs-grid" role="status" aria-label={t("loading")}>
+      {Array.from({ length: count }, (_, index) => (
+        <div className="subs-card subs-card--skeleton" aria-hidden="true" key={index}>
+          <div className="subs-card-head">
+            <div className="subs-card-main">
+              <div className="skeleton subs-card-avatar" />
+              <div className="subs-card-body">
+                <div className="skeleton subs-skeleton-title" />
+                <div className="skeleton subs-skeleton-meta" />
+              </div>
+            </div>
+          </div>
+          <div className="subs-card-tags-row"><div className="skeleton subs-skeleton-tag-button" /></div>
+        </div>
+      ))}
     </div>
   );
 }
@@ -441,7 +463,7 @@ export default function SubscriptionsPage({ isAdmin }: { isAdmin: boolean }) {
       />
 
       {loading ? (
-        <TableSkeleton rows={8} columns={3} />
+        <SubscriptionsSkeleton />
       ) : filteredChannels.length === 0 ? (
         query || selectedTags.length > 0 ? (
           // A filtered miss is a query outcome, not a milestone — stays plain

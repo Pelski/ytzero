@@ -4,7 +4,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, SectionHeaderSkeleton, VideoGridSkeleton } from "../components/LoadingState";
 import { Button, EmptyState, PageHeader, SectionHeader } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
 import { appDayKey, calendarDayDifference, formatCalendarDay } from "../dateTime";
@@ -94,7 +94,12 @@ export default function HistoryPage({ onPlay, allowHistoryDeletion }: { onPlay: 
     <>
       <PageHeader title={t("historyTitle")} />
       {loading && videos.length === 0 ? (
-        <VideoGridSkeleton />
+        <DelayedSkeleton>
+          <section className="history-day-section">
+            <SectionHeaderSkeleton />
+            <VideoGridSkeleton delay={0} />
+          </section>
+        </DelayedSkeleton>
       ) : videos.length === 0 ? (
         <EmptyState art={<EmptyArt scene="noHistory" />} title={t("historyEmpty")} description={t("historyEmptyHint")} />
       ) : (

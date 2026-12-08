@@ -75,3 +75,12 @@
     margin-top: 2px;
   }
 }
+
+/* ---------- loading skeleton ---------- */
+.watchlist-skeleton-sort { width: 170px; height: 36px; border-radius: 8px; }
+.watchlist-skeleton-thumb { width: var(--scheduled-thumb-w, 88px); aspect-ratio: 16 / 9; border-radius: 4px; }
+.scheduled-info .watchlist-skeleton-channel { width: 40%; }
+.scheduled-info .skeleton-line-title { margin-bottom: 8px; }
+.scheduled-date .watchlist-skeleton-date { width: 110px; height: 12px; }
+.watchlist-skeleton-schedule { grid-column: 1 / span 3; height: 36px; border-radius: 8px; }
+.watchlist-skeleton-remove { width: 36px; height: 36px; border-radius: 8px; }

@@ -723,7 +723,6 @@ export const fr: Locale = {
     "channelOpenSyncRecent": "Dernières vidéos",
     "channelOpenSyncFull": "Historique complet",
     "channelPosts": "Publications",
-    "channelPostsLoading": "Chargement des publications…",
     "channelPostsError": "Impossible de charger les publications",
     "channelPostsEmpty": "Aucune publication",
     "channelPostsEmptyHint": "Cette chaîne n'a aucune publication communautaire publique, ou YouTube ne les a pas renvoyées.",

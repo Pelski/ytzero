@@ -13,7 +13,6 @@ export const clusterEn = {
   clusterTab: "Cluster",
   clusterTitle: "Cluster health",
   clusterDescription: "Live PostgreSQL heartbeats, node roles, versions, and non-secret runtime settings.",
-  clusterLoading: "Loading cluster status…",
   clusterHealthy: "Healthy",
   clusterNeedsAttention: "Needs attention",
   clusterRefresh: "Refresh",

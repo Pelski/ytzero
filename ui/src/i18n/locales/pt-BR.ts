@@ -723,7 +723,6 @@ export const ptBR: Locale = {
     "channelOpenSyncRecent": "Últimos vídeos",
     "channelOpenSyncFull": "Histórico completo",
     "channelPosts": "Correios",
-    "channelPostsLoading": "A carregar as mensagens...",
     "channelPostsError": "Não foi possível carregar as mensagens",
     "channelPostsEmpty": "Nenhuma publicação",
     "channelPostsEmptyHint": "Este canal não tem Public Community Posts, ou o YouTube não os devolveu.",

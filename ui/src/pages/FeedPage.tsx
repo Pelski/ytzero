@@ -188,6 +188,8 @@ export default function FeedPage({
   // lighter nudge instead of being told to start from zero.
   const [instanceHasData, setInstanceHasData] = useState<boolean | null>(null);
   const [enteringFeedVideoId, setEnteringFeedVideoId] = useState<string | null>(null);
+  // Order of each card in the batch the last infinite-scroll page appended; those cards fade in.
+  const [appearingOrder, setAppearingOrder] = useState<ReadonlyMap<string, number>>(() => new Map());
   const loadMoreRef = useRef<HTMLButtonElement>(null);
   const enteringFeedTimerRef = useRef<number | null>(null);
   const inProgressScroll = useHScroll();
@@ -246,6 +248,7 @@ export default function FeedPage({
       const feed = await api.feed({ tags: selectedTags, page: requestedPage, show_all: showAll, sort: feedSort });
       const rows = feedVideosAfterFeedback(feed.videos, cardFeedbackRef.current, keepWatchedInFeed);
       setVideos((prev) => (requestedPage === 0 ? rows : [...prev, ...rows]));
+      setAppearingOrder(requestedPage === 0 ? new Map() : new Map(rows.map((video, index) => [video.video_id, index])));
       setHasMore(feed.videos.length === 40);
       setLoading(false);
     } finally {
@@ -468,6 +471,7 @@ export default function FeedPage({
       onChanged={handleFeedCardChanged}
       keepAfter={keepWatchedInFeed ? WATCHED_FEEDBACK : undefined}
       entering={v.video_id === enteringFeedVideoId}
+      appearOrder={appearingOrder.get(v.video_id)}
       showFoundTime={feedSort === "arrival"}
     />
   );

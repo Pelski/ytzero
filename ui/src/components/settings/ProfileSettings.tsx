@@ -7,7 +7,7 @@ import { emit } from "../../events";
 import { useI18n } from "../../i18n";
 import Popconfirm from "../Popconfirm";
 import { ProfileAvatar } from "../ProfileMenu";
-import { Alert, Badge, Button, Dialog, Field, FormActions, IconButton, Input, List, SelectMenu, SettingRow, SettingsSection, Switch, Text } from "../ui";
+import { Alert, Badge, Button, Dialog, Field, FormActions, IconButton, Input, List, SelectMenu, SettingRow, SettingsSection, SettingsSkeletonBar, Switch, Text } from "../ui";
 import { CUSTOM_PERMISSION_ROLE, ProfileAccessDialogs, useProfileAccessControl } from "./ProfileAccessSettings";
 
 const PROFILE_COLORS = ["#f2293a", "#7c5cff", "#3ea6ff", "#00b894", "#e17055", "#fdcb6e", "#e84393", "#636e72"];
@@ -398,10 +398,28 @@ export function ProfilePasswordSettings({ showToast }: { showToast: (message: st
   );
 }
 
+/** Mirrors the profile management list rows (avatar, identity, role picker, edit button). */
+export function ProfileManagementListSkeleton({ rows = 3, showRole = true }: { rows?: number; showRole?: boolean }) {
+  return <List divided={false} className="profile-management-list" aria-hidden="true">
+    {Array.from({ length: rows }, (_, index) => <div key={index} role="listitem" className="profile-management-item">
+      <div className="profile-management-item__summary">
+        <span className="skeleton profile-management-skeleton__avatar" />
+        <div className="profile-management-item__identity">
+          <SettingsSkeletonBar width={`${index % 2 ? 42 : 56}%`} height={12} />
+          <SettingsSkeletonBar width="30%" height={10} />
+        </div>
+        {showRole && <div className="profile-management-item__role"><SettingsSkeletonBar width={52} height={9} /><span className="skeleton profile-management-skeleton__select" /></div>}
+        <span className="skeleton profile-management-skeleton__edit" />
+      </div>
+    </div>)}
+  </List>;
+}
+
 export default function ProfilesSettings({ showToast, isAdmin, canManageAdministrators, adminDelegationAvailable, activeAuthMethod }: { showToast: (m: string) => void; isAdmin: boolean; canManageAdministrators: boolean; adminDelegationAvailable: boolean; activeAuthMethod: AuthMethod }) {
   const { t } = useI18n();
   const [searchParams, setSearchParams] = useSearchParams();
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [profilesLoaded, setProfilesLoaded] = useState(false);
   const [expanded, setExpanded] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
@@ -424,7 +442,7 @@ export default function ProfilesSettings({ showToast, isAdmin, canManageAdminist
       setOidcMapping(r.oidc_mapping);
       setCanCreate(r.can_create);
       setHideOtherProfiles(r.hide_other_profiles);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setProfilesLoaded(true));
     void accessControl.reload();
     emit("profiles-changed");
   }, [accessControl.reload]);
@@ -498,7 +516,7 @@ export default function ProfilesSettings({ showToast, isAdmin, canManageAdminist
         </div>
         {canCreate && !creating && <Button variant="primary" leadingIcon={<UserPlus size={15} />} onClick={() => setCreating(true)}>{t("addProfile")}</Button>}
       </FormActions>
-      <List divided={false} className="profile-management-list">
+      {!profilesLoaded ? <ProfileManagementListSkeleton showRole={isAdmin} /> : <List divided={false} className="profile-management-list">
         {profiles.map((p) => {
           const canEdit = p.active || isAdmin;
           const accessProfile = accessControl.data?.profiles?.find((profile) => profile.id === p.id);
@@ -549,7 +567,7 @@ export default function ProfilesSettings({ showToast, isAdmin, canManageAdminist
           </div>
           );
         })}
-      </List>
+      </List>}
 
       <ProfileAccessDialogs
         controller={accessControl}

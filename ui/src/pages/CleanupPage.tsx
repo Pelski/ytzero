@@ -311,7 +311,7 @@ export default function CleanupPage() {
           />
 
           {loadingPreview ? (
-            <VideoGridSkeleton />
+            <div className="cleanup-grid"><VideoGridSkeleton /></div>
           ) : active.videos.length === 0 ? (
             <EmptyState className="cleanup-grid" icon={<Inbox />} title={side === "clean" ? t("cleanupEmptyClean") : t("cleanupEmptyRemain")} />
           ) : (

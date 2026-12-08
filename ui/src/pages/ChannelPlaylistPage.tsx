@@ -10,7 +10,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { EmptyState, IconButton, LocalToast, Menu, MenuItem, MenuSeparator, Popover, SectionHeader } from "../components/ui";
 import Popconfirm from "../components/Popconfirm";
-import ChannelPlaylistHero from "../components/ChannelPlaylistHero";
+import ChannelPlaylistHero, { ChannelPlaylistHeroSkeleton } from "../components/ChannelPlaylistHero";
 import PlaylistPlaybackActions from "../components/PlaylistPlaybackActions";
 import { normalizePlaylistSort, playlistSortSearch, type PlaylistSort } from "../playlistSort";
 import { videosInPlaylistOrder } from "../playlistPlayback";
@@ -189,7 +189,7 @@ export default function ChannelPlaylistPage() {
   ];
   const sortLabel = sortOptions.find((option) => option.value === sort)?.label ?? t("playlistSortOrder");
 
-  if (loading && !playlist) return <VideoGridSkeleton gridSize="sm" />;
+  if (loading && !playlist) return <><ChannelPlaylistHeroSkeleton /><VideoGridSkeleton gridSize="sm" /></>;
   if (!playlist) return <EmptyState title={t("playlistUnavailable")} />;
   const followed = Boolean(playlist.followed);
   const followRequiredHint = followed ? undefined : t("playlistFollowRequiredHint");

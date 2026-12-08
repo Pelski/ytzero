@@ -14,8 +14,25 @@ import TagChip from "../TagChip";
 import TagPickerMenu from "../TagPickerMenu";
 import Tooltip from "../Tooltip";
 import VideoCard from "../VideoCard";
-import { Badge, Button, Checkbox, Chip, ColorPicker, Divider, Field, IconButton, Inline, Input, List, ListRow, Popover, SectionHeader, SelectMenu, SettingRow, SettingsSection, Switch, Text } from "../ui";
+import { Badge, Button, Checkbox, Chip, ColorPicker, Divider, Field, IconButton, Inline, Input, List, ListRow, Popover, SectionHeader, SelectMenu, SettingRow, SettingsSection, SettingsSkeletonBar, Switch, Text } from "../ui";
 import "./SettingsEditors.css";
+
+/** Mirrors PlaylistSettingsItem rows: icon picker, name field, count badge, offline policy select, actions. */
+export function PlaylistSettingsListSkeleton({ rows = 4 }: { rows?: number }) {
+  return <div className="playlist-settings-list" aria-hidden="true">
+    {Array.from({ length: rows }, (_, index) => <div className="playlist-settings-item" key={index}>
+      <div className="playlist-settings-main">
+        <span className="skeleton playlist-settings-skeleton__icon" />
+        <span className="skeleton playlist-settings-name playlist-settings-skeleton__name" />
+        <SettingsSkeletonBar width={44} height={20} />
+        <span className="skeleton playlist-settings-skeleton__select" />
+        <div className="playlist-settings-actions">
+          {Array.from({ length: 3 }, (_, action) => <span className="skeleton playlist-settings-skeleton__action" key={action} />)}
+        </div>
+      </div>
+    </div>)}
+  </div>;
+}
 
 export function PlaylistSettingsItem({
   playlist,

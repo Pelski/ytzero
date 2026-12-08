@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Hash, ListVideo, LoaderCircle, Tv } from "lucide-react";
+import { Hash, ListVideo, Tv } from "lucide-react";
 import { api, type NotificationCategory, type NotificationPreferences, type NotificationSourceType } from "../../api";
 import { useI18n, type I18nKey } from "../../i18n";
 import { img } from "../../img";
+import { NotificationSettingsSkeleton } from "./SettingsSkeletons";
 import { Alert, Button, Divider, Field, FormActions, Input, List, ListRow, SettingRow, SettingsSection, Switch, Textarea } from "../ui";
 import NotificationSourceSelect, { type NotificationSourceMode } from "../NotificationSourceSelect";
 import "./NotificationSettings.css";
@@ -112,7 +113,7 @@ export default function NotificationSettings() {
   const playlists = useMemo(() => (preferences?.playlists ?? []).filter((playlist) => matches(playlist.title, playlist.channel_title)), [preferences, matches]);
   const rules = useMemo(() => (preferences?.rules ?? []).filter((rule) => matches(rule.tag_name, rule.pattern)), [preferences, matches]);
 
-  if (!preferences && !error) return <SettingsSection><div className="notification-settings__loading"><LoaderCircle className="spin" />{t("loading")}</div></SettingsSection>;
+  if (!preferences && !error) return <NotificationSettingsSkeleton />;
 
   const delivery = preferences?.delivery;
   const deliveryBusy = Boolean(pending);

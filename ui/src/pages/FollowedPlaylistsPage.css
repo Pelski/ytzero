@@ -13,6 +13,10 @@
 .followed-playlist-new-count { position: absolute; right: 0; top: 2px; }
 .followed-playlist-videos { margin: 0 12px; }
 .followed-playlist-video { grid-template-columns: 88px minmax(180px, 1fr) auto; }
+.followed-playlist-skeleton__thumb { aspect-ratio: 16 / 9; border-radius: 4px; width: 100%; }
+.followed-playlist-skeleton__title { border-radius: 99px; height: 14px; max-width: 72%; }
+.followed-playlist-skeleton__channel { border-radius: 99px; height: 11px; margin-top: 7px; max-width: 30%; }
+.followed-playlist-skeleton__date { border-radius: 99px; height: 11px; width: 64px; }
 
 @media (max-width: 660px) {
   .channel-playlist-hero--compact { gap: 12px; grid-template-columns: 132px minmax(0, 1fr); padding: 10px; }

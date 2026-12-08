@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Captions, Copy, Download, LoaderCircle, RefreshCw } from "lucide-react";
+import { Captions, Copy, Download, RefreshCw } from "lucide-react";
 import { api, ApiError } from "../api";
 import { emitToast } from "../events";
 import { useI18n } from "../i18n";
@@ -8,6 +8,7 @@ import { formatTranscript } from "../transcriptFormatter";
 import { profileTranscriptLanguage, rememberProfileTranscriptLanguage } from "../transcriptLanguagePreference";
 import { rememberedProfileId } from "../profilePreference";
 import { Alert, Button, Dialog, SelectMenu, SettingRow, Textarea } from "./ui";
+import "./LoadingState.css";
 import "./TranscriptDialog.css";
 
 export default function TranscriptDialog({ videoId, title, languages, onClose }: {
@@ -107,7 +108,9 @@ export default function TranscriptDialog({ videoId, title, languages, onClose }:
       </SettingRow>
     </div>
     <div className="transcript-dialog__content">
-      {loading && <div className="transcript-dialog__loading" role="status"><LoaderCircle className="spin" />{t("loading")}</div>}
+      {loading && <div className="transcript-dialog__loading" role="status" aria-label={t("loading")}>
+        {Array.from({ length: 11 }, (_, index) => <span className="skeleton skeleton-line transcript-dialog__loading-line" key={index} aria-hidden="true" />)}
+      </div>}
       {failureCode && <div className="transcript-dialog__failure">
         <Alert variant="warning" icon={<Captions />}>{failureMessage}</Alert>
         <Button variant="ghost" leadingIcon={<RefreshCw />} disabled={attempts >= 3} onClick={() => void selectLanguage(language, false, attempts + 1)}>{t("transcriptRetry")}</Button>

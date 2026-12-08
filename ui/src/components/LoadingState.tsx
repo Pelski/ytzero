@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
+import { PageHeader, SectionHeader } from "./ui";
+import "./ui/Skeleton.css";
 import "./LoadingState.css";
 import "./VideoGrid.css";
 
-function useDelayedVisibility(delay: number) {
+export function useDelayedVisibility(delay: number) {
   const [visible, setVisible] = useState(delay <= 0);
 
   useEffect(() => {
@@ -19,26 +21,65 @@ function useDelayedVisibility(delay: number) {
   return visible;
 }
 
-export function DelayedPageSkeleton({ delay = 200 }: { delay?: number }) {
+export function DelayedSkeleton({ delay = 200, children }: { delay?: number; children: ReactNode }) {
   const visible = useDelayedVisibility(delay);
-  return visible ? <PageSkeleton /> : null;
+  return visible ? <>{children}</> : null;
+}
+
+/** Route-level fallback while a lazy page chunk loads; page shape is unknown, so stay generic. */
+export function DelayedPageSkeleton({ delay = 200 }: { delay?: number }) {
+  const { t } = useI18n();
+  return (
+    <DelayedSkeleton delay={delay}>
+      <div role="status" aria-label={t("loading")}>
+        <PageHeaderSkeleton />
+        <div className="skeleton-page-body" aria-hidden="true">
+          <div className="skeleton skeleton-line skeleton-line-title" />
+          <div className="skeleton skeleton-line skeleton-line-title short" />
+          <div className="skeleton skeleton-page-block" />
+        </div>
+      </div>
+    </DelayedSkeleton>
+  );
+}
+
+/** Real page header with a skeleton title; the title's line box matches the loaded heading. */
+export function PageHeaderSkeleton({ actions }: { actions?: ReactNode }) {
+  return (
+    <div aria-hidden="true">
+      <PageHeader title={<span className="skeleton skeleton-title" />} actions={actions} />
+    </div>
+  );
+}
+
+/** Real section header with a skeleton title; matches the loaded heading's line box. */
+export function SectionHeaderSkeleton({ variant = "default" }: { variant?: "default" | "subtle" | "uppercase" }) {
+  return (
+    <div aria-hidden="true">
+      <SectionHeader variant={variant} title={<span className="skeleton skeleton-title skeleton-title-section" />} />
+    </div>
+  );
 }
 
 export function VideoGridSkeleton({
   count = 8,
   gridSize,
   delay = 200,
+  showAvatar = true,
+  showMeta = true,
 }: {
   count?: number;
   gridSize?: "sm" | "md" | "lg";
   delay?: number;
+  showAvatar?: boolean;
+  showMeta?: boolean;
 }) {
   const { t } = useI18n();
   const visible = useDelayedVisibility(delay);
   if (!visible) return null;
   return (
     <div
-      className={`video-grid${gridSize ? ` video-grid--${gridSize}` : ""} skeleton-grid`}
+      className={`video-grid${gridSize ? ` video-grid--${gridSize}` : ""}`}
       aria-label={t("loading")}
     >
       {Array.from({ length: count }, (_, i) => (
@@ -47,15 +88,17 @@ export function VideoGridSkeleton({
             <span className="skeleton-duration" />
           </div>
           <div className="skeleton-video-card-body">
-            <div className="skeleton skeleton-avatar" />
+            {showAvatar && <div className="skeleton skeleton-avatar" />}
             <div className="skeleton-video-card-info">
               <div className="skeleton skeleton-line skeleton-line-title" />
               <div className="skeleton skeleton-line skeleton-line-title short" />
-              <div className="skeleton-video-card-meta">
-                <div className="skeleton skeleton-line skeleton-line-channel" />
-                <span className="skeleton-meta-dot" />
-                <div className="skeleton skeleton-line skeleton-line-time" />
-              </div>
+              {showMeta && (
+                <div className="skeleton-video-card-meta">
+                  <div className="skeleton skeleton-line skeleton-line-channel" />
+                  <span className="skeleton-meta-dot" />
+                  <div className="skeleton skeleton-line skeleton-line-time" />
+                </div>
+              )}
             </div>
           </div>
         </article>
@@ -67,39 +110,10 @@ export function VideoGridSkeleton({
 export function ShortsGridSkeleton({ count = 12 }: { count?: number }) {
   const { t } = useI18n();
   return (
-    <div className="shorts-grid skeleton-grid" aria-label={t("loading")}>
+    <div className="shorts-grid" aria-label={t("loading")}>
       {Array.from({ length: count }, (_, i) => (
         <div className="short-card skeleton skeleton-short" aria-hidden="true" key={i} />
       ))}
-    </div>
-  );
-}
-
-export function TableSkeleton({ rows = 6, columns = 3 }: { rows?: number; columns?: number }) {
-  const { t } = useI18n();
-  return (
-    <table className="list-table skeleton-table" aria-label={t("loading")}>
-      <tbody>
-        {Array.from({ length: rows }, (_, row) => (
-          <tr key={row} aria-hidden="true">
-            {Array.from({ length: columns }, (_, column) => (
-              <td key={column} className={column > 0 ? "shrink" : undefined}>
-                <div className={`skeleton skeleton-line${column > 0 ? " skeleton-line-small" : ""}`} />
-              </td>
-            ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
-
-export function PageSkeleton() {
-  const { t } = useI18n();
-  return (
-    <div className="page-skeleton" role="status" aria-label={t("loading")}>
-      <div className="skeleton skeleton-heading" aria-hidden="true" />
-      <VideoGridSkeleton count={8} delay={0} />
     </div>
   );
 }

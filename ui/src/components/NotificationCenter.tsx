@@ -5,7 +5,8 @@ import { api, type AppNotification } from "../api";
 import { subscribe } from "../events";
 import { useI18n } from "../i18n";
 import { handleVideoThumbnailError, img, videoThumbnail } from "../img";
-import { Button, EmptyState, FloatingPopover, IconButton, List, ListButton, ScrollArea } from "./ui";
+import "./LoadingState.css";
+import { Button, EmptyState, FloatingPopover, IconButton, List, ListButton, ListRow, ScrollArea } from "./ui";
 import "./NotificationCenter.css";
 import { formatAppDate, parseAppTimestamp } from "../dateTime";
 import { subscribeServerEvent } from "../serverEvents";
@@ -22,18 +23,36 @@ function notificationTime(value: string, locale: string, timeZone: string, justN
   return formatAppDate(date, locale, timeZone, { day: "2-digit", month: "short" });
 }
 
+/** Mirrors notification rows (avatar, two-line copy, thumbnail) until the first fetch completes. */
+function NotificationListSkeleton({ rows = 3 }: { rows?: number }) {
+  const { t } = useI18n();
+  return <div className="profile-notifications-skeleton" role="status" aria-label={t("loading")}>
+    <List divided={false} aria-hidden="true">
+      {Array.from({ length: rows }, (_, index) => <ListRow
+        key={index}
+        className="profile-notification"
+        media={<span className="skeleton profile-notification-icon" />}
+        title={<span className="skeleton skeleton-line skeleton-line-title profile-notifications-skeleton__title" />}
+        description={<span className="skeleton skeleton-line profile-notifications-skeleton__description" />}
+        meta={<span className="skeleton profile-notification-thumbnail" />}
+      />)}
+    </List>
+  </div>;
+}
+
 export default function NotificationCenter() {
   const { t, locale, timeZone } = useI18n();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unread, setUnread] = useState(0);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(() => {
     api.notifications().then((result) => {
       setNotifications(result.notifications);
       setUnread(result.unread);
-    }).catch(() => {});
+    }).catch(() => {}).finally(() => setLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -72,7 +91,9 @@ export default function NotificationCenter() {
     >
       <div className="profile-notifications-panel" role="dialog" aria-label={t("notifications")}>
       <div className="ui-popover__title">{t("notifications")}</div>
-      {notifications.length === 0 ? (
+      {!loaded ? (
+        <NotificationListSkeleton />
+      ) : notifications.length === 0 ? (
         <EmptyState compact title={t("notificationsEmpty")} className="profile-notifications-empty" />
       ) : (
         <>

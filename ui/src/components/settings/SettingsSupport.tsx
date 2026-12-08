@@ -1,5 +1,4 @@
-import { useI18n } from "../../i18n";
-import { SettingsSection } from "../ui";
+import { SettingsViewSkeleton } from "./SettingsSkeletons";
 
 
 type LogLevel = "INFO" | "WARN" | "ERROR";
@@ -50,10 +49,9 @@ export function ChangelogNote({ children }: { children: string }) {
   })}</>;
 }
 
-export function SettingsLoadingState() {
-  const { t } = useI18n();
+export function SettingsLoadingState({ view }: { view: string }) {
   const navGroups = [5, 7, 3, 4];
-  return <div className="settings-shell settings-loading" aria-busy="true" aria-label={t("loading")}>
+  return <div className="settings-shell settings-loading" aria-busy="true">
     <div className="settings-loading-nav" aria-hidden="true">
       <div className="settings-loading-nav-desktop">
         {navGroups.map((itemCount, group) => <div className="settings-loading-nav-group" key={group}>
@@ -67,18 +65,8 @@ export function SettingsLoadingState() {
       </div>
       <div className="skeleton settings-loading-nav-mobile" />
     </div>
-    <div className="settings-shell__content settings-loading-content">
-      {Array.from({ length: 2 }, (_, section) => <SettingsSection className="settings-loading-section" key={section}>
-        <div className="skeleton settings-loading-heading" aria-hidden="true" />
-        {Array.from({ length: section === 0 ? 4 : 3 }, (_, row) => <div className="settings-loading-row" aria-hidden="true" key={row}>
-          <div className="settings-loading-copy">
-            <div className="skeleton skeleton-line" />
-            <div className="skeleton skeleton-line short" />
-          </div>
-          <div className="skeleton settings-loading-control" />
-        </div>)}
-      </SettingsSection>)}
+    <div className="settings-shell__content">
+      <SettingsViewSkeleton view={view} />
     </div>
   </div>;
 }
-

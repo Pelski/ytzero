@@ -164,6 +164,10 @@
   color: var(--text-2);
   font-size: 12px;
 }
+.subs-card--skeleton { pointer-events: none; }
+.subs-skeleton-title { border-radius: 99px; height: 14px; margin: 2px 0; width: 62%; }
+.subs-skeleton-meta { border-radius: 99px; height: 11px; margin-top: 7px; width: 38%; }
+.subs-skeleton-tag-button { border-radius: 9px; flex-shrink: 0; height: 28px; width: 28px; }
 
 .subscriptions-spin { animation: spin 1s linear infinite; }
 

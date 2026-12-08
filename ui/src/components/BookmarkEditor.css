@@ -8,5 +8,9 @@
 .bookmark-editor__separator { color: var(--text-2); margin: 0 7px; }
 .bookmark-editor__item .ui-button--icon { flex: 0 0 auto; }
 .bookmark-editor__form { display: grid; gap: 14px; }
-.bookmark-editor__loading { align-items: center; color: var(--text-2); display: flex; gap: 8px; min-height: 90px; }
+.bookmark-editor__skeleton-field { display: grid; gap: 7px; }
+.bookmark-editor__skeleton-label { height: 11px; width: 90px; }
+.bookmark-editor__skeleton-input { border-radius: 8px; display: block; height: 36px; }
+.bookmark-editor__skeleton-textarea { border-radius: 8px; display: block; height: 102px; }
+.bookmark-editor__skeleton-button { border-radius: 99px; display: block; height: 36px; width: 92px; }
 .bookmark-editor .ui-button[aria-pressed="true"] { color: var(--accent); }

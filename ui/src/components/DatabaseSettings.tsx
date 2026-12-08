@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { AlertTriangle, ArchiveRestore, CheckCircle2, Database, LoaderCircle } from "lucide-react";
 import { api, type DatabaseStatus } from "../api";
 import { useI18n } from "../i18n";
-import { Alert, Badge, Button, ButtonLink, Field, Input, SettingRow, Text } from "./ui";
+import { Alert, Badge, Button, ButtonLink, Field, Input, SettingRow, SettingRowSkeleton, Text } from "./ui";
 import "./DatabaseSettings.css";
 
 export default function DatabaseSettings({ showToast }: { showToast: (message: string) => void }) {
@@ -41,7 +41,7 @@ export default function DatabaseSettings({ showToast }: { showToast: (message: s
     }
   };
 
-  if (!status) return <SettingRow className="database-settings" label={t("Database")}><LoaderCircle className="spin" size={16} /></SettingRow>;
+  if (!status) return <SettingRowSkeleton className="database-settings" align="start" control="input" />;
 
   return (
     <SettingRow

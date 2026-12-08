@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Bookmark, LoaderCircle, Trash2 } from "lucide-react";
+import { Bookmark, Trash2 } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, type BookmarkVideo } from "../api";
 import { formatBookmarkTime } from "../bookmarkTime";
+import { DelayedSkeleton, SectionHeaderSkeleton } from "../components/LoadingState";
 import Popconfirm from "../components/Popconfirm";
 import VideoCard from "../components/VideoCard";
 import { Chip, EmptyState, IconButton, PageHeader, SectionHeader } from "../components/ui";
@@ -13,6 +14,40 @@ import "./BookmarksPage.css";
 
 type BookmarkGrouping = "day" | "month" | "channel";
 type BookmarkGroup = { key: string; label: string; bookmarks: BookmarkVideo[] };
+
+/** Mirrors a bookmark group: heading, then a card with the video row and its timestamped notes. */
+function BookmarksSkeleton() {
+  const { t } = useI18n();
+  return <DelayedSkeleton>
+    <div className="bookmark-groups" role="status" aria-label={t("loading")}>
+      {[2, 1].map((notes, group) => <section className="bookmark-group" aria-hidden="true" key={group}>
+        <SectionHeaderSkeleton />
+        <div className="bookmark-list">
+          <div className="bookmark-card">
+            <div className="bookmarks-skeleton__video">
+              <div className="skeleton bookmarks-skeleton__thumb" />
+              <div className="bookmarks-skeleton__info">
+                <div className="skeleton skeleton-line skeleton-line-title" />
+                <div className="skeleton skeleton-line skeleton-line-title short" />
+                <div className="skeleton skeleton-line skeleton-line-channel" />
+              </div>
+            </div>
+            <div className="bookmark-card__notes">
+              {Array.from({ length: notes }, (_, note) => <div className="bookmark-card__note-row" key={note}>
+                <div className="skeleton skeleton-line bookmarks-skeleton__time" />
+                <div className="bookmark-card__note-content">
+                  <div className="skeleton skeleton-line bookmarks-skeleton__date" />
+                  <div className="skeleton skeleton-line bookmarks-skeleton__text" />
+                </div>
+                <div className="skeleton bookmarks-skeleton__action" />
+              </div>)}
+            </div>
+          </div>
+        </div>
+      </section>)}
+    </div>
+  </DelayedSkeleton>;
+}
 
 export default function BookmarksPage() {
   const { t, locale, timeZone } = useI18n();
@@ -85,7 +120,7 @@ export default function BookmarksPage() {
       </div>
     </div>
     {error && <div className="bookmarks-error">{error}</div>}
-    {loading ? <div className="bookmarks-loading"><LoaderCircle className="spin" /> {t("loading")}</div> : bookmarks.length === 0 ? (
+    {loading ? <BookmarksSkeleton /> : bookmarks.length === 0 ? (
       <EmptyState icon={<Bookmark />} title={t("bookmarksEmpty")} description={t("bookmarksEmptyHint")} />
     ) : <div className="bookmark-groups">
       {groups.map((group) => <section key={group.key} className="bookmark-group">

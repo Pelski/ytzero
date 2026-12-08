@@ -178,3 +178,24 @@
   .insights-ranking > img, .insights-channel-placeholder { width: 27px; height: 27px; }
   .insights-planning { grid-template-columns: 1fr; }
 }
+
+/* ---------- loading skeleton ---------- */
+.insights-skeleton-select { width: 190px; height: 36px; border-radius: 8px; }
+.insights-skeleton-range { width: 250px; height: 36px; border-radius: 10px; }
+.insights-summary .insights-skeleton-label { width: 55%; height: 13px; }
+.insights-summary .insights-skeleton-value { width: 45%; height: 25px; margin: 15px 0 8px; border-radius: 8px; }
+.insights-summary .insights-skeleton-detail { width: 80%; height: 12px; margin-top: auto; }
+.insights-skeleton-head { display: flex; flex-direction: column; gap: 8px; padding-top: 3px; }
+.insights-skeleton-head .insights-skeleton-title { width: 160px; height: 17px; }
+.insights-skeleton-head .insights-skeleton-hint { width: 240px; max-width: 100%; height: 12px; }
+.insights-daily-column > .insights-skeleton-bar { width: 100%; border-radius: 4px 4px 2px 2px; }
+.insights-card .insights-skeleton-stack { height: 8px; border-radius: 5px; }
+.insights-legend .insights-skeleton-legend { width: 70px; height: 12px; }
+.insights-lengths .insights-skeleton-length-title { width: 90px; height: 13px; }
+.insights-lengths .insights-skeleton-length-meta { width: 140px; height: 12px; margin-top: 2px; }
+.insights-lengths .insights-skeleton-time { width: 44px; height: 12px; }
+.insights-heat-row--skeleton span { background: var(--surface-2); }
+.insights-ranking .insights-skeleton-rank { width: 12px; height: 12px; justify-self: center; }
+.insights-ranking .insights-skeleton-avatar { width: 34px; height: 34px; border-radius: 50%; }
+.insights-ranking-main .insights-skeleton-ranking-title { width: 55%; height: 13px; }
+.insights-ranking .insights-skeleton-time { width: 100%; height: 12px; }

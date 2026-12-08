@@ -9,7 +9,19 @@
 .search-page .ui-reveal-list { margin-bottom: 22px; }
 .search-page .ui-reveal-list .yt-channel-results-list { margin-bottom: 0; }
 .search-local-video-list.ui-reveal-more__inner { padding-top: 14px; }
-.search-channel-loading { height: 84px; }
+.search-channel-loading { height: 84px; margin-bottom: 22px; }
+.search-channel-loading .yt-channel-results-list { margin-bottom: 0; }
+.yt-result-info .search-skeleton-title { width: 220px; }
+.yt-result-info .search-skeleton-meta { width: 140px; }
+.search-result-skeleton { display: flex; gap: 12px; min-width: 0; pointer-events: none; }
+.search-result-skeleton-thumb { flex: 0 0 240px; width: 240px; aspect-ratio: 16 / 9; border-radius: var(--radius); }
+.search-result-skeleton-body { display: flex; flex: 1; flex-direction: column; gap: 6px; min-width: 0; padding-top: 2px; }
+.search-result-skeleton-channel { display: flex; align-items: center; gap: 8px; margin-top: 9px; }
+.search-result-skeleton-channel .search-result-skeleton-avatar { width: 24px; height: 24px; }
+@media (max-width: 560px) {
+  .search-result-skeleton { flex-direction: column; gap: 10px; }
+  .search-result-skeleton-thumb { flex-basis: auto; width: 100%; }
+}
 .yt-results-list { display: flex; flex-direction: column; gap: 12px; max-width: 800px; margin: 0 auto; }
 .yt-result-row {
   display: flex; gap: 12px; cursor: pointer; border-radius: 8px;

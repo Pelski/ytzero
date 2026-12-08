@@ -635,7 +635,6 @@ export const en = {
     channelOpenSyncRecent: "Latest uploads",
     channelOpenSyncFull: "Full history",
     channelPosts: "Posts",
-    channelPostsLoading: "Loading posts…",
     channelPostsError: "Posts could not be loaded",
     channelPostsEmpty: "No posts",
     channelPostsEmptyHint: "This channel has no public Community Posts, or YouTube did not return them.",

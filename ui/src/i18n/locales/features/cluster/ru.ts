@@ -15,7 +15,6 @@ export const clusterRu: Record<keyof typeof clusterEn, string> = {
   clusterTab: "Кластер",
   clusterTitle: "Состояние кластера",
   clusterDescription: "Актуальные сигналы PostgreSQL, роли узлов, версии и несекретные параметры запуска.",
-  clusterLoading: "Загрузка состояния кластера…",
   clusterHealthy: "Исправен",
   clusterNeedsAttention: "Требует внимания",
   clusterRefresh: "Обновить",

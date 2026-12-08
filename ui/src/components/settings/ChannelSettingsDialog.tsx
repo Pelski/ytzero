@@ -7,6 +7,7 @@ import { useI18n } from "../../i18n";
 import ChannelRefreshScheduleDialog from "../ChannelRefreshScheduleDialog";
 import NotificationSourceSelect from "../NotificationSourceSelect";
 import { Alert, Button, Dialog, SelectMenu, SettingRow, SettingsSection } from "../ui";
+import { ChannelSettingsDialogSkeleton } from "./SettingsSkeletons";
 import "./ChannelSettingsDialog.css";
 
 type CaptionChoice = "default" | "off" | `language:${string}`;
@@ -154,7 +155,7 @@ export default function ChannelSettingsDialog({ channel, open, onOpenChange, onS
     >
       {error && <Alert variant="danger" title={t("error")}>{error}</Alert>}
       {loading || !draft ? (
-        <div className="channel-settings-dialog__loading"><LoaderCircle className="spin" />{t("loading")}</div>
+        <ChannelSettingsDialogSkeleton />
       ) : <>
         <SettingsSection title={t("channelStatus")}>
           <SettingRow label={t("channelStatus")} description={draft.status !== "active" ? t("channelStatusSyncDisabled") : undefined}>

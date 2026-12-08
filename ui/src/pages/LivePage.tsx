@@ -6,7 +6,7 @@ import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, SectionHeaderSkeleton, VideoGridSkeleton } from "../components/LoadingState";
 import { img } from "../img";
 import { Badge, EmptyState, PageHeader, SectionHeader } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
@@ -50,7 +50,10 @@ export default function LivePage({ onPlay }: { onPlay: (v: Video) => void }) {
     <div className="live-page">
       <PageHeader title={t("navLive")} />
       {loading && videos.length === 0 ? (
-        <VideoGridSkeleton />
+        <DelayedSkeleton>
+          <SectionHeaderSkeleton variant="uppercase" />
+          <VideoGridSkeleton delay={0} />
+        </DelayedSkeleton>
       ) : videos.length === 0 ? (
         <EmptyState art={<EmptyArt scene="offAir" />} title={t("liveEmpty")} description={t("liveEmptyHint")} />
       ) : (

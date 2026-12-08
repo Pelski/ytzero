@@ -86,6 +86,10 @@
 }
 
 .playlist-settings-item { background: color-mix(in srgb, var(--surface-2) 72%, transparent); border-radius: 10px; min-width: 0; padding: 9px 10px; }
+.playlist-settings-skeleton__icon { border-radius: 8px; flex: 0 0 auto; height: 30px; width: 30px; }
+.playlist-settings-skeleton__name { border-radius: 7px; height: 30px; }
+.playlist-settings-skeleton__select { border-radius: 7px; flex: 0 0 auto; height: 30px; width: 130px; }
+.playlist-settings-skeleton__action { border-radius: 99px; height: 30px; width: 30px; }
 .playlist-settings-main { align-items: center; display: flex; gap: 8px; min-width: 0; }
 .playlist-settings-name { flex: 1 1 180px; min-width: 100px; }
 .playlist-settings-actions { align-items: center; display: flex; flex: 0 0 auto; gap: 4px; }

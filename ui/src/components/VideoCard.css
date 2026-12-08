@@ -286,9 +286,36 @@
   }
 }
 
+/* A batch appended by infinite scroll: a short, quick fade-up, staggered by
+   the card's order in the batch (capped) so the rows settle in reading order.
+   `backwards` only holds the start state through the delay, so the card's own
+   transforms are untouched once it has arrived. */
+.swipe-wrap.video-card-appearing {
+  animation: video-card-appear 260ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+  animation-delay: calc(var(--video-card-appear-order, 0) * 30ms);
+}
+
+@keyframes video-card-appear {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes video-card-appear-fade {
+  from {
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .swipe-wrap.video-card-entering {
     animation: none;
+  }
+
+  .swipe-wrap.video-card-appearing {
+    animation: video-card-appear-fade 160ms ease-out backwards;
+    animation-delay: 0ms;
   }
 }
 

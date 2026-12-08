@@ -15,7 +15,6 @@ export const clusterHu: Record<keyof typeof clusterEn, string> = {
   clusterTab: "Fürt",
   clusterTitle: "Fürt állapota",
   clusterDescription: "Élő PostgreSQL-életjelek, csomópontszerepek, verziók és titkokat nem tartalmazó futási beállítások.",
-  clusterLoading: "Fürtállapot betöltése…",
   clusterHealthy: "Egészséges",
   clusterNeedsAttention: "Figyelmet igényel",
   clusterRefresh: "Frissítés",

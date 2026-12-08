@@ -17,7 +17,6 @@ import TagPickerMenu from "../components/TagPickerMenu";
 import ChannelSearchPicker from "../components/ChannelSearchPicker";
 import Tooltip from "../components/Tooltip";
 import { PlaylistIconPicker } from "../components/PlaylistIcon";
-import { TableSkeleton } from "../components/LoadingState";
 import Popconfirm from "../components/Popconfirm";
 import { emit } from "../events";
 import { formatAgeUnit, formatVideoCount, LANGUAGES, languageName, useI18n, type I18nKey, type Language } from "../i18n";
@@ -35,7 +34,7 @@ import DatabaseSettings from "../components/DatabaseSettings";
 import { scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
-import { ChangelogNote, LogLine, SettingsLoadingState } from "../components/settings/SettingsSupport";
+import { ChangelogNote, LogLine } from "../components/settings/SettingsSupport";
 
 type Tab = "channels" | "tags" | "playlists" | "display" | "notifications" | "plugins" | "sharing" | "clients" | "advanced" | "profiles" | "auth" | "cluster";
 const TIME_ZONES = (() => {
@@ -114,8 +113,10 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [filterRules, setFilterRules] = useState<FilterRule[]>([]);
   const [playlists, setPlaylists] = useState<UserPlaylist[]>([]);
   const [followedPlaylists, setFollowedPlaylists] = useState<FollowedPlaylist[]>([]);
+  const [followedPlaylistsLoaded, setFollowedPlaylistsLoaded] = useState(false);
   const [playlistRules, setPlaylistRules] = useState<Record<number, UserPlaylistRule[]>>({});
   const [plugins, setPlugins] = useState<PluginManifest[]>([]);
+  const [pluginsLoaded, setPluginsLoaded] = useState(false);
   const [pluginSettings, setPluginSettings] = useState<Record<string, PluginSettingsResponse>>({});
   const [pluginSettingsModalId, setPluginSettingsModalId] = useState<string | null>(null);
   const [resettingPluginId, setResettingPluginId] = useState<string | null>(null);
@@ -318,7 +319,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
         const pairs = await Promise.all(r.plugins.map(async (plugin) => [plugin.id, await api.pluginSettings(plugin.id)] as const));
         setPluginSettings(Object.fromEntries(pairs));
       })
-      .catch(console.error);
+      .catch(console.error)
+      .finally(() => setPluginsLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -375,7 +377,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   }, [advancedSubTab, logs, logsAutoScroll]);
 
   const loadFollowedPlaylists = useCallback(() => {
-    api.followedPlaylists().then((result) => setFollowedPlaylists(result.playlists)).catch(console.error);
+    api.followedPlaylists().then((result) => setFollowedPlaylists(result.playlists)).catch(console.error).finally(() => setFollowedPlaylistsLoaded(true));
   }, []);
 
   useEffect(() => {
@@ -1325,6 +1327,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     filteredChannels,
     followExternalChannel,
     followedPlaylists,
+    followedPlaylistsLoaded,
     hideLiveFromFeed,
     importFile,
     isChildProfile,
@@ -1370,6 +1373,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     pluginSettings,
     pluginSettingsModalId,
     plugins,
+    pluginsLoaded,
     profilePermissions,
     removeExternal,
     removeExternalChannel,

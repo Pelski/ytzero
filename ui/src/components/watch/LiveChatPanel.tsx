@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
-import { BadgeCheck, Crown, Heart, LoaderCircle, MessagesSquare, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Crown, Heart, MessagesSquare, ShieldCheck } from "lucide-react";
 import { api } from "../../api";
 import { ApiError } from "../../apiHttp";
 import type { LiveChatBadge, LiveChatMessage } from "../../apiTypes";
 import { useI18n } from "../../i18n";
 import { Badge, EmptyState, ScrollArea } from "../ui";
 import { mergeLiveChatMessages, nextErrorStep, nextPollStep, type LiveChatPollStep, type LiveChatStatus } from "./liveChatPolling";
+import "../LoadingState.css";
 import "./LiveChatPanel.css";
 
 const BOTTOM_STICK_DISTANCE = 48;
@@ -115,7 +116,15 @@ export default function LiveChatPanel({ videoId, upcoming }: { videoId: string; 
   };
 
   const empty = status === "loading"
-    ? <div className="live-chat-panel__loading" role="status"><LoaderCircle className="spin" size={16} /> {t("liveChatLoading")}</div>
+    ? <div role="status" aria-label={t("liveChatLoading")}>
+      {Array.from({ length: 8 }, (_, index) => <div className="live-chat-message" aria-hidden="true" key={index}>
+        <span className="skeleton live-chat-message__avatar" />
+        <div className="live-chat-message__body live-chat-panel__skeleton-body">
+          <span className="skeleton skeleton-line live-chat-panel__skeleton-author" />
+          <span className="skeleton skeleton-line live-chat-panel__skeleton-text" style={{ width: `${48 + ((index * 17) % 40)}%` }} />
+        </div>
+      </div>)}
+    </div>
     : <EmptyState compact icon={<MessagesSquare />} title={t(
       status === "waiting" ? "liveChatWaiting"
         : status === "unavailable" ? "liveChatUnavailable"

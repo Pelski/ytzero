@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Film, Link2, ListMusic, ListVideo, LoaderCircle } from "lucide-react";
+import { Film, Link2, ListMusic, ListVideo } from "lucide-react";
 import { api, type ManagedPublicShare, type PublicShareResourceType } from "../../api";
 import { useI18n } from "../../i18n";
 import { Alert, Badge, Button, Dialog, EmptyState, Inline, List, ListRow, SettingRow, SettingsSection, Switch, Text } from "../ui";
 import { PublicShareEditor, publicShareStatusLabel } from "../PublicShareControl";
+import { PublicSharingSettingsSkeleton } from "./SettingsSkeletons";
 
 const resourceLabels: Record<PublicShareResourceType, "publicShareVideo" | "publicShareUserPlaylist" | "publicShareFollowedPlaylist"> = {
   video: "publicShareVideo",
@@ -50,7 +51,7 @@ export default function PublicSharingSettings() {
   const remove = (id: string) => setShares((current) => current.filter((share) => share.id !== id));
   const selected = shares.find((share) => share.id === selectedId) ?? null;
 
-  if (!policy && !error) return <SettingsSection><div className="public-sharing-settings__loading"><LoaderCircle className="spin" />{t("loading")}</div></SettingsSection>;
+  if (!policy && !error) return <PublicSharingSettingsSkeleton />;
 
   return <div className="public-sharing-settings">
     <SettingsSection title={t("publicSharingTitle")}>

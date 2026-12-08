@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
+import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import {
   api,
   ApiError,
@@ -225,15 +226,13 @@ export function FeedBuilderSettings({ showToast }: { showToast: (message: string
     }
   }, []);
   useEffect(() => { void load().catch(console.error); }, [load]);
-  if (!config) return (
+  if (!config) return loadError ? (
     <SettingsSection title={t("feedBuilderTitle")}>
-      {loadError ? (
-        <Alert variant="danger" title={t("feedBuilderLoadError")}>
-          <Button size="sm" onClick={() => void load().catch(console.error)}>{t("feedBuilderRetry")}</Button>
-        </Alert>
-      ) : <Text tone="secondary">{t("loading")}</Text>}
+      <Alert variant="danger" title={t("feedBuilderLoadError")}>
+        <Button size="sm" onClick={() => void load().catch(console.error)}>{t("feedBuilderRetry")}</Button>
+      </Alert>
     </SettingsSection>
-  );
+  ) : <FeedBuilderSettingsSkeleton />;
   const patch = (next: Partial<FeedBuilderConfig>) => setConfig({ ...config, ...next });
   const updateRecipe = (id: string, recipe: FeedRecipe) => {
     patch({ recipes: config.recipes.map((item) => item.id === id ? recipe : item) });

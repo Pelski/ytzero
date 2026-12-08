@@ -723,7 +723,6 @@ export const ja: Locale = {
     "channelOpenSyncRecent": "最新の動画",
     "channelOpenSyncFull": "全履歴",
     "channelPosts": "ニュース",
-    "channelPostsLoading": "投稿をロードする",
     "channelPostsError": "投稿が読み込まれない",
     "channelPostsEmpty": "投稿なし",
     "channelPostsEmptyHint": "このチャネルは、パブリックコミュニティの投稿がない、またはYouTubeはそれらを返さなかった。",

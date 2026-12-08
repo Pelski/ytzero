@@ -723,7 +723,6 @@ export const ru: Locale = {
     "channelOpenSyncRecent": "Последние видео",
     "channelOpenSyncFull": "Полная история",
     "channelPosts": "Посты",
-    "channelPostsLoading": "Загрузка постов...",
     "channelPostsError": "Посты не могут быть загружены",
     "channelPostsEmpty": "Без постов",
     "channelPostsEmptyHint": "У этого канала нет публичных сообщений сообщества, или YouTube их не вернул.",

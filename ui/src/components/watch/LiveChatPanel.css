@@ -6,7 +6,9 @@
 }
 .live-chat-panel__scroll { --ui-scroll-area-background: var(--surface); flex: 1; }
 .live-chat-panel__messages { height: 100%; padding: 4px 12px 12px; }
-.live-chat-panel__loading { align-items: center; color: var(--text-2); display: flex; font-size: 13px; gap: 8px; justify-content: center; padding: 24px 16px; }
+.live-chat-panel__skeleton-body { display: grid; flex: 1; gap: 7px; padding-top: 3px; }
+.live-chat-panel__skeleton-author { height: 10px; width: 90px; }
+.live-chat-panel__skeleton-text { height: 11px; }
 .live-chat-message { align-items: flex-start; display: flex; gap: 8px; padding: 4px 0; }
 .live-chat-message--system { color: var(--text-3); font-size: 12px; padding-block: 6px; text-align: center; }
 .live-chat-message--highlight { background: color-mix(in srgb, #f2a33a 12%, transparent); border-radius: 8px; margin-inline: -6px; padding-inline: 6px; }

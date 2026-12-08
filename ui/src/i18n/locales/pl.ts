@@ -635,7 +635,6 @@ export const pl: Locale = {
     channelOpenSyncRecent: "Najnowsze filmy",
     channelOpenSyncFull: "Pełna historia",
     channelPosts: "Posty",
-    channelPostsLoading: "Wczytywanie postów…",
     channelPostsError: "Nie udało się wczytać postów",
     channelPostsEmpty: "Brak postów",
     channelPostsEmptyHint: "Ten kanał nie ma publicznych postów społeczności albo YouTube ich nie zwrócił.",

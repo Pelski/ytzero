@@ -145,6 +145,7 @@ export function VideoCard({
   allowMarkWatched = true,
   keepAfter,
   entering = false,
+  appearOrder,
   showFoundTime = false,
   processing = video.published_at == null || video.published_at === "",
   actionPreview,
@@ -175,6 +176,8 @@ export function VideoCard({
   keepAfter?: readonly CardFeedback[];
   /** Briefly animate a card that has just moved into this grid. */
   entering?: boolean;
+  /** Position within a batch appended by infinite scroll: the card fades in, staggered by this order. */
+  appearOrder?: number;
   /** Main-feed arrival view: show both YouTube publication and first-seen times. */
   showFoundTime?: boolean;
   /** Metadata is still being enriched; blur the thumbnail and show progress. */
@@ -651,7 +654,10 @@ export function VideoCard({
   if (removed) return null;
 
   return (
-    <div className={`swipe-wrap${fading ? " card-fading" : ""}${entering ? " video-card-entering" : ""}`}>
+    <div
+      className={`swipe-wrap${fading ? " card-fading" : ""}${entering ? " video-card-entering" : appearOrder !== undefined ? " video-card-appearing" : ""}`}
+      style={appearOrder !== undefined ? { "--video-card-appear-order": Math.min(appearOrder, 8) } as CSSProperties : undefined}
+    >
       {revealFeedback && (
         <div className={`swipe-reveal ${revealClass}`} style={{ width: revealWidth, opacity: fading ? undefined : contentOpacity }}>
           <span className="swipe-reveal-icon">

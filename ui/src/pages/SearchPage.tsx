@@ -8,7 +8,7 @@ import { useDocumentTitle } from "../useDocumentTitle";
 import { img } from "../img";
 import VideoCard from "../components/VideoCard";
 import { STATE_ONLY_FEEDBACK } from "../videoCardKeep";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton } from "../components/LoadingState";
 import { EmptyState, RevealList } from "../components/ui";
 import { searchResultVideo } from "../searchResultVideo";
 
@@ -18,6 +18,46 @@ function normalizeSearchText(value: string) {
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase()
     .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+function SearchChannelSkeleton() {
+  return (
+    <DelayedSkeleton>
+      <div className="yt-results-list yt-channel-results-list" aria-hidden="true">
+        <div className="yt-result-row">
+          <div className="skeleton yt-search-channel-avatar" />
+          <div className="yt-result-info">
+            <div className="skeleton skeleton-line skeleton-line-title search-skeleton-title" />
+            <div className="skeleton skeleton-line skeleton-line-channel search-skeleton-meta" />
+          </div>
+        </div>
+      </div>
+    </DelayedSkeleton>
+  );
+}
+
+function SearchVideoResultsSkeleton({ count }: { count: number }) {
+  const { t } = useI18n();
+  return (
+    <DelayedSkeleton>
+      <div className="search-local-video-list" aria-label={t("loading")}>
+        {Array.from({ length: count }, (_, index) => (
+          <div className="search-result-skeleton" aria-hidden="true" key={index}>
+            <div className="skeleton search-result-skeleton-thumb" />
+            <div className="search-result-skeleton-body">
+              <div className="skeleton skeleton-line skeleton-line-title" />
+              <div className="skeleton skeleton-line skeleton-line-title short" />
+              <div className="skeleton skeleton-line skeleton-line-meta" />
+              <div className="search-result-skeleton-channel">
+                <div className="skeleton skeleton-avatar search-result-skeleton-avatar" />
+                <div className="skeleton skeleton-line skeleton-line-channel" />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </DelayedSkeleton>
+  );
 }
 
 export default function SearchPage({ onPlay, hideExternalSearch = false }: { onPlay: (video: Video) => void; hideExternalSearch?: boolean }) {
@@ -103,7 +143,7 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
         <section className="search-results-section search-results-section--local">
           {(localLoading || localChannels.length > 0) && <>
           <div className="search-results-header">{t("localSearchChannels")}</div>
-          {localLoading ? <div className="search-channel-loading" /> : (
+          {localLoading ? <div className="search-channel-loading"><SearchChannelSkeleton /></div> : (
             <RevealList
               key={q}
               items={localChannels}
@@ -125,7 +165,7 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
 
           {(localLoading || videos.length > 0) && <div className="search-local-videos-section">
           <div className="search-results-header">{t("localSearchVideos")}</div>
-          {localLoading ? <VideoGridSkeleton count={3} gridSize="sm" /> : (
+          {localLoading ? <SearchVideoResultsSkeleton count={3} /> : (
             <RevealList
               items={videos}
               listClassName="search-local-video-list"
@@ -173,7 +213,7 @@ export default function SearchPage({ onPlay, hideExternalSearch = false }: { onP
             </>
           )}
           <div className="search-results-header">{t("youtubeResults")}</div>
-          {ytLoading ? <VideoGridSkeleton count={4} gridSize="sm" /> : ytResults.length === 0 ? null : (
+          {ytLoading ? <SearchVideoResultsSkeleton count={4} /> : ytResults.length === 0 ? null : (
             <div className="search-local-video-list">
               {ytResults.map((result) => (
                 <VideoCard

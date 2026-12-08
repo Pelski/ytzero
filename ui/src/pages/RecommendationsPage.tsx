@@ -14,7 +14,7 @@ import type {
   Video,
 } from "../api";
 import VideoCard from "../components/VideoCard";
-import { VideoGridSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, VideoGridSkeleton } from "../components/LoadingState";
 import EmptyArt from "../components/illustrations/EmptyArt";
 import { Alert, Button, EmptyState, IconButton } from "../components/ui";
 import { useI18n } from "../i18n";
@@ -135,6 +135,11 @@ export default function RecommendationsPage({ onPlay, loadRecommendations }: Rec
         <div className="recommendations-signals" aria-label={t("recommendationsWhyTitle")}>
           <span className="recommendations-signals__label">{t("recommendationsWhyTitle")}</span>
           <div className="recommendations-signals__items">
+            {loading && !summary && (
+              <DelayedSkeleton>
+                {[0, 1, 2, 3].map((index) => <div key={index} className="skeleton recommendations-signal-skeleton" aria-hidden="true" />)}
+              </DelayedSkeleton>
+            )}
             {pulseTags.map((tag) => (
               <div key={tag.id} className="recommendations-signal">
                 <Tag aria-hidden="true" />

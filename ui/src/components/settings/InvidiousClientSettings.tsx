@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Copy, KeyRound, LoaderCircle, Trash2 } from "lucide-react";
+import { Copy, KeyRound, Trash2 } from "lucide-react";
 import { useI18n } from "../../i18n";
 import Popconfirm from "../Popconfirm";
 import { Alert, Button, Dialog, EmptyState, IconButton, Input, InputGroup, List, ListRow, SettingRow, SettingsSection, Stack, Switch } from "../ui";
 import { formatAppDate } from "../../dateTime";
 import { invidiousClientApi, type InvidiousStatus } from "./invidiousClientApi";
+import { InvidiousClientSettingsSkeleton } from "./SettingsSkeletons";
 
 export default function InvidiousClientSettings() {
   const { t, locale, timeZone } = useI18n();
@@ -57,7 +58,7 @@ export default function InvidiousClientSettings() {
 
   const formatDate = (value: string) => formatAppDate(value, locale, timeZone, { dateStyle: "medium", timeStyle: "short" });
 
-  if (!status && !error) return <SettingsSection><LoaderCircle className="spin" aria-label={t("loading")} /></SettingsSection>;
+  if (!status && !error) return <InvidiousClientSettingsSkeleton />;
 
   const readOnlyField = (id: string, value: string, ariaLabel: string) => <Stack>
     <InputGroup suffix={<IconButton icon={<Copy />} label={t("invidiousCopy")} onClick={() => void copy(id, value)} />}>

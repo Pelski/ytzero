@@ -635,7 +635,6 @@ export const de: Locale = {
     channelOpenSyncRecent: "Neueste Videos",
     channelOpenSyncFull: "Vollständiger Verlauf",
     channelPosts: "Posts",
-    channelPostsLoading: "Posts werden geladen…",
     channelPostsError: "Posts konnten nicht geladen werden",
     channelPostsEmpty: "Keine Posts",
     channelPostsEmptyHint: "Dieser Kanal hat keine öffentlichen Community-Posts oder YouTube hat keine zurückgegeben.",

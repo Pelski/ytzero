@@ -727,7 +727,6 @@ export const es: Locale = {
     channelOpenSyncRecent: "Últimos vídeos",
     channelOpenSyncFull: "Historial completo",
     channelPosts: "Publicaciones",
-    channelPostsLoading: "Cargando publicaciones…",
     channelPostsError: "No se han podido cargar las publicaciones",
     channelPostsEmpty: "No hay publicaciones",
     channelPostsEmptyHint: "Este canal no tiene publicaciones públicas de la comunidad o YouTube no las ha devuelto.",

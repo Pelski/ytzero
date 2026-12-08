@@ -5,6 +5,7 @@ import { Check, ChevronDown, ChevronUp, Copy, KeyRound, Plus, TriangleAlert, Tra
 import { api, type AuthConfig, type AuthConfigUpdate, type AuthMethod, type TemporaryProfileCredential } from "../api";
 import { useI18n, type I18nKey } from "../i18n";
 import Popconfirm from "./Popconfirm";
+import { AuthSettingsSkeleton } from "./settings/SettingsSkeletons";
 import { Button, Checkbox, Dialog, Field, FormActions, IconButton, Input, SelectMenu, SettingsSection, Text } from "./ui";
 
 const METHODS: { id: AuthMethod; label: I18nKey; desc: I18nKey }[] = [
@@ -74,7 +75,7 @@ export default function AuthSettings({ showToast }: { showToast: (m: string) => 
   }, [confirming]);
 
   if (forbidden) return <Text tone="secondary">{t("primaryOnlyHint")}</Text>;
-  if (!cfg || !oidc) return null;
+  if (!cfg || !oidc) return <AuthSettingsSkeleton />;
 
   const buildUpdate = (): AuthConfigUpdate => ({
     shared: { username: sharedUser, ...(sharedPw ? { password: sharedPw } : {}) },

@@ -15,7 +15,6 @@ export const clusterFr: Record<keyof typeof clusterEn, string> = {
   clusterTab: "Cluster",
   clusterTitle: "État du cluster",
   clusterDescription: "Heartbeats PostgreSQL en direct, rôles des nœuds, versions et paramètres d'exécution non secrets.",
-  clusterLoading: "Chargement de l'état du cluster…",
   clusterHealthy: "Opérationnel",
   clusterNeedsAttention: "Attention requise",
   clusterRefresh: "Actualiser",

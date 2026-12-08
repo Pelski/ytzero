@@ -10,10 +10,60 @@ import {
   FormActions,
   RevealList,
   SettingsSection,
+  SettingsSkeleton,
+  SettingsSkeletonBar,
 } from "../ui";
 import "./ClusterSettings.css";
 
 const REFRESH_INTERVAL_MS = 5_000;
+
+/** Mirrors the cluster dashboard: health overview, stat tiles and node cards. */
+export function ClusterSettingsSkeleton({ nodes = 2 }: { nodes?: number }) {
+  const { t } = useI18n();
+  return <>
+    <SettingsSection title={t("clusterTitle")} description={t("clusterDescription")} className="cluster-dashboard">
+      <div className="cluster-overview" aria-hidden="true">
+        <span className="skeleton cluster-skeleton__badge" />
+        <span className="skeleton cluster-skeleton__button" />
+      </div>
+      <div className="cluster-stats" aria-hidden="true">
+        {Array.from({ length: 3 }, (_, index) => <div className="cluster-stat" key={index}>
+          <span className="skeleton cluster-skeleton__stat-icon" />
+          <SettingsSkeletonBar width={28} height={18} />
+          <SettingsSkeletonBar width="70%" height={9} />
+        </div>)}
+      </div>
+      <div className="cluster-auto-refresh" aria-hidden="true"><SettingsSkeletonBar width={150} height={9} /></div>
+    </SettingsSection>
+    <SettingsSection title={t("clusterNodes")} className="cluster-nodes-section">
+      <div className="cluster-node-grid" aria-hidden="true">
+        {Array.from({ length: nodes }, (_, index) => <article className="cluster-node-card" key={index}>
+          <header className="cluster-node-card__header">
+            <span className="skeleton cluster-skeleton__node-icon" />
+            <div className="cluster-node-card__identity">
+              <SettingsSkeletonBar width="60%" height={12} />
+              <SettingsSkeletonBar width="40%" height={9} className="cluster-skeleton__host" />
+            </div>
+            <span className="skeleton cluster-skeleton__status" />
+          </header>
+          <div className="cluster-node-card__badges"><span className="skeleton cluster-skeleton__role" /></div>
+          <div className="cluster-node-card__meta">
+            {Array.from({ length: 3 }, (_, meta) => <div key={meta}>
+              <SettingsSkeletonBar width="60%" height={8} className="cluster-skeleton__meta-label" />
+              <SettingsSkeletonBar width="80%" height={10} />
+            </div>)}
+          </div>
+          <div className="cluster-settings-list">
+            {Array.from({ length: 4 }, (_, row) => <div className="cluster-setting" key={row}>
+              <SettingsSkeletonBar width="55%" height={9} />
+              <SettingsSkeletonBar width={44} height={9} />
+            </div>)}
+          </div>
+        </article>)}
+      </div>
+    </SettingsSection>
+  </>;
+}
 
 function warningText(warning: ClusterStatus["warnings"][number], t: ReturnType<typeof useI18n>["t"]): string {
   if (warning === "no_background_worker") return t("clusterWarningNoWorker");
@@ -75,9 +125,9 @@ export function ClusterSettings() {
   }, [load]);
 
   if (loading && !status) {
-    return <SettingsSection title={t("clusterTitle")} description={t("clusterDescription")}>
-      <EmptyState compact icon={<LoaderCircle className="spin" />} title={t("clusterLoading")} />
-    </SettingsSection>;
+    return <SettingsSkeleton label={t("loading")}>
+      <ClusterSettingsSkeleton />
+    </SettingsSkeleton>;
   }
 
   if (!status) {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ExternalLink, Heart, MessageCircle, Play, RefreshCw } from "lucide-react";
+import { ExternalLink, Heart, MessageCircle, Play } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import type { ChannelPost } from "../channelPostTypes";
@@ -9,6 +9,7 @@ import { markYouTubeUrl, youtubeVideoId } from "../youtubeUrl";
 import { linkifyText } from "../linkifyText";
 import { Button, ButtonAnchor, EmptyState, Menu, MenuItem, Popover } from "./ui";
 import VideoCard from "./VideoCard";
+import "./LoadingState.css";
 import "./ChannelPosts.css";
 
 const PAGE_SIZE = 12;
@@ -44,6 +45,31 @@ function PostText({ value }: { value: string }) {
       ? <YouTubePostLink key={`${part.value}-${index}`} value={part.value} href={part.href} videoId={videoId} />
       : <a key={`${part.value}-${index}`} href={part.href} target="_blank" rel="noreferrer">{part.value}</a>;
   })}</>;
+}
+
+function ChannelPostsSkeleton({ count = 3 }: { count?: number }) {
+  const { t } = useI18n();
+  return <section className="channel-posts" role="status" aria-label={t("loading")}>
+    <div className="channel-posts-list">
+      {Array.from({ length: count }, (_, index) => <article className="channel-post" aria-hidden="true" key={index}>
+        <header className="channel-post-header">
+          <span className="skeleton channel-post-avatar" />
+          <div className="channel-post-identity">
+            <span className="skeleton channel-post-skeleton__name" />
+            <span className="skeleton channel-post-skeleton__time" />
+          </div>
+        </header>
+        <div className="channel-post-body">
+          <div className="channel-post-skeleton__text">
+            <span className="skeleton channel-post-skeleton__line" />
+            <span className="skeleton channel-post-skeleton__line" />
+            <span className="skeleton channel-post-skeleton__line channel-post-skeleton__line--short" />
+          </div>
+        </div>
+        <footer className="channel-post-footer"><span className="skeleton channel-post-skeleton__action" /></footer>
+      </article>)}
+    </div>
+  </section>;
 }
 
 export default function ChannelPosts({ channelId, channelName, channelAvatar, onPlay, refreshRevision }: { channelId: string; channelName: string; channelAvatar: string; onPlay: (video: NonNullable<ChannelPost["localVideo"]>) => void; refreshRevision: number }) {
@@ -85,7 +111,7 @@ export default function ChannelPosts({ channelId, channelName, channelAvatar, on
     return () => observer.disconnect();
   }, [visible, posts.length]);
 
-  if (loading) return <div className="channel-posts-loading"><RefreshCw className="channel-posts-spin" />{t("channelPostsLoading")}</div>;
+  if (loading) return <ChannelPostsSkeleton />;
   if (error) return <EmptyState title={t("channelPostsError")} description={error} action={<Button onClick={() => void load()}>{t("reload")}</Button>} />;
   if (posts.length === 0) return <EmptyState title={t("channelPostsEmpty")} description={t("channelPostsEmptyHint")} />;
 

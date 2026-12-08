@@ -16,7 +16,7 @@ import { PlaylistIcon } from "../components/PlaylistIcon";
 import { subscribeServerEvent } from "../serverEvents";
 import DownloadAutomation from "../components/DownloadAutomation";
 import DownloadConfiguration from "../components/DownloadConfiguration";
-import { PageSkeleton } from "../components/LoadingState";
+import { DelayedSkeleton, SectionHeaderSkeleton } from "../components/LoadingState";
 
 const QUEUE_COLLAPSED_COUNT = 3;
 
@@ -47,6 +47,52 @@ const SOURCE_KEYS: Record<string, I18nKey> = {
   scheduled: "dlSourceScheduled",
   feed: "dlSourceFeed",
 };
+
+function DownloadsHeaderSkeleton() {
+  return (
+    <div className="dl-header-actions" aria-hidden="true">
+      <div className="dl-storage">
+        <div className="skeleton dl-skeleton-icon" />
+        <div className="dl-storage-info">
+          <div className="skeleton skeleton-line dl-skeleton-storage-text" />
+          <div className="skeleton dl-storage-bar" />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function DownloadsLibrarySkeleton({ rows = 5 }: { rows?: number }) {
+  return (
+    <DelayedSkeleton>
+      <section className="dl-section">
+        <SectionHeaderSkeleton />
+        <div className="dl-library-tools" aria-hidden="true">
+          <div className="dl-library-filters">
+            <div className="skeleton dl-skeleton-chip" />
+            <div className="skeleton dl-skeleton-chip" />
+          </div>
+          <div className="skeleton dl-library-search dl-skeleton-search" />
+        </div>
+        <div className="dl-list" aria-hidden="true">
+          {Array.from({ length: rows }, (_, index) => (
+            <div className="dl-row" key={index}>
+              <div className="skeleton dl-thumb" />
+              <div className="dl-info">
+                <div className="skeleton skeleton-line skeleton-line-title" />
+                <div className="skeleton skeleton-line skeleton-line-channel dl-skeleton-meta" />
+              </div>
+              <div className="dl-actions">
+                <div className="skeleton dl-skeleton-action" />
+                <div className="skeleton dl-skeleton-action" />
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+    </DelayedSkeleton>
+  );
+}
 
 export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolean }) {
   const { t, language } = useI18n();
@@ -107,13 +153,36 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
     api.cancelDownloadQueue().then(load).catch(load).finally(() => setCancellingQueue(false));
   };
 
+  const viewTabs = (
+    <Tabs
+      variant="subtle"
+      className="dl-page-tabs"
+      label={t("downloadsTitle")}
+      value={view}
+      onChange={setView}
+      options={[
+        { value: "library", label: t("Library"), icon: <Download /> },
+        { value: "automation", label: t("Automation"), icon: <Sparkles /> },
+        { value: "configuration", label: t("Configuration"), icon: <Settings2 /> },
+      ]}
+    />
+  );
+
   if (!data) return loadError ? (
     <EmptyState
       icon={<AlertTriangle />}
       title={loadError}
       action={<Button onClick={load} leadingIcon={<RotateCw />}>{t("refresh")}</Button>}
     />
-  ) : <PageSkeleton />;
+  ) : (
+    <>
+      <PageHeader title={t("downloadsTitle")} actions={<DownloadsHeaderSkeleton />} />
+      {viewTabs}
+      {view === "automation" && <DownloadAutomation key="automation" shortsEnabled={shortsEnabled} />}
+      {view === "configuration" && <DownloadConfiguration key="configuration" shortsEnabled={shortsEnabled} />}
+      {view === "library" && <DownloadsLibrarySkeleton />}
+    </>
+  );
 
   const usedFrac = data.stats.cap_bytes > 0 ? Math.min(1, data.stats.bytes / data.stats.cap_bytes) : 0;
   const visibleDownloads = data.downloads.filter((item) => shortsEnabled || item.is_short !== 1);
@@ -233,18 +302,7 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
         </div>
       </div>} />
 
-      <Tabs
-        variant="subtle"
-        className="dl-page-tabs"
-        label={t("downloadsTitle")}
-        value={view}
-        onChange={setView}
-        options={[
-          { value: "library", label: t("Library"), icon: <Download /> },
-          { value: "automation", label: t("Automation"), icon: <Sparkles /> },
-          { value: "configuration", label: t("Configuration"), icon: <Settings2 /> },
-        ]}
-      />
+      {viewTabs}
 
       {!data.enabled && (
         <Alert className="dl-alert-layout" variant="warning" icon={<AlertTriangle />}>{t("downloadsDisabled")}</Alert>
@@ -256,8 +314,8 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
         <Alert className="dl-alert-layout" variant="warning" icon={<AlertTriangle />}>{t("downloadsYtdlpJsRuntimeMissing")}</Alert>
       )}
 
-      {view === "automation" && <DownloadAutomation shortsEnabled={shortsEnabled} />}
-      {view === "configuration" && <DownloadConfiguration shortsEnabled={shortsEnabled} />}
+      {view === "automation" && <DownloadAutomation key="automation" shortsEnabled={shortsEnabled} />}
+      {view === "configuration" && <DownloadConfiguration key="configuration" shortsEnabled={shortsEnabled} />}
       {view === "library" && (queueItems.length === 0 && doneItems.length === 0 ? (
         <EmptyState art={<EmptyArt scene="noDownloads" />} title={t("downloadsEmptyTitle")} description={t("downloadsEmpty")} />
       ) : (

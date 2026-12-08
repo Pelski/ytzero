@@ -15,7 +15,6 @@ export const clusterJa: Record<keyof typeof clusterEn, string> = {
   clusterTab: "クラスター",
   clusterTitle: "クラスターの状態",
   clusterDescription: "PostgreSQL のリアルタイムハートビート、ノードの役割、バージョン、機密情報を含まない実行設定です。",
-  clusterLoading: "クラスターの状態を読み込んでいます…",
   clusterHealthy: "正常",
   clusterNeedsAttention: "確認が必要",
   clusterRefresh: "更新",
