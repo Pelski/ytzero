@@ -13,4 +13,5 @@ export const liveChatRu: Record<keyof typeof liveChatEn, string> = {
   liveChatMember: "Участник",
   liveChatHide: "Скрыть чат",
   liveChatShow: "Показать чат",
+  liveChatReconnecting: "Переподключение к чату…",
 };

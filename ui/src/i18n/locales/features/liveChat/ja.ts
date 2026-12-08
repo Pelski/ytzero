@@ -13,4 +13,5 @@ export const liveChatJa: Record<keyof typeof liveChatEn, string> = {
   liveChatMember: "メンバー",
   liveChatHide: "チャットを非表示",
   liveChatShow: "チャットを表示",
+  liveChatReconnecting: "チャットに再接続しています…",
 };

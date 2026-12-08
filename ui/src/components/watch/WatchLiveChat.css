@@ -1,4 +1,7 @@
 .watch-live-chat--aside { margin-bottom: 20px; }
+/* Bar and panel layouts: the folded bar and the panel share one frame whose height animates. */
+.watch-live-chat--aside,
+.watch-live-chat--below { position: relative; }
 /* Single-column layouts: right under the player, short enough to keep the page in view. */
 .watch-live-chat--below { margin-top: 12px; }
 body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp(20px, 3vw, 60px); }
@@ -6,7 +9,7 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
 .watch-live-chat--below .watch-live-chat__embed iframe { height: clamp(280px, 44dvh, 440px); min-height: 0; }
 /* Phones: player and chat together fill the screen under the top bar; the rest of the page follows. */
 @media (max-width: 720px) {
-  .watch-player-stage:has(> .watch-live-chat--below:not(.watch-live-chat--collapsed)) {
+  .watch-player-stage:has(> .watch-live-chat--below.watch-live-chat--open) {
     display: flex;
     flex-direction: column;
     height: calc(100dvh - var(--topbar-h));
@@ -56,25 +59,58 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
   border-radius: var(--radius);
   background: var(--surface);
 }
+/* The folded bar's size, measured while a panel closes; never seen. */
+.watch-live-chat__bar-measure {
+  position: absolute;
+  inset: 0 0 auto;
+  border: 1px solid transparent;
+  visibility: hidden;
+  pointer-events: none;
+}
+.watch-live-chat--below .watch-live-chat__bar,
+.watch-live-chat--aside .watch-live-chat__bar { animation: watch-live-chat-fade-in 180ms ease-out; }
 
-/* Theater: the chat is attached to the player's right side and the pair stays centred.
-   The chat's own content never sizes the row, so the player's height decides it. */
-.watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side:not(.watch-live-chat--collapsed)) {
+/* Theater: the chat is a drawer attached to the player's right side and the pair stays
+   centred. The drawer's column width is a registered property so it can transition;
+   the player gives way to it frame by frame. Its content never sizes the row, so the
+   player's height decides it. */
+@property --watch-live-chat-open {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 0px;
+}
+.watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side) {
   --watch-live-chat-width: clamp(300px, 24vw, 380px);
+  --watch-live-chat-open: 0px;
+  position: relative;
   display: grid;
-  grid-template-columns: min(calc(100% - var(--watch-live-chat-width)), var(--watch-theater-max-player-width)) var(--watch-live-chat-width);
+  grid-template-columns: min(calc(100% - var(--watch-live-chat-open)), var(--watch-theater-max-player-width)) var(--watch-live-chat-open);
   justify-content: center;
   align-items: stretch;
+  transition: --watch-live-chat-open 280ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side.watch-live-chat--open) {
+  --watch-live-chat-open: var(--watch-live-chat-width);
 }
 .watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side) > .cinema-player-wrap { min-width: 0; }
-/* Folded: the player keeps the full width; a strip fading in from the right edge brings the chat back. */
-.watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side.watch-live-chat--collapsed) { position: relative; }
 
-.watch-live-chat--side:not(.watch-live-chat--collapsed) {
-  contain: size;
+.watch-live-chat--side {
   min-width: 0;
   --watch-live-chat-glass: color-mix(in srgb, var(--surface) 76%, transparent);
 }
+.watch-live-chat--side:not(.watch-live-chat--collapsed) { contain: size; }
+/* The column grows from the player's edge; the panel keeps its full width and is
+   revealed from behind the player, fading in as it comes. */
+.watch-live-chat__drawer {
+  display: flex;
+  justify-content: flex-end;
+  height: 100%;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 200ms ease-out;
+}
+.watch-live-chat--side:not(.watch-live-chat--open) .watch-live-chat__drawer { opacity: 0; }
+.watch-live-chat__drawer-panel { flex: none; width: var(--watch-live-chat-width); height: 100%; }
 .watch-live-chat--side .live-chat-panel,
 .watch-live-chat--side .watch-live-chat__embed {
   height: 100%;
@@ -115,6 +151,7 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
   text-shadow: 0 1px 6px rgba(0, 0, 0, .6);
   cursor: pointer;
   pointer-events: auto;
+  animation: watch-live-chat-fade-in 200ms ease-out;
   transition: color 180ms ease, text-shadow 180ms ease;
 }
 .watch-live-chat__reopen span { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; }
@@ -126,6 +163,13 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
     text-shadow: 0 0 12px rgba(255, 255, 255, .45), 0 1px 6px rgba(0, 0, 0, .6);
   }
 }
+
+@keyframes watch-live-chat-fade-in {
+  from { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side) { transition: none; }
+  .watch-live-chat__drawer { transition-duration: 120ms; }
   .watch-live-chat__reopen { transition: none; }
 }

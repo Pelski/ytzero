@@ -11,4 +11,5 @@ export const liveChatEn = {
   liveChatMember: "Member",
   liveChatHide: "Hide chat",
   liveChatShow: "Show chat",
+  liveChatReconnecting: "Reconnecting to the chat…",
 };

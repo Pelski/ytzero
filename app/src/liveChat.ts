@@ -52,7 +52,9 @@ interface InnerTubeConfig {
 
 export type LiveChatPage =
   | { available: true; config: InnerTubeConfig; continuation: string }
-  | { available: false; reason: LiveChatEndReason };
+  | { available: false; reason: LiveChatEndReason }
+  /** The page was not a usable watch page (bot check, consent wall, cut short): try again later. */
+  | { available: false; reason: "incomplete" };
 
 export interface LiveChatReplacement {
   targetId: string;
@@ -244,30 +246,42 @@ export function parseLiveChatPage(html: string): LiveChatPage {
   const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
   const clientVersion = html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1]
     ?? html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/)?.[1];
+  const watchResults = data?.contents?.twoColumnWatchNextResults;
+  // No watch results means YouTube answered with something else than the
+  // stream's page. That says nothing about the chat, so it is not "unavailable".
+  if (!watchResults) return { available: false, reason: "incomplete" };
 
-  // Prefer the current video's conversation bar. Only when it is missing do we
-  // search the page, so a chat renderer in a recommended shelf is never followed
-  // for a stream whose own chat is disabled.
-  const conversationBar = data?.contents?.twoColumnWatchNextResults?.conversationBar?.conversationBarRenderer;
-  const renderer = conversationBar ? conversationBar.liveChatRenderer : collectValues(data, "liveChatRenderer")[0];
+  // Only the current video's conversation bar counts, never a chat renderer in a
+  // recommended shelf. YouTube places the renderer directly in the bar; older
+  // pages wrapped it in a conversationBarRenderer.
+  const conversationBar = watchResults.conversationBar;
+  const renderer = conversationBar?.liveChatRenderer ?? conversationBar?.conversationBarRenderer?.liveChatRenderer;
   // After a stream ends YouTube swaps in a replay renderer. This panel follows
   // live chat only, so a replay is the end of the conversation.
   if (renderer?.isReplay === true) return { available: false, reason: "ended" };
   const continuation = continuationEntry(renderer?.continuations);
-  if (renderer && continuation && apiKey && clientVersion) {
+  if (renderer && continuation) {
+    if (!apiKey || !clientVersion) return { available: false, reason: "incomplete" };
     return { available: true, config: { apiKey, clientVersion }, continuation: continuation.token };
   }
 
-  const availability = runText(conversationBar?.availabilityMessage?.messageRenderer?.text);
+  const availability = collectValues(conversationBar, "availabilityMessage")
+    .map((message) => runText(message?.messageRenderer?.text))
+    .join(" ");
   if (/disabled|turned off/i.test(availability)) return { available: false, reason: "disabled" };
   return { available: false, reason: "unavailable" };
 }
 
-/** Normalize a get_live_chat response into messages and the next poll token. */
-export function parseLiveChatResponse(data: any): LiveChatPoll {
+/**
+ * Normalize a get_live_chat response into messages and the next poll token.
+ * Returns null when the answer carries no chat continuation at all (an error
+ * or a stale token), which is not the same as a chat that has ended.
+ */
+export function parseLiveChatResponse(data: any): LiveChatPoll | null {
   const root = data?.continuationContents?.liveChatContinuation
     ?? data?.liveChatContinuation
     ?? null;
+  if (!root) return null;
   const messages: LiveChatMessage[] = [];
   const removedMessageIds: string[] = [];
   const removedAuthorIds: string[] = [];
@@ -354,7 +368,9 @@ async function pollChat(
     }),
   }, 10_000);
   const body = await readYouTubeResponseWithCookies(response, "live chat fetch failed", language.userId, url);
-  return parseLiveChatResponse(JSON.parse(body));
+  const poll = parseLiveChatResponse(JSON.parse(body));
+  if (!poll) throw new Error("live chat response without chat contents");
+  return poll;
 }
 
 function followed(next: LiveChatPoll): LiveChatResult {
@@ -422,6 +438,7 @@ async function readLiveChat(
   }
 
   const page = await loadPage(userId, videoId, language);
+  if (!page.available && page.reason === "incomplete") throw new Error("live chat page was not a usable watch page");
   if (!page.available) return unavailable(page.reason);
   rememberConfig(page.config);
   return followed(await pollChat(page.continuation, page.config, language, videoId));

@@ -4,12 +4,13 @@ export const MAX_LIVE_CHAT_MESSAGES = 200;
 const UPCOMING_RETRY_MS = 60_000;
 const LIVE_RETRY_MS = 15_000;
 const LIVE_RETRY_LIMIT = 3;
+const UNAVAILABLE_RECHECK_MS = 60_000;
 const RATE_LIMIT_RETRY_MS = 30_000;
 const ERROR_RETRY_STEP_MS = 4_000;
-const ERROR_RETRY_MAX_MS = 15_000;
-const ERROR_BEFORE_UNAVAILABLE = 4;
+const ERROR_RETRY_MAX_MS = 30_000;
+const ERRORS_BEFORE_RECONNECTING = 2;
 
-export type LiveChatStatus = "loading" | "ready" | "waiting" | "unavailable" | "disabled" | "ended";
+export type LiveChatStatus = "loading" | "ready" | "waiting" | "reconnecting" | "unavailable" | "disabled" | "ended";
 
 export interface LiveChatPollStep {
   status: LiveChatStatus;
@@ -50,8 +51,9 @@ export function mergeLiveChatMessages(current: LiveChatMessage[], changes: LiveC
 
 /**
  * Decide what a successful answer means. A scheduled stream has no chat yet, so
- * it is polled slowly until the stream starts; a live one that has none is
- * retried a few times before the panel gives up.
+ * it is polled slowly until the stream starts; a live one whose page shows no
+ * chat is retried a few times before the panel says so, and then still checked
+ * now and then, because a stream can open its chat later.
  */
 export function nextPollStep(response: LiveChatResponse, upcoming: boolean, unavailableAttempts: number): LiveChatPollStep {
   if (response.available) {
@@ -64,15 +66,20 @@ export function nextPollStep(response: LiveChatResponse, upcoming: boolean, unav
   if (upcoming) return { status: "waiting", delayMs: UPCOMING_RETRY_MS };
   return unavailableAttempts < LIVE_RETRY_LIMIT
     ? { status: "loading", delayMs: LIVE_RETRY_MS }
-    : { status: "unavailable", delayMs: null };
+    : { status: "unavailable", delayMs: UNAVAILABLE_RECHECK_MS };
 }
 
-/** Back off after a failed request; a refusal (403) will not fix itself, so stop. */
+/**
+ * Back off after a failed request. A failure (YouTube busy, a bot check, a
+ * timeout) says nothing about the chat itself, so the panel reconnects and
+ * keeps trying; only a refusal from this server (403: plugin off, child
+ * profile) stops it.
+ */
 export function nextErrorStep(httpStatus: number | null, failures: number): LiveChatPollStep {
   if (httpStatus === 403) return { status: "unavailable", delayMs: null };
-  if (httpStatus === 429) return { status: "unavailable", delayMs: RATE_LIMIT_RETRY_MS };
+  if (httpStatus === 429) return { status: "reconnecting", delayMs: RATE_LIMIT_RETRY_MS };
   return {
-    status: failures >= ERROR_BEFORE_UNAVAILABLE ? "unavailable" : "loading",
+    status: failures >= ERRORS_BEFORE_RECONNECTING ? "reconnecting" : "loading",
     delayMs: Math.min(ERROR_RETRY_STEP_MS * Math.max(1, failures), ERROR_RETRY_MAX_MS),
   };
 }

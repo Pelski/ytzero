@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from "react";
-import { BadgeCheck, Crown, Heart, MessagesSquare, ShieldCheck } from "lucide-react";
+import { BadgeCheck, Crown, Heart, LoaderCircle, MessagesSquare, ShieldCheck } from "lucide-react";
 import { api } from "../../api";
 import { ApiError } from "../../apiHttp";
 import type { LiveChatBadge, LiveChatMessage } from "../../apiTypes";
@@ -143,12 +143,13 @@ export default function LiveChatPanel({ videoId, upcoming, actions }: { videoId:
         </div>
       </div>)}
     </div>
-    : <EmptyState compact icon={<MessagesSquare />} title={t(
+    : <EmptyState compact icon={status === "reconnecting" ? <LoaderCircle className="spin" /> : <MessagesSquare />} title={t(
       status === "waiting" ? "liveChatWaiting"
-        : status === "unavailable" ? "liveChatUnavailable"
-          : status === "disabled" ? "liveChatDisabled"
-            : status === "ended" ? "liveChatEnded"
-              : "liveChatEmpty",
+        : status === "reconnecting" ? "liveChatReconnecting"
+          : status === "unavailable" ? "liveChatUnavailable"
+            : status === "disabled" ? "liveChatDisabled"
+              : status === "ended" ? "liveChatEnded"
+                : "liveChatEmpty",
     )} />;
 
   return (

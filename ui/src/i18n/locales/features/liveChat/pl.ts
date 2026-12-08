@@ -13,4 +13,5 @@ export const liveChatPl: Record<keyof typeof liveChatEn, string> = {
   liveChatMember: "Członek",
   liveChatHide: "Ukryj czat",
   liveChatShow: "Pokaż czat",
+  liveChatReconnecting: "Ponowne łączenie z czatem…",
 };

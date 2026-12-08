@@ -13,4 +13,5 @@ export const liveChatHu: Record<keyof typeof liveChatEn, string> = {
   liveChatMember: "Tag",
   liveChatHide: "Chat elrejtése",
   liveChatShow: "Chat megjelenítése",
+  liveChatReconnecting: "Újracsatlakozás a chathez…",
 };

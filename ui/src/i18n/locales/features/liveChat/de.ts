@@ -13,4 +13,5 @@ export const liveChatDe: Record<keyof typeof liveChatEn, string> = {
   liveChatMember: "Mitglied",
   liveChatHide: "Chat ausblenden",
   liveChatShow: "Chat einblenden",
+  liveChatReconnecting: "Verbindung zum Chat wird wiederhergestellt …",
 };

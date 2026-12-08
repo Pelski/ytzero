@@ -48,10 +48,10 @@ describe("live chat polling decisions", () => {
     expect(nextPollStep(none, true, 10)).toEqual({ status: "waiting", delayMs: 60_000 });
   });
 
-  test("a live stream without chat is retried a few times, then reported", () => {
+  test("a live stream without chat is retried, reported, and still checked now and then", () => {
     const none = answer({ available: false, continuation: null, reason: "unavailable" });
     expect(nextPollStep(none, false, 0)).toEqual({ status: "loading", delayMs: 15_000 });
-    expect(nextPollStep(none, false, 3)).toEqual({ status: "unavailable", delayMs: null });
+    expect(nextPollStep(none, false, 3)).toEqual({ status: "unavailable", delayMs: 60_000 });
   });
 
   test("never polls a chat the owner turned off or one that has ended", () => {
@@ -59,10 +59,14 @@ describe("live chat polling decisions", () => {
     expect(nextPollStep(answer({ available: false, continuation: null, reason: "ended" }), true, 0)).toEqual({ status: "ended", delayMs: null });
   });
 
-  test("backs off after failures and gives up on a refusal", () => {
+  test("failures reconnect with a growing pause instead of calling the chat unavailable", () => {
     expect(nextErrorStep(502, 1)).toEqual({ status: "loading", delayMs: 4_000 });
-    expect(nextErrorStep(502, 4)).toEqual({ status: "unavailable", delayMs: 15_000 });
-    expect(nextErrorStep(429, 1).delayMs).toBe(30_000);
+    expect(nextErrorStep(502, 4)).toEqual({ status: "reconnecting", delayMs: 16_000 });
+    expect(nextErrorStep(502, 50)).toEqual({ status: "reconnecting", delayMs: 30_000 });
+    expect(nextErrorStep(429, 1)).toEqual({ status: "reconnecting", delayMs: 30_000 });
+  });
+
+  test("stops only when this server refuses the chat", () => {
     expect(nextErrorStep(403, 1)).toEqual({ status: "unavailable", delayMs: null });
   });
 });
