@@ -4,9 +4,14 @@ import "./SocialCompactMessage.css";
 
 export type SocialCompactMessageVariant = "preview" | "chat";
 
+/** Who wrote the message: a profile, or any named author with an optional picture. */
+export type SocialCompactMessageAuthor = Pick<SocialProfileRef, "name"> & Partial<Pick<SocialProfileRef, "avatar" | "avatar_color">>;
+
 export interface SocialCompactMessageProps extends Omit<HTMLAttributes<HTMLElement>, "children"> {
-  author: SocialProfileRef;
+  author: SocialCompactMessageAuthor;
   children: ReactNode;
+  /** Chat only: marks beside the author's name (roles, amounts). */
+  authorMarks?: ReactNode;
   variant?: SocialCompactMessageVariant;
   /** Optional visible timestamp for chat messages. */
   time?: ReactNode;
@@ -22,6 +27,7 @@ export default function SocialCompactMessage({
   author,
   children,
   variant = "preview",
+  authorMarks,
   time,
   dateTime,
   continuation = false,
@@ -42,14 +48,15 @@ export default function SocialCompactMessage({
     style={messageStyle}
   >
     {(!continuation || variant === "preview") && (author.avatar
-      ? <img className="social-compact-message__avatar" src={author.avatar} alt="" decoding="async" />
-      : <span className="social-compact-message__avatar social-compact-message__avatar--fallback" style={{ background: author.avatar_color }}>{initial}</span>)}
+      ? <img className="social-compact-message__avatar" src={author.avatar} alt="" decoding="async" referrerPolicy="no-referrer" />
+      : <span className="social-compact-message__avatar social-compact-message__avatar--fallback" style={{ background: author.avatar_color ?? "var(--surface-3)" }}>{initial}</span>)}
     {variant === "preview" ? <>
       <strong className="social-compact-message__author">{author.name}</strong>
       <span className="social-compact-message__text">{children}</span>
     </> : <div className="social-compact-message__body">
       {!continuation && <header className="social-compact-message__header">
         <strong className="social-compact-message__author">{author.name}</strong>
+        {authorMarks}
         {time != null && <time dateTime={dateTime}>{time}</time>}
       </header>}
       {continuation && <span className="sr-only">{author.name}: </span>}

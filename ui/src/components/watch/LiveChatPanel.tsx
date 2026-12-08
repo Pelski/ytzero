@@ -1,12 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type UIEvent } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type UIEvent } from "react";
 import { BadgeCheck, Crown, Heart, MessagesSquare, ShieldCheck } from "lucide-react";
 import { api } from "../../api";
 import { ApiError } from "../../apiHttp";
 import type { LiveChatBadge, LiveChatMessage } from "../../apiTypes";
 import { useI18n } from "../../i18n";
-import { Badge, EmptyState, ScrollArea } from "../ui";
+import { Badge, ChatMessageGroup, ChatPanel, EmptyState, SectionHeader } from "../ui";
+import SocialCompactMessage from "../social/SocialCompactMessage";
 import { mergeLiveChatMessages, nextErrorStep, nextPollStep, type LiveChatPollStep, type LiveChatStatus } from "./liveChatPolling";
-import "../LoadingState.css";
+import "../ui/Skeleton.css";
 import "./LiveChatPanel.css";
 
 const BOTTOM_STICK_DISTANCE = 48;
@@ -24,38 +25,53 @@ const BADGE_LABELS: Record<LiveChatBadge, "liveChatOwner" | "liveChatModerator" 
   member: "liveChatMember",
 };
 
-function LiveChatMessageRow({ message }: { message: LiveChatMessage }) {
+/** Same author in a row, keyed like the room chat; system notices stand alone. */
+function groupMessages(messages: LiveChatMessage[]) {
+  const groups: Array<Array<{ message: LiveChatMessage; index: number }>> = [];
+  messages.forEach((message, index) => {
+    const current = groups[groups.length - 1];
+    const author = message.authorChannelId ?? message.author;
+    const previous = current?.[0].message;
+    if (previous && message.kind !== "system" && previous.kind !== "system" && (previous.authorChannelId ?? previous.author) === author) current.push({ message, index });
+    else groups.push([{ message, index }]);
+  });
+  return groups;
+}
+
+function LiveChatMessageRow({ message, index, continuation }: { message: LiveChatMessage; index: number; continuation: boolean }) {
   const { t, language } = useI18n();
-  if (message.kind === "system") return <div className="live-chat-message live-chat-message--system">{message.text}</div>;
+  if (message.kind === "system") return <div className="live-chat-message--system">{message.text}</div>;
   const published = message.publishedAt ? new Date(message.publishedAt) : null;
   const time = published && !Number.isNaN(published.getTime())
     ? published.toLocaleTimeString(language, { hour: "2-digit", minute: "2-digit" })
-    : "";
-  return (
-    <div className={`live-chat-message${message.kind === "paid" || message.kind === "membership" ? " live-chat-message--highlight" : ""}`}>
-      {message.authorAvatar && <img className="live-chat-message__avatar" src={message.authorAvatar} alt="" loading="lazy" referrerPolicy="no-referrer" />}
-      <div className="live-chat-message__body">
-        <div className="live-chat-message__meta">
-          {message.badges.map((badge) => {
-            const Icon = BADGE_ICONS[badge];
-            const label = t(BADGE_LABELS[badge]);
-            return <span key={badge} className={`live-chat-message__badge live-chat-message__badge--${badge}`} title={label}><Icon size={12} aria-hidden="true" /><span className="sr-only">{label}</span></span>;
-          })}
-          <span className="live-chat-message__author">{message.author}</span>
-          {message.amount && <Badge variant="warning" size="sm">{message.amount}</Badge>}
-          {time && <time className="live-chat-message__time" dateTime={message.publishedAt ?? undefined}>{time}</time>}
-        </div>
-        {message.text && <div className="live-chat-message__text">{message.text}</div>}
-      </div>
-    </div>
-  );
+    : undefined;
+  const marks = <>
+    {message.badges.map((badge) => {
+      const Icon = BADGE_ICONS[badge];
+      const label = t(BADGE_LABELS[badge]);
+      return <span key={badge} className={`live-chat-message__badge live-chat-message__badge--${badge}`} title={label}><Icon size={12} aria-hidden="true" /><span className="sr-only">{label}</span></span>;
+    })}
+    {message.amount && <Badge variant="warning" size="sm">{message.amount}</Badge>}
+  </>;
+  return <SocialCompactMessage
+    className={message.kind === "paid" || message.kind === "membership" ? "live-chat-message--highlight" : undefined}
+    author={{ name: message.author, avatar: message.authorAvatar ?? undefined }}
+    authorMarks={marks}
+    variant="chat"
+    continuation={continuation}
+    time={time}
+    dateTime={message.publishedAt ?? undefined}
+    revealIndex={Math.min(index, 6)}
+  >
+    {message.text}
+  </SocialCompactMessage>;
 }
 
 /**
  * Read-only public live chat. The server resolves YouTube's chat and enforces
  * the plugin and profile rules; this panel only polls, deduplicates and renders.
  */
-export default function LiveChatPanel({ videoId, upcoming }: { videoId: string; upcoming: boolean }) {
+export default function LiveChatPanel({ videoId, upcoming, actions }: { videoId: string; upcoming: boolean; actions?: ReactNode }) {
   const { t } = useI18n();
   const [messages, setMessages] = useState<LiveChatMessage[]>([]);
   const [status, setStatus] = useState<LiveChatStatus>("loading");
@@ -115,11 +131,13 @@ export default function LiveChatPanel({ videoId, upcoming }: { videoId: string; 
     pinnedToBottomRef.current = viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= BOTTOM_STICK_DISTANCE;
   };
 
+  const groups = useMemo(() => groupMessages(messages), [messages]);
+
   const empty = status === "loading"
-    ? <div role="status" aria-label={t("liveChatLoading")}>
-      {Array.from({ length: 8 }, (_, index) => <div className="live-chat-message" aria-hidden="true" key={index}>
-        <span className="skeleton live-chat-message__avatar" />
-        <div className="live-chat-message__body live-chat-panel__skeleton-body">
+    ? <div className="live-chat-panel__skeleton" role="status" aria-label={t("liveChatLoading")}>
+      {Array.from({ length: 8 }, (_, index) => <div className="live-chat-panel__skeleton-row" aria-hidden="true" key={index}>
+        <span className="skeleton live-chat-panel__skeleton-avatar" />
+        <div className="live-chat-panel__skeleton-body">
           <span className="skeleton skeleton-line live-chat-panel__skeleton-author" />
           <span className="skeleton skeleton-line live-chat-panel__skeleton-text" style={{ width: `${48 + ((index * 17) % 40)}%` }} />
         </div>
@@ -134,13 +152,24 @@ export default function LiveChatPanel({ videoId, upcoming }: { videoId: string; 
     )} />;
 
   return (
-    <div className="live-chat-panel">
-      <ScrollArea ref={viewportRef} className="live-chat-panel__scroll" viewportClassName="live-chat-panel__messages" onScroll={trackScrollPosition}>
-        <div role="log" aria-label={t("watchLiveChat")} aria-live="off">
-          {messages.length > 0 ? messages.map((message) => <LiveChatMessageRow key={message.id} message={message} />) : empty}
-          {messages.length > 0 && status !== "ready" && status !== "loading" && empty}
-        </div>
-      </ScrollArea>
-    </div>
+    <ChatPanel
+      ref={viewportRef}
+      className="live-chat-panel"
+      label={t("watchLiveChat")}
+      busy={status === "loading"}
+      live="off"
+      onScroll={trackScrollPosition}
+      header={<SectionHeader level={3} title={t("watchLiveChat")} actions={actions} />}
+    >
+      {messages.length > 0 ? groups.map((group) => <ChatMessageGroup key={group[0].message.id}>
+        {group.map(({ message, index }, groupIndex) => <LiveChatMessageRow
+          key={message.id}
+          message={message}
+          index={index}
+          continuation={groupIndex > 0}
+        />)}
+      </ChatMessageGroup>) : empty}
+      {messages.length > 0 && status !== "ready" && status !== "loading" && empty}
+    </ChatPanel>
   );
 }

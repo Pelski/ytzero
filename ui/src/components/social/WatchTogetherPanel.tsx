@@ -3,7 +3,7 @@ import { Check, Copy, Crown, LoaderCircle, LogOut, MessageCircle, Send, Square }
 import type { SocialWatchParty, SocialWatchPartyMessage } from "../../api";
 import { formatTimeAgo, useI18n } from "../../i18n";
 import { ProfileAvatar } from "../ProfileMenu";
-import { Alert, Badge, Button, EmptyState, IconButton, ScrollArea, SectionHeader, Textarea } from "../ui";
+import { Alert, Badge, Button, ChatMessageGroup, ChatPanel, EmptyState, IconButton, SectionHeader, Textarea } from "../ui";
 import SocialCompactMessage from "./SocialCompactMessage";
 import "./WatchTogetherPanel.css";
 
@@ -118,8 +118,13 @@ export default function WatchTogetherPanel({
     submit(undefined, true);
   };
 
-  return <section className="watch-together-panel" aria-label={t("watchTogetherTitle")} aria-busy={!connected}>
-    <div className="watch-together-panel__header">
+  return <ChatPanel
+    ref={viewportRef}
+    className="watch-together-panel"
+    label={t("watchTogetherTitle")}
+    busy={!connected}
+    onScroll={trackScrollPosition}
+    header={<>
       <SectionHeader
         level={3}
         title={t("watchTogetherTitle")}
@@ -162,38 +167,8 @@ export default function WatchTogetherPanel({
       </div>
 
       {error && <Alert className="watch-together-panel__error" variant="danger">{error}</Alert>}
-    </div>
-
-    <ScrollArea
-      ref={viewportRef}
-      className="watch-together-panel__scroll"
-      viewportClassName="watch-together-panel__viewport"
-      onScroll={trackScrollPosition}
-    >
-      <div className="watch-together-panel__log" role="log" aria-live="polite" aria-relevant="additions">
-        {messages.length === 0 ? <EmptyState
-          compact
-          className="watch-together-panel__empty"
-          icon={<MessageCircle />}
-          title={t("watchTogetherEmptyChatTitle")}
-          description={t("watchTogetherEmptyChatHint")}
-        /> : messageGroups.map((group) => <div className="watch-together-panel__message-group" key={group[0].message.id}>
-          {group.map(({ message, index }, groupIndex) => <SocialCompactMessage
-            author={message.author}
-            variant="chat"
-            continuation={groupIndex > 0}
-            time={formatTimeAgo(message.created_at, language)}
-            dateTime={message.created_at}
-            revealIndex={Math.min(index, 6)}
-            key={message.id}
-          >
-            {message.body}
-          </SocialCompactMessage>)}
-        </div>)}
-      </div>
-    </ScrollArea>
-
-    <form className="watch-together-panel__composer" onSubmit={submit}>
+    </>}
+    footer={<form className="watch-together-panel__composer" onSubmit={submit}>
       <label className="sr-only" htmlFor={composerId}>{t("watchTogetherMessagePlaceholder")}</label>
       <Textarea
         ref={composerRef}
@@ -213,6 +188,25 @@ export default function WatchTogetherPanel({
         icon={sending ? <LoaderCircle className="spin" /> : <Send />}
         disabled={!connected || sending || !body.trim()}
       />
-    </form>
-  </section>;
+    </form>}
+  >
+    {messages.length === 0 ? <EmptyState
+      compact
+      icon={<MessageCircle />}
+      title={t("watchTogetherEmptyChatTitle")}
+      description={t("watchTogetherEmptyChatHint")}
+    /> : messageGroups.map((group) => <ChatMessageGroup key={group[0].message.id}>
+      {group.map(({ message, index }, groupIndex) => <SocialCompactMessage
+        author={message.author}
+        variant="chat"
+        continuation={groupIndex > 0}
+        time={formatTimeAgo(message.created_at, language)}
+        dateTime={message.created_at}
+        revealIndex={Math.min(index, 6)}
+        key={message.id}
+      >
+        {message.body}
+      </SocialCompactMessage>)}
+    </ChatMessageGroup>)}
+  </ChatPanel>;
 }

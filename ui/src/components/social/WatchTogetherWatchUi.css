@@ -34,10 +34,10 @@ body.cinema .watch-layout.together .watch-player-stage--together .watch-together
   background: var(--watch-together-theater-glass);
   backdrop-filter: blur(22px) saturate(1.2);
 }
-body.cinema .watch-layout.together .watch-player-stage--together .watch-together-panel__scroll {
+body.cinema .watch-layout.together .watch-player-stage--together .watch-together-panel .ui-chat-panel__scroll {
   --ui-scroll-area-background: var(--watch-together-theater-glass);
 }
-body.cinema .watch-layout.together .watch-player-stage--together .watch-together-panel__composer {
+body.cinema .watch-layout.together .watch-player-stage--together .watch-together-panel .ui-chat-panel__footer {
   background: color-mix(in srgb, var(--surface) 58%, transparent);
 }
 
