@@ -1,0 +1,7 @@
+.seasonal-schedule { display: grid; gap: 2px; list-style: none; margin: 0 0 12px; padding: 0; }
+.seasonal-schedule__heading { color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .04em; margin-top: 10px; padding: 4px 0; text-transform: uppercase; }
+.seasonal-schedule__row { align-items: center; border-top: 1px solid var(--surface-2); display: flex; flex-wrap: wrap; gap: 6px 16px; min-height: 44px; padding: 6px 0; }
+.seasonal-schedule__name { flex: 0 1 230px; min-width: 0; }
+.seasonal-schedule__window { align-items: center; display: flex; flex: 1 1 280px; flex-wrap: wrap; gap: 6px 8px; justify-content: flex-end; }
+.seasonal-schedule .seasonal-schedule__days { min-width: 0; }
+.seasonal-schedule__today { color: var(--text-2); font-size: 13px; margin: 0 0 6px; }

@@ -87,6 +87,7 @@ async function asLegacyProfileSettingsArchive(bytes: Uint8Array): Promise<Uint8A
     delete document.settings.seasonal_particles;
     delete document.settings.seasonal_logo;
     delete document.settings.seasonal_theme_hidden;
+    delete document.settings.seasonal_theme_schedule;
     const content = encoder.encode(`${JSON.stringify(document, null, 2)}\n`);
     entries.set(section.path, content);
     section.schemaVersion = 16;
@@ -575,6 +576,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "seasonal_particles", "topbar");
     setUserSetting(1, "seasonal_logo", "0");
     setUserSetting(1, "seasonal_theme_hidden", '["rain","pride","bogus","rain"]');
+    setUserSetting(1, "seasonal_theme_schedule", '{"winter":{"from":"12-01","to":"02-29"},"bogus":null,"christmas":null,"easter":{"before":3,"after":99},"halloween":{"from":"13-40","to":"10-31"}}');
     db.prepare("INSERT INTO notification_preferences(user_id,kind,source_id,enabled) VALUES(1,'*','',1),(1,'playlist_video','PLportable',0),(1,'channel_video','UCportable',1),(1,'tag_rule','',1),(1,'tag_rule','4242',0)").run();
     await plugins.setPluginSettings(1, "notifications", { provider: "apprise" });
     await setSetting("plugin_notifications_apprise_server_url", "http://apprise-secret@apprise.portable:8000");
@@ -606,7 +608,7 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(19);
+    expect(profileSettingsSection.schemaVersion).toBe(20);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
@@ -619,6 +621,7 @@ describe("portable backup classification and restore", () => {
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_particles).toBe("topbar");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_logo).toBe("0");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_theme_hidden).toBe('["pride","rain"]');
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_theme_schedule).toBe('{"christmas":null,"winter":{"from":"12-01","to":"02-29"}}');
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_hl).toBe("profile");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_cc_lang).toBe("fr");
     const videoSection = exportedManifest.sections.find((section: { id: string }) => section.id === "library.referenced-videos");
@@ -665,6 +668,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "seasonal_particles", "off");
     setUserSetting(1, "seasonal_logo", "1");
     setUserSetting(1, "seasonal_theme_hidden", "[]");
+    setUserSetting(1, "seasonal_theme_schedule", "{}");
     db.prepare("DELETE FROM download_settings WHERE user_id=1 AND key IN ('compatible_format','download_live_archives','prefetch_next_playlist_video','download_schedule_enabled','download_schedule_days','download_schedule_start','download_schedule_end')").run();
     db.prepare("UPDATE download_settings SET value='0' WHERE user_id=1 AND key='enabled'").run();
     await setSetting("downloads_output_template", "changed/{id}");
@@ -723,6 +727,7 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "seasonal_particles")).toBe("topbar");
     expect(getUserSetting(1, "seasonal_logo")).toBe("0");
     expect(getUserSetting(1, "seasonal_theme_hidden")).toBe('["pride","rain"]');
+    expect(getUserSetting(1, "seasonal_theme_schedule")).toBe('{"christmas":null,"winter":{"from":"12-01","to":"02-29"}}');
     // The local auto-tag rule id has no portable identity, so only the
     // category-wide `tag_rule` default comes back.
     expect(db.prepare("SELECT kind,source_id,enabled FROM notification_preferences WHERE user_id=1 ORDER BY kind,source_id").all()).toEqual([
@@ -785,18 +790,20 @@ describe("portable backup classification and restore", () => {
     const legacySettingsZip = await asLegacyProfileSettingsArchive(zip);
     setUserSetting(1, "ui_font", "Inter");
     setUserSetting(1, "seasonal_theme", "valentines");
-    setUserSetting(1, "seasonal_particles", "background");
+    setUserSetting(1, "seasonal_particles", "topbar");
     setUserSetting(1, "seasonal_logo", "0");
     setUserSetting(1, "seasonal_theme_hidden", '["rain"]');
+    setUserSetting(1, "seasonal_theme_schedule", '{"space":null}');
     for (const strategy of ["merge", "replace"] as const) {
       const legacyAnalysis = await backup.analyzePortableBackup(1, legacySettingsZip);
       const legacyPlan = await backup.planPortableRestore(1, legacyAnalysis.sessionId, { mappings, sections: ["profile.settings"], strategy });
       await backup.commitPortableRestore(1, legacyAnalysis.sessionId, legacyPlan.planRevision);
       expect(getUserSetting(1, "ui_font")).toBe(strategy === "merge" ? "Inter" : SETTING_DEFAULTS.ui_font);
       expect(getUserSetting(1, "seasonal_theme")).toBe(strategy === "merge" ? "valentines" : SETTING_DEFAULTS.seasonal_theme);
-      expect(getUserSetting(1, "seasonal_particles")).toBe(strategy === "merge" ? "background" : SETTING_DEFAULTS.seasonal_particles);
+      expect(getUserSetting(1, "seasonal_particles")).toBe(strategy === "merge" ? "topbar" : SETTING_DEFAULTS.seasonal_particles);
       expect(getUserSetting(1, "seasonal_logo")).toBe(strategy === "merge" ? "0" : SETTING_DEFAULTS.seasonal_logo);
       expect(getUserSetting(1, "seasonal_theme_hidden")).toBe(strategy === "merge" ? '["rain"]' : SETTING_DEFAULTS.seasonal_theme_hidden);
+      expect(getUserSetting(1, "seasonal_theme_schedule")).toBe(strategy === "merge" ? '{"space":null}' : SETTING_DEFAULTS.seasonal_theme_schedule);
     }
     const restoredAvatar = (db.prepare("SELECT avatar FROM users WHERE id=1").get() as { avatar: string }).avatar;
     expect(restoredAvatar).toContain("1.webp:optimized-webp-v1:");

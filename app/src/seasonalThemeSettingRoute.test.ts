@@ -45,7 +45,7 @@ if (process.env[ISOLATION_FLAG] !== "1") {
   describe("seasonal particle placement, logo and hidden themes", () => {
     test("defaults and valid values", async () => {
       const initial = await (await api.request("http://localhost/settings", { headers: { Cookie: "ytzero_profile=1" } })).json() as any;
-      expect(initial.settings.seasonal_particles).toBe("screen");
+      expect(initial.settings.seasonal_particles).toBe("background");
       expect(initial.settings.seasonal_logo).toBe("1");
       expect(initial.settings.seasonal_theme_hidden).toBe("[]");
       for (const seasonal_particles of ["background", "topbar", "off", "screen"]) {
@@ -77,6 +77,30 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       expect(getUserSetting(1, "seasonal_particles")).toBe("topbar");
       expect(getUserSetting(1, "seasonal_logo")).toBe("1");
       expect(getUserSetting(1, "seasonal_theme_hidden")).toBe('["rain"]');
+    });
+  });
+
+  describe("seasonal_theme_schedule", () => {
+    test("defaults to the built-in windows and stores valid overrides canonically", async () => {
+      const initial = await (await api.request("http://localhost/settings", { headers: { Cookie: "ytzero_profile=1" } })).json() as any;
+      expect(initial.settings.seasonal_theme_schedule).toBe("{}");
+      const schedule = JSON.stringify({ winter: { from: "12-01", to: "02-29" }, easter: { before: 0, after: 14 }, christmas: null, halloween: { from: "10-01", to: "10-31" } });
+      expect((await put({ seasonal_theme_schedule: schedule })).status).toBe(200);
+      expect(getUserSetting(1, "seasonal_theme_schedule")).toBe('{"christmas":null,"halloween":{"from":"10-01","to":"10-31"},"easter":{"before":0,"after":14},"winter":{"from":"12-01","to":"02-29"}}');
+      expect((await put({ seasonal_theme_schedule: "{}" })).status).toBe(200);
+      expect(getUserSetting(1, "seasonal_theme_schedule")).toBe("{}");
+    });
+
+    test("rejects unknown themes, bad dates and out-of-range Easter offsets and keeps the stored value", async () => {
+      expect((await put({ seasonal_theme_schedule: '{"space":null}' })).status).toBe(200);
+      const bad = [
+        '{"bogus":null}', '{"winter":{"from":"13-01","to":"02-01"}}', '{"winter":{"from":"02-30","to":"03-01"}}', '{"winter":{"from":"2-01","to":"03-01"}}',
+        '{"winter":{"from":"12-01"}}', '{"winter":{"from":"12-01","to":"02-01","x":1}}', '{"winter":{"before":1,"after":1}}', '{"winter":"always"}',
+        '{"easter":{"from":"04-01","to":"04-02"}}', '{"easter":{"before":15,"after":1}}', '{"easter":{"before":-1,"after":1}}', '{"easter":{"before":1.5,"after":1}}',
+        "not json", "[]", "null", "5", 5, null,
+      ];
+      for (const seasonal_theme_schedule of bad) expect((await put({ seasonal_theme_schedule })).status).toBe(400);
+      expect(getUserSetting(1, "seasonal_theme_schedule")).toBe('{"space":null}');
     });
   });
 }

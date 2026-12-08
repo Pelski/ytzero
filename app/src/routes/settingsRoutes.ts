@@ -15,7 +15,7 @@ import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { parseUiFontSetting } from "../../../shared/uiFont";
-import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, serializeSeasonalThemeHidden } from "../../../shared/seasonalTheme";
+import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, parseSeasonalThemeSchedule, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -282,6 +282,9 @@ api.put("/settings", async (c) => {
   if ("seasonal_theme_hidden" in body && parseSeasonalThemeHidden(body.seasonal_theme_hidden) === null) {
     return c.json({ error: "invalid hidden seasonal themes" }, 400);
   }
+  if ("seasonal_theme_schedule" in body && parseSeasonalThemeSchedule(body.seasonal_theme_schedule) === null) {
+    return c.json({ error: "invalid seasonal theme schedule" }, 400);
+  }
   if ("ui_font" in body && parseUiFontSetting(body.ui_font) === null) {
     return c.json({ error: "invalid interface font" }, 400);
   }
@@ -304,6 +307,8 @@ api.put("/settings", async (c) => {
                 ? parseUiFontSetting(body[key])!
                 : key === "seasonal_theme_hidden"
                   ? serializeSeasonalThemeHidden(body[key])
+                  : key === "seasonal_theme_schedule"
+                    ? serializeSeasonalThemeSchedule(body[key])
                   : normalizeVideoCardSetting(key, body[key]);
       await setUserSetting(uid, key, value);
     }

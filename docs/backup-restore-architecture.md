@@ -381,7 +381,7 @@ contains no token, digest, signing key or label.
   1–16 remain readable: replace uses the default when the key is absent, and
   merge retains the target's value.
   `seasonal_theme` is portable per-profile presentation configuration in
-  `profile.settings` schema v19: the seasonal decoration chosen under
+  `profile.settings` schema v20: the seasonal decoration chosen under
   Display → Appearance. Values: `auto` (the default; the theme whose date window
   contains today in the instance time zone), `off`, or a fixed theme shown on
   any day — events `christmas`, `newyear`, `valentines`, `halloween`, `easter`,
@@ -393,17 +393,31 @@ contains no token, digest, signing key or label.
   Oct, and Easter Saturday–Monday (computed per year). Fixed windows never
   overlap; when Easter coincides with one of them the fixed date wins. Restore
   normalizes any other value to `auto`.
-  Three companion keys are portable with it. `seasonal_particles` is where the
-  particles are drawn: `screen` (default, over the page), `background` (behind
+  Four companion keys are portable with it. `seasonal_particles` is where the
+  particles are drawn: `screen` (over the page), `background` (default, behind
   page content), `topbar` (confined to the top bar) or `off`; any other value
-  restores as `screen`. `seasonal_logo` (`1` default, `0`) restyles the logo
+  restores as `background`. `seasonal_logo` (`1` default, `0`) restyles the logo
   mark and adds the small accessory during a theme; any other value restores as
   `1`. `seasonal_theme_hidden` is a JSON array of theme ids the profile never
   wants automatically (they never activate in `auto` and are left out of the
   theme picker unless selected); restore drops unknown ids, collapses
-  duplicates and stores the canonical order. Schemas 1–18 remain readable:
-  replace uses each default (`screen`, `1`, `[]`) when a key is absent, and
-  merge retains the target's values.
+  duplicates and stores the canonical order.
+  `seasonal_theme_schedule` customises when each theme is active in `auto`: a
+  JSON object (default `{}` = the built-in windows above) mapping a theme id to
+  `{"from":"MM-DD","to":"MM-DD"}` (inclusive, may wrap the year end, real
+  calendar days only; `02-29` is valid and reads as `02-28` in a non-leap
+  year), or `null` for never automatic. Easter takes `{"before":n,"after":m}`
+  (0–14 days around Easter Sunday) instead. A theme absent from the object uses
+  its built-in window; atmospheres have none but can be given one. Automatic
+  resolution is layered: the first non-hidden event whose window contains today
+  wins (priority order: Christmas, New Year, Valentine's, St. Patrick's, April
+  Fools', Earth Day, Star Wars Day, Children's Day, Halloween, Pride, Party,
+  Easter), otherwise the first non-hidden atmosphere (Winter, Spring, Summer,
+  Autumn, Rain, Space, Ocean, Retro) whose window contains today, otherwise no
+  theme. Restore drops entries with an unknown theme or an invalid window, keeps
+  valid ones in canonical order and treats anything unreadable as `{}`. Schemas
+  1–19 remain readable: replace uses each default (`background`, `1`, `[]`,
+  `{}`) when a key is absent, and merge retains the target's values.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

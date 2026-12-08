@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import {
   easterSunday, isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, normalizeSeasonalThemeHidden, parseSeasonalThemeHidden, normalizeSeasonalThemeSetting, resolveSeasonalTheme, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES,
-  SEASONAL_WINDOWS, seasonalThemeFor,
+  DEFAULT_SEASONAL_SCHEDULE, normalizeSeasonalThemeSchedule, parseSeasonalThemeSchedule, SEASONS_BACKDROP_SCHEDULE, seasonalThemeFor, seasonalWindowFor,
+  serializeSeasonalThemeSchedule, type SeasonalTheme, type SeasonalThemeSchedule,
 } from "./seasonalTheme";
 
 const at = (iso: string, zone = "UTC"): string | null => seasonalThemeFor(new Date(iso), zone);
@@ -43,17 +44,13 @@ describe("fixed windows", () => {
     expect(at("2026-12-31T02:00:00Z", "America/New_York")).toBe("christmas");
   });
 
-  test("fixed windows never overlap each other", () => {
+  test("built-in fixed windows never overlap each other", () => {
+    const fixed = (Object.keys(DEFAULT_SEASONAL_SCHEDULE) as SeasonalTheme[]).filter((theme) => theme !== "easter");
     for (const year of [2027, 2028]) { // a regular and a leap year
       for (let dayOfYear = 0; dayOfYear < 366; dayOfYear++) {
         const date = new Date(Date.UTC(year, 0, 1 + dayOfYear));
         if (date.getUTCFullYear() !== year) break;
-        const value = (date.getUTCMonth() + 1) * 100 + date.getUTCDate();
-        const matching = SEASONAL_WINDOWS.filter(({ from, to }) => {
-          const start = from[0] * 100 + from[1];
-          const end = to[0] * 100 + to[1];
-          return start <= end ? value >= start && value <= end : value >= start || value <= end;
-        });
+        const matching = fixed.filter((theme) => seasonalThemeFor(date, "UTC", { hidden: SEASONAL_THEMES.filter((other) => other !== theme) }) === theme);
         expect(matching.length <= 1).toBe(true);
       }
     }
@@ -107,11 +104,12 @@ describe("setting resolution", () => {
 
   test("hidden themes never activate automatically but an explicit choice is honoured", () => {
     const xmas = new Date("2026-12-25T12:00:00Z");
-    expect(resolveSeasonalTheme("auto", xmas, "UTC", ["christmas"])).toBe(null);
-    expect(resolveSeasonalTheme("auto", xmas, "UTC", ["rain"])).toBe("christmas");
-    expect(resolveSeasonalTheme("christmas", xmas, "UTC", ["christmas"])).toBe("christmas");
-    // A hidden fixed window does not fall through to Easter.
-    expect(resolveSeasonalTheme("auto", new Date("2018-04-01T12:00:00Z"), "UTC", ["aprilfools"])).toBe(null);
+    expect(resolveSeasonalTheme("auto", xmas, "UTC", { hidden: ["christmas"] })).toBe(null);
+    expect(resolveSeasonalTheme("auto", xmas, "UTC", { hidden: ["rain"] })).toBe("christmas");
+    expect(resolveSeasonalTheme("christmas", xmas, "UTC", { hidden: ["christmas"] })).toBe("christmas");
+    // A hidden event falls through to the next one whose window contains today, here Easter on 1 Apr 2018.
+    expect(resolveSeasonalTheme("auto", new Date("2018-04-01T12:00:00Z"), "UTC", { hidden: ["aprilfools"] })).toBe("easter");
+    expect(resolveSeasonalTheme("auto", new Date("2018-04-01T12:00:00Z"), "UTC", { hidden: ["aprilfools", "easter"] })).toBe(null);
   });
 
   test("hidden list parsing", () => {
@@ -128,5 +126,104 @@ describe("setting resolution", () => {
     for (const value of ["", "on", 1]) expect(isSeasonalParticlePlacement(value)).toBe(false);
     expect(isSeasonalLogoSetting("0") && isSeasonalLogoSetting("1")).toBe(true);
     expect(isSeasonalLogoSetting("true")).toBe(false);
+  });
+});
+
+describe("custom schedule and layers", () => {
+  const at2 = (iso: string, schedule: SeasonalThemeSchedule, hidden: SeasonalTheme[] = []) => seasonalThemeFor(new Date(iso), "UTC", { schedule, hidden });
+  const seasons = SEASONS_BACKDROP_SCHEDULE;
+
+  test("atmospheres have no built-in window but can be scheduled, wrapping the year end", () => {
+    expect(at2("2027-01-15T12:00:00Z", {})).toBe(null);
+    expect(at2("2027-01-15T12:00:00Z", seasons)).toBe("winter");
+    expect(at2("2026-12-01T00:00:00Z", seasons)).toBe("winter");
+    expect(at2("2026-11-30T23:59:00Z", seasons)).toBe("autumn");
+    expect(at2("2027-03-01T00:00:00Z", seasons)).toBe("spring");
+    expect(at2("2027-05-31T23:59:00Z", seasons)).toBe("spring");
+    expect(at2("2027-06-01T12:00:00Z", { summer: seasons.summer })).toBe("childrensday"); // an event wins on its day
+    expect(at2("2027-06-02T00:00:00Z", seasons)).toBe("summer");
+    expect(at2("2027-08-31T23:59:00Z", seasons)).toBe("summer");
+    expect(at2("2027-09-01T00:00:00Z", seasons)).toBe("autumn");
+  });
+
+  test("02-29 is the end of February in every year", () => {
+    const winter = { winter: { from: "12-01", to: "02-29" } };
+    expect(at2("2028-02-29T12:00:00Z", winter)).toBe("winter"); // leap year
+    expect(at2("2028-03-01T00:00:00Z", winter)).toBe(null);
+    expect(at2("2027-02-28T23:59:00Z", winter)).toBe("winter"); // 02-29 reads as 02-28 in a non-leap year
+    expect(at2("2027-03-01T00:00:00Z", winter)).toBe(null);
+    expect(at2("2027-02-28T12:00:00Z", { rain: { from: "02-29", to: "02-29" } })).toBe("rain");
+    expect(at2("2027-03-01T12:00:00Z", { rain: { from: "02-29", to: "02-29" } })).toBe(null);
+  });
+
+  test("events override atmospheres, which apply only when no event is active", () => {
+    expect(at2("2026-12-25T12:00:00Z", seasons)).toBe("christmas");
+    expect(at2("2026-12-31T12:00:00Z", seasons)).toBe("newyear");
+    expect(at2("2026-12-23T12:00:00Z", seasons)).toBe("winter");
+    expect(at2("2026-10-28T12:00:00Z", seasons)).toBe("halloween");
+    expect(at2("2026-10-24T12:00:00Z", seasons)).toBe("autumn");
+    // A custom event beats the atmosphere too.
+    expect(at2("2027-07-10T12:00:00Z", { summer: seasons.summer, pride: { from: "07-01", to: "07-31" } })).toBe("pride");
+    expect(at2("2027-08-10T12:00:00Z", { summer: seasons.summer, pride: { from: "07-01", to: "07-31" } })).toBe("summer");
+  });
+
+  test("a custom window replaces the built-in one and null disables automatic use", () => {
+    expect(at2("2026-12-25T12:00:00Z", { christmas: { from: "12-10", to: "12-12" } })).toBe(null);
+    expect(at2("2026-12-11T12:00:00Z", { christmas: { from: "12-10", to: "12-12" } })).toBe("christmas");
+    expect(at2("2026-12-25T12:00:00Z", { christmas: null })).toBe(null);
+    expect(at2("2026-12-25T12:00:00Z", { christmas: null, winter: seasons.winter })).toBe("winter");
+    expect(seasonalWindowFor("christmas", {})).toEqual({ from: "12-24", to: "12-30" });
+    expect(seasonalWindowFor("christmas", { christmas: null })).toBe(null);
+    expect(seasonalWindowFor("winter", {})).toBe(null);
+  });
+
+  test("events inside a layer resolve in a fixed order, Easter last", () => {
+    const both = { pride: { from: "06-01", to: "06-30" } };
+    expect(at2("2027-06-01T12:00:00Z", both)).toBe("childrensday"); // earlier in the priority list
+    expect(at2("2027-06-02T12:00:00Z", both)).toBe("pride");
+    // Easter 2018 was 1 April: April Fools wins until it is hidden.
+    expect(at2("2018-04-01T12:00:00Z", {})).toBe("aprilfools");
+  });
+
+  test("Easter offsets", () => {
+    // Easter 2026 is 5 April.
+    const wide = { easter: { before: 7, after: 0 } };
+    expect(at2("2026-03-28T23:59:00Z", wide)).toBe(null);
+    expect(at2("2026-03-29T00:00:00Z", wide)).toBe("easter");
+    expect(at2("2026-04-05T23:59:00Z", wide)).toBe("easter");
+    expect(at2("2026-04-06T00:00:00Z", wide)).toBe(null);
+    expect(at2("2026-04-05T12:00:00Z", { easter: { before: 0, after: 0 } })).toBe("easter");
+    expect(at2("2026-04-04T12:00:00Z", { easter: { before: 0, after: 0 } })).toBe(null);
+    expect(at2("2026-04-05T12:00:00Z", { easter: null })).toBe(null);
+  });
+
+  test("hidden themes are skipped in both layers", () => {
+    expect(at2("2027-01-15T12:00:00Z", seasons, ["winter"])).toBe(null);
+    expect(at2("2026-12-25T12:00:00Z", seasons, ["christmas"])).toBe("winter");
+    expect(resolveSeasonalTheme("auto", new Date("2027-01-15T12:00:00Z"), "UTC", { schedule: seasons })).toBe("winter");
+    expect(resolveSeasonalTheme("rain", new Date("2027-01-15T12:00:00Z"), "UTC", { schedule: seasons, hidden: ["rain"] })).toBe("rain");
+  });
+
+  test("time zone decides the day for custom windows too", () => {
+    const schedule = { rain: { from: "07-02", to: "07-02" } } as const;
+    expect(seasonalThemeFor(new Date("2027-07-01T23:30:00Z"), "UTC", { schedule })).toBe(null);
+    expect(seasonalThemeFor(new Date("2027-07-01T23:30:00Z"), "Asia/Tokyo", { schedule })).toBe("rain");
+  });
+
+  test("validation: strict for requests, lenient for restore", () => {
+    const good = { winter: { from: "12-01", to: "02-29" }, easter: { before: 2, after: 14 }, christmas: null };
+    expect(parseSeasonalThemeSchedule(good)).toEqual({ christmas: null, easter: { before: 2, after: 14 }, winter: { from: "12-01", to: "02-29" } });
+    expect(parseSeasonalThemeSchedule(JSON.stringify(good)) === null).toBe(false);
+    expect(parseSeasonalThemeSchedule("{}")).toEqual({});
+    for (const bad of [
+      { bogus: null }, { winter: { from: "00-10", to: "01-01" } }, { winter: { from: "04-31", to: "05-01" } }, { winter: { from: "12-1", to: "01-01" } },
+      { winter: { from: "12-01", to: "01-01", extra: 1 } }, { winter: { before: 1, after: 1 } }, { easter: { from: "04-01", to: "04-02" } },
+      { easter: { before: 15, after: 0 } }, { easter: { before: -1, after: 0 } }, { easter: { before: "1", after: 0 } }, { winter: "x" }, { winter: undefined },
+      "nope", "[]", [], null, 5,
+    ]) expect(parseSeasonalThemeSchedule(bad)).toBe(null);
+    expect(normalizeSeasonalThemeSchedule({ bogus: null, winter: { from: "99-99", to: "01-01" }, rain: { from: "01-01", to: "02-29" }, easter: { before: 20, after: 1 }, space: null }))
+      .toEqual({ rain: { from: "01-01", to: "02-29" }, space: null });
+    expect(normalizeSeasonalThemeSchedule("garbage")).toEqual({});
+    expect(serializeSeasonalThemeSchedule({ winter: { from: "12-01", to: "02-29" }, christmas: null, bogus: 1 })).toBe('{"christmas":null,"winter":{"from":"12-01","to":"02-29"}}');
   });
 });

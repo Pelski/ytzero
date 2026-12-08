@@ -319,6 +319,7 @@ export interface AppSettings {
   seasonal_particles: string;
   seasonal_logo: string;
   seasonal_theme_hidden: string;
+  seasonal_theme_schedule: string;
   sidebar_nav: string;
   sponsorblock_enabled: string;
   sponsorblock_categories: string;

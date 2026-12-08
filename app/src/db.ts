@@ -309,8 +309,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   ui_font: "",
   // Seasonal theme: "auto" (the theme whose date window is today), "off", or a fixed theme. Per-profile display preference.
   seasonal_theme: "auto",
-  seasonal_particles: "screen", // screen | background | topbar | off
+  seasonal_particles: "background", // screen | background | topbar | off
   seasonal_logo: "1", // restyle the logo mark during a theme
+  seasonal_theme_schedule: "{}", // JSON object themeId -> {from,to} | {before,after} | null; {} = built-in windows
   seasonal_theme_hidden: "[]", // JSON array of theme ids the profile never wants automatically
   sidebar_nav: "",
   sponsorblock_enabled: "0",

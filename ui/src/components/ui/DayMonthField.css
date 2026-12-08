@@ -1,0 +1,2 @@
+.ui-day-month { align-items: center; display: inline-flex; gap: 6px; }
+.ui-day-month .ui-select-menu__trigger { min-width: 0; }

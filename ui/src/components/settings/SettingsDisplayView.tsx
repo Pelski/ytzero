@@ -14,6 +14,7 @@ import Popconfirm from "../Popconfirm";
 import { Button, ColorPicker, Divider, Inline, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
 import { ATMOSPHERE_THEMES, EVENT_THEMES, SEASONAL_PARTICLE_PLACEMENTS, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES, type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
 import type { I18nKey } from "../../i18n";
+import { SeasonalScheduleSettings } from "./SeasonalScheduleSettings";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
@@ -147,7 +148,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchShowRelated,
     watchedStyle,
     uiFont,
-    seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden,
+    seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden, seasonalSchedule,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
   } = controller;
@@ -272,6 +273,12 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               onChange={(hidden) => changeSeasonal({ hidden: SEASONAL_THEMES.filter((theme) => hidden.includes(theme)) })}
             />
           </SettingRow>
+          <SeasonalScheduleSettings
+            schedule={seasonalSchedule}
+            hidden={seasonalHidden}
+            themeLabel={(theme) => t(SEASONAL_THEME_LABELS[theme])}
+            onChange={(schedule) => changeSeasonal({ schedule })}
+          />
 
           <div className="watched-style-setting">
             <div>

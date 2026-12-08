@@ -4,6 +4,7 @@ export * from "./Controls";
 export * from "./ColorPicker";
 export * from "./EmojiPicker";
 export * from "./Fields";
+export * from "./DayMonthField";
 export * from "./FileDropzone";
 export * from "./FloatingPopover";
 export * from "./Feedback";
