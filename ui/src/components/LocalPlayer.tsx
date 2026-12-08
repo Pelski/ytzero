@@ -1,6 +1,6 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
+import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
-import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Volume2, VolumeX } from "lucide-react";
+import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Settings, Volume2, VolumeX } from "lucide-react";
 import type { AvailableSubtitle, SponsorSegment, VideoChapter, VideoSubtitle } from "../api";
 import { api, SB_CATEGORIES } from "../api";
 import { preferredSubtitle, subtitleLanguageLabel } from "../subtitleLanguages";
@@ -8,7 +8,8 @@ import { useI18n } from "../i18n";
 import SubtitlePicker from "./SubtitlePicker";
 import { downloadScreenshotCanvas, type PlayerScreenshotFormat } from "../playerScreenshot";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
-import { createAudioEnhancer, readAudioEnhanceMode, writeAudioEnhanceMode, type AudioEnhancer, type AudioEnhanceMode } from "../playerAudioEnhance";
+import { audioEnhanceActive, readAudioEnhanceMode, writeAudioEnhanceMode, type AudioEnhanceMode } from "../playerAudioEnhanceMode";
+import type { AudioEnhancer } from "../playerAudioEnhance";
 import { activeAudioTrack, activeQuality, defaultQuality, type StreamChoice } from "../playerQuality";
 import { useSleepTimer } from "../playerSleepTimer";
 import { shouldUseNativeVideoHls } from "../videoHlsPolicy";
@@ -27,10 +28,12 @@ import {
 import { useVideoHlsSource } from "./useVideoHlsSource";
 import { useDirectStreamChoice } from "./useDirectStreamChoice";
 import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
-import PlayerSettingsMenu from "./PlayerSettingsMenu";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
+
+// The gear's menu stays out of the player chunk (public share pages load it too); until it arrives an inert gear holds its place.
+const PlayerSettingsMenu = lazy(() => import("./PlayerSettingsMenu"));
 
 const VOLUME_KEY = "localPlayerVolume";
 const MUTED_KEY = "localPlayerMuted";
@@ -499,8 +502,19 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !audioEnhanceAvailable) return;
-    enhancerRef.current ??= createAudioEnhancer(video, { onGraphReady: () => setGraphOwnsVolume(true) });
-    enhancerRef.current.update(enhanceMode, volume);
+    if (enhancerRef.current) {
+      enhancerRef.current.update(enhanceMode, volume);
+      return;
+    }
+    // The graph is only needed once a stage is on; until then its code stays unloaded.
+    if (!audioEnhanceActive(enhanceMode)) return;
+    let cancelled = false;
+    void import("../playerAudioEnhance").then(({ createAudioEnhancer }) => {
+      if (cancelled || videoRef.current !== video) return;
+      enhancerRef.current ??= createAudioEnhancer(video, { onGraphReady: () => setGraphOwnsVolume(true) });
+      enhancerRef.current.update(enhanceMode, volume);
+    });
+    return () => { cancelled = true; };
   }, [audioEnhanceAvailable, enhanceMode, volume]);
   // The enhancer lives as long as its <video>: StrictMode's simulated unmount keeps the element
   // in the document, and closing the context then would leave the element wired to a dead graph.
@@ -1054,6 +1068,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             onSelect={pickSubLang}
             onToggle={toggleSubtitles}
           />
+          <Suspense fallback={<div className="lp-sub-menu-wrap"><button type="button" className="lp-btn lp-settings-trigger" aria-label={t("playerSettings")} aria-disabled="true"><Settings size={19} /></button></div>}>
           <PlayerSettingsMenu
             quality={directStream ? {
               loading: streamChoice.loading,
@@ -1075,6 +1090,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             sleep={{ endsAt: sleepEndsAt, atEnd: sleepAtEnd, onSet: setSleep }}
             onOpenChange={(open) => { menuOpenRef.current = open; showControls(); }}
           />
+          </Suspense>
           <button className="lp-btn" onClick={() => void takeScreenshot()} aria-label={`${t("playerScreenshot")} (S)`} disabled={buffering}>
             <Camera size={19} />
           </button>

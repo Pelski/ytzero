@@ -1,7 +1,7 @@
 import { Check, ChevronRight, LoaderCircle, Settings } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useI18n } from "../i18n";
-import type { AudioEnhanceMode } from "../playerAudioEnhance";
+import type { AudioEnhanceMode } from "../playerAudioEnhanceMode";
 import { qualityLabel, type DirectAudioTrack, type DirectQuality } from "../playerQuality";
 import { SLEEP_TIMER_MINUTES, sleepMinutesLeft, type SleepTimerValue } from "../playerSleepTimer";
 import { FloatingPopover, Menu, MenuHeader, MenuItem, ScrollArea, Switch } from "./ui";

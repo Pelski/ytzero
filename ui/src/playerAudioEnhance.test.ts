@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test as baseTest } from "bun:test";
-import { createAudioEnhancer, enhanceParameters, readAudioEnhanceMode, writeAudioEnhanceMode } from "./playerAudioEnhance";
+import { createAudioEnhancer, enhanceParameters } from "./playerAudioEnhance";
+import { readAudioEnhanceMode, writeAudioEnhanceMode } from "./playerAudioEnhanceMode";
 
 class FakeParam {
   value = 0;

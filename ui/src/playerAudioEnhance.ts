@@ -8,26 +8,7 @@
 // volume stage owns the viewer's volume (the element itself stays at 1) so the
 // compressor sees the signal at full level instead of an already-lowered one.
 
-export interface AudioEnhanceMode {
-  stableVolume: boolean;
-  voiceBoost: boolean;
-}
-
-/** Browser-stored switches: machine-bound player preferences, never synced. */
-export const STABLE_VOLUME_KEY = "ytzero.player.stableVolume";
-export const VOICE_BOOST_KEY = "ytzero.player.voiceBoost";
-
-export function readAudioEnhanceMode(storage: Pick<Storage, "getItem">): AudioEnhanceMode {
-  return {
-    stableVolume: storage.getItem(STABLE_VOLUME_KEY) === "1",
-    voiceBoost: storage.getItem(VOICE_BOOST_KEY) === "1",
-  };
-}
-
-export function writeAudioEnhanceMode(storage: Pick<Storage, "setItem">, mode: AudioEnhanceMode): void {
-  storage.setItem(STABLE_VOLUME_KEY, mode.stableVolume ? "1" : "0");
-  storage.setItem(VOICE_BOOST_KEY, mode.voiceBoost ? "1" : "0");
-}
+import type { AudioEnhanceMode } from "./playerAudioEnhanceMode";
 
 export interface EnhanceParameters {
   highpassHz: number;
