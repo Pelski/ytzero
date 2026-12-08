@@ -31,9 +31,11 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border: 1px solid var(--surface-3);
+  border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-gloss);
 }
 .watch-live-chat__embed iframe {
   display: block;
@@ -53,11 +55,13 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
 }
 .watch-live-chat__bar h2 { margin: 0; font-size: 15px; }
 .watch-live-chat__actions { display: flex; gap: 2px; }
-.watch-live-chat__embed .watch-live-chat__bar { border-bottom: 1px solid var(--surface-3); }
+.watch-live-chat__embed .watch-live-chat__bar { border-bottom: 1px solid var(--card-edge, var(--surface-3)); }
 .watch-live-chat--collapsed:is(.watch-live-chat--aside, .watch-live-chat--below) {
-  border: 1px solid var(--surface-3);
+  border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: var(--radius);
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-gloss);
 }
 /* The folded bar's size, measured while a panel closes; never seen. */
 .watch-live-chat__bar-measure {

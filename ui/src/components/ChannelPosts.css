@@ -1,6 +1,6 @@
 .channel-posts { display: grid; gap: 16px; }
 .channel-posts-list { display: grid; gap: 14px; margin: 0 auto; max-width: 720px; width: 100%; }
-.channel-post { background: var(--surface); border-radius: 14px; box-shadow: 0 4px 18px color-mix(in srgb, black 12%, transparent); display: grid; overflow: hidden; }
+.channel-post { background: var(--card-bg); backdrop-filter: var(--card-backdrop); border-radius: 14px; box-shadow: var(--card-shadow), 0 4px 18px color-mix(in srgb, black 12%, transparent); display: grid; overflow: hidden; }
 .channel-post-header { align-items: center; display: grid; gap: 9px; grid-template-columns: 36px minmax(0, 1fr); padding: 12px 14px 8px; }
 .channel-post-avatar { border-radius: 50%; height: 36px; object-fit: cover; width: 36px; }
 .channel-post-avatar--fallback { align-items: center; background: var(--surface-3); display: flex; font-weight: 650; justify-content: center; text-transform: uppercase; }

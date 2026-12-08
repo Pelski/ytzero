@@ -1,5 +1,5 @@
 .ui-popover { display: inline-flex; position: relative; }
-.ui-popover__content { --ui-popover-align-transform: translateX(0); background: var(--surface-2); border: 0; border-radius: 12px; box-shadow: 0 4px 24px rgba(0,0,0,.55); min-width: 190px; padding: 12px; position: absolute; z-index: 60; }
+.ui-popover__content { --ui-popover-align-transform: translateX(0); background: var(--card-overlay-bg); backdrop-filter: var(--card-backdrop); border: 0; border-radius: 12px; box-shadow: var(--card-shadow), 0 4px 24px rgba(0,0,0,.55); min-width: 190px; padding: 12px; position: absolute; z-index: 60; }
 .ui-popover__content[data-placement="bottom"] { bottom: auto; top: calc(100% + 6px); }
 .ui-popover__content[data-placement="top"] { bottom: calc(100% + 6px); top: auto; }
 .ui-popover__content[data-placement="bottom"][data-state="open"] { animation: ui-popover-in-bottom 160ms cubic-bezier(.22, 1, .36, 1); transform-origin: top; }

@@ -1,2 +1,4 @@
-.ui-day-month { align-items: center; display: inline-flex; gap: 6px; }
-.ui-day-month .ui-select-menu__trigger { min-width: 0; }
+/* Fixed trigger widths: the field keeps one size whatever the day or month name, so stacked fields line up. */
+.ui-day-month { align-items: center; display: inline-grid; gap: 6px; grid-template-columns: 74px 92px; }
+.ui-day-month .ui-select-menu__trigger { min-width: 0; padding: 0 8px 0 10px; width: 100%; }
+.ui-day-month .ui-select-menu__trigger .ui-button__icon:last-child { margin-left: 4px; }

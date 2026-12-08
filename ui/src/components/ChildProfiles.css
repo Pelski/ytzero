@@ -39,9 +39,11 @@
 .child-request {
   padding: 12px;
   overflow: hidden;
-  border: 1px solid var(--surface-3);
+  border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: 15px;
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-gloss);
 }
 .child-request-head { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; min-width: 0; }
 .child-request-head .profile-avatar { flex-shrink: 0; }

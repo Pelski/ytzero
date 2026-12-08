@@ -5,6 +5,7 @@ import { emit, subscribe } from "../events";
 import { parseNavConfig, type NavConfigEntry } from "../nav";
 import { queueSettingWrite } from "../settingsWriteQueue";
 import { applyVideoCardSize } from "../videoCardSize";
+import { applyAmbientColor, applySurfaceMaterial } from "../surfaceMaterial";
 import { applyUiFont } from "../uiFonts";
 import { setSeasonalPreferences } from "../seasonalTheme";
 import { applyWatchedStyle, parseWatchedStyle } from "../watchedStyle";
@@ -37,6 +38,7 @@ export function useAppPreferences() {
       emit("video-card-size-applied");
       applyWatchedStyle(parseWatchedStyle(settings.watched_style));
       applyUiFont(settings.ui_font);
+      applySurfaceMaterial(settings.surface_material);
       setSeasonalPreferences(settings);
       document.documentElement.dataset.videoCardActions = ["always", "bar_always", "on_demand", "delay", "off"].includes(settings.video_card_actions) ? settings.video_card_actions : "hover";
       document.documentElement.dataset.videoCardPreview = ["off", "downloaded"].includes(settings.video_card_preview) ? settings.video_card_preview : "all";
@@ -94,6 +96,7 @@ export function useAppPreferences() {
   }, [loadSettings]);
 
   useEffect(() => {
+    applyAmbientColor(appIconColor);
     const href = `/favicon.svg?color=${encodeURIComponent(appIconColor)}`;
     document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]').forEach((link) => { link.href = href; });
   }, [appIconColor]);

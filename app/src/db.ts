@@ -307,6 +307,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   watched_style: "dimmed",
   // Interface font family name; empty keeps the built-in stack. Per-profile display preference.
   ui_font: "",
+  // Card material (default, crystal, frost, dew, silk, smoke, ember, nacre, onyx, brushed). Per-profile display preference.
+  surface_material: "default",
   // Seasonal theme: "auto" (the theme whose date window is today), "off", or a fixed theme. Per-profile display preference.
   seasonal_theme: "auto",
   seasonal_particles: "background", // screen | background | topbar | off

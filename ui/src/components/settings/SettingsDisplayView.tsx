@@ -14,13 +14,14 @@ import Popconfirm from "../Popconfirm";
 import { Button, ColorPicker, Divider, Inline, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
 import { ATMOSPHERE_THEMES, EVENT_THEMES, SEASONAL_PARTICLE_PLACEMENTS, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES, type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
 import type { I18nKey } from "../../i18n";
-import { SeasonalScheduleSettings } from "./SeasonalScheduleSettings";
+import { SurfaceMaterialSetting } from "./SurfaceMaterialSetting";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
 const VideoCardSwipeSetting = lazy(() => import("./VideoCardSwipeSetting").then((module) => ({ default: module.VideoCardSwipeSetting })));
+const SeasonalScheduleSettings = lazy(() => import("./SeasonalScheduleSettings").then((module) => ({ default: module.SeasonalScheduleSettings })));
 const FeedBuilderSettings = (import.meta as ImportMeta & { env: { DEV: boolean } }).env.DEV
   ? lazy(() => import("./FeedBuilderSettings").then((module) => ({ default: module.FeedBuilderSettings })))
   : null;
@@ -67,6 +68,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
+    changeSurfaceMaterial,
     changeSeasonal,
     changeWatchCommentsMode,
     changeWatchCommentsLimit,
@@ -148,6 +150,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchShowRelated,
     watchedStyle,
     uiFont,
+    surfaceMaterial,
     seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden, seasonalSchedule,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
@@ -237,6 +240,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
 
           <UiFontSetting value={uiFont} onChange={changeUiFont} />
 
+          <SurfaceMaterialSetting value={surfaceMaterial} onChange={changeSurfaceMaterial} />
+
           <SettingRow label={t("seasonalThemeLabel")} description={t("seasonalThemeHint")}>
             <SelectMenu
               label={t("seasonalThemeLabel")}
@@ -273,12 +278,14 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               onChange={(hidden) => changeSeasonal({ hidden: SEASONAL_THEMES.filter((theme) => hidden.includes(theme)) })}
             />
           </SettingRow>
-          <SeasonalScheduleSettings
-            schedule={seasonalSchedule}
-            hidden={seasonalHidden}
-            themeLabel={(theme) => t(SEASONAL_THEME_LABELS[theme])}
-            onChange={(schedule) => changeSeasonal({ schedule })}
-          />
+          <Suspense fallback={<SettingRowSkeleton />}>
+            <SeasonalScheduleSettings
+              schedule={seasonalSchedule}
+              hidden={seasonalHidden}
+              themeLabel={(theme) => t(SEASONAL_THEME_LABELS[theme])}
+              onChange={(schedule) => changeSeasonal({ schedule })}
+            />
+          </Suspense>
 
           <div className="watched-style-setting">
             <div>

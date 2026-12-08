@@ -1,9 +1,10 @@
+import { RotateCcw } from "lucide-react";
 import { useI18n, type I18nKey } from "../../i18n";
 import {
   ATMOSPHERE_THEMES, DEFAULT_SEASONAL_SCHEDULE, EVENT_THEMES, SEASONAL_EASTER_MAX_DAYS, SEASONS_BACKDROP_SCHEDULE, seasonalThemeFor, seasonalWindowFor,
   type SeasonalEasterWindow, type SeasonalTheme, type SeasonalThemeSchedule, type SeasonalWindowRule,
 } from "../../../../shared/seasonalTheme";
-import { Button, DayMonthField, Inline, SelectMenu, SettingRow, Switch, Text } from "../ui";
+import { Button, DayMonthField, IconButton, Inline, SelectMenu, SettingRow, Switch } from "../ui";
 import "./SeasonalScheduleSettings.css";
 
 const pad = (value: number) => String(value).padStart(2, "0");
@@ -38,28 +39,35 @@ export function SeasonalScheduleSettings({ schedule, hidden, onChange, themeLabe
     else set(theme, builtIn ? null : undefined);
   };
 
+  const now = new Date();
   const row = (theme: SeasonalTheme) => {
-    const rule = seasonalWindowFor(theme, schedule);
+    const active = seasonalWindowFor(theme, schedule);
+    // An inactive row keeps its controls (disabled, showing the window it would use) so every row has the same shape.
+    const rule = active ?? DEFAULT_SEASONAL_SCHEDULE[theme] ?? suggestedRule(theme, now);
+    const off = active === null;
     const name = themeLabel(theme);
+    const customised = theme in schedule;
     return (
-      <li className="seasonal-schedule__row" key={theme}>
-        <Switch className="seasonal-schedule__name" checked={rule !== null} onCheckedChange={(on) => toggle(theme, on)} label={name} ariaLabel={t("seasonalScheduleAutomatic", { theme: name })} />
+      <li className={`seasonal-schedule__row${off ? " seasonal-schedule__row--off" : ""}`} key={theme}>
+        <Switch checked={!off} onCheckedChange={(on) => toggle(theme, on)} ariaLabel={t("seasonalScheduleAutomatic", { theme: name })} />
+        <span className="seasonal-schedule__name">{name}</span>
         <div className="seasonal-schedule__window">
-          {rule && "before" in rule && <>
-            <SelectMenu size="sm" label={t("seasonalScheduleBefore")} value={rule.before} options={DAY_OPTIONS} floating className="seasonal-schedule__days"
+          {"before" in rule ? <>
+            <SelectMenu size="sm" label={`${name}: ${t("seasonalScheduleBefore")}`} value={rule.before} options={DAY_OPTIONS} floating disabled={off} className="seasonal-schedule__day"
               onChange={(before) => set(theme, { ...(rule as SeasonalEasterWindow), before })} />
-            <Text as="span" tone="muted">{t("seasonalScheduleBefore")}</Text>
-            <SelectMenu size="sm" label={t("seasonalScheduleAfter")} value={rule.after} options={DAY_OPTIONS} floating className="seasonal-schedule__days"
+            <span className="seasonal-schedule__unit">{t("seasonalScheduleBefore")}</span>
+            <span aria-hidden="true" />
+            <SelectMenu size="sm" label={`${name}: ${t("seasonalScheduleAfter")}`} value={rule.after} options={DAY_OPTIONS} floating disabled={off} className="seasonal-schedule__day"
               onChange={(after) => set(theme, { ...(rule as SeasonalEasterWindow), after })} />
-            <Text as="span" tone="muted">{t("seasonalScheduleAfter")}</Text>
+            <span className="seasonal-schedule__unit">{t("seasonalScheduleAfter")}</span>
+          </> : <>
+            <DayMonthField className="seasonal-schedule__date" label={`${name}: ${t("seasonalScheduleFrom")}`} value={rule.from} locale={language} disabled={off} onChange={(from) => set(theme, { from, to: rule.to })} />
+            <span className="seasonal-schedule__dash" aria-hidden="true">–</span>
+            <DayMonthField className="seasonal-schedule__date" label={`${name}: ${t("seasonalScheduleTo")}`} value={rule.to} locale={language} disabled={off} onChange={(to) => set(theme, { from: rule.from, to })} />
           </>}
-          {rule && "from" in rule && <>
-            <DayMonthField label={t("seasonalScheduleFrom")} value={rule.from} locale={language} onChange={(from) => set(theme, { from, to: rule.to })} />
-            <Text as="span" tone="muted">–</Text>
-            <DayMonthField label={t("seasonalScheduleTo")} value={rule.to} locale={language} onChange={(to) => set(theme, { from: rule.from, to })} />
-          </>}
-          {theme in schedule && <Button size="sm" variant="ghost" onClick={() => set(theme, undefined)}>{t("seasonalScheduleRowReset")}</Button>}
         </div>
+        <IconButton className="seasonal-schedule__reset" size="sm" variant="ghost" icon={<RotateCcw size={15} />} label={`${t("seasonalScheduleRowReset")}: ${name}`}
+          disabled={!customised} aria-hidden={!customised || undefined} tabIndex={customised ? undefined : -1} onClick={() => set(theme, undefined)} />
       </li>
     );
   };

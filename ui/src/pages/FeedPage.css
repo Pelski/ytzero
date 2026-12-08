@@ -90,11 +90,13 @@
   min-height: 440px;
   margin: clamp(28px, 8vh, 92px) auto 0;
   padding: clamp(28px, 5vw, 52px);
-  border: 1px solid var(--surface-3);
+  border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: 18px;
   background:
     radial-gradient(circle at 50% -20%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 47%),
-    var(--surface);
+    var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-gloss);
   display: flex;
   flex-direction: column;
   align-items: center;

@@ -1,0 +1,9 @@
+.ui-swatch-picker { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(148px, 100%), 1fr)); }
+.ui-swatch-picker__option { background: none; border: 1px solid var(--surface-3); border-radius: 12px; color: var(--text); cursor: pointer; display: grid; align-content: start; font: inherit; gap: 6px; min-width: 0; padding: 7px 7px 10px; text-align: left; }
+.ui-swatch-picker__option:hover { background: var(--surface-2); }
+.ui-swatch-picker__option[aria-checked="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ui-swatch-picker__option[aria-checked="true"] .ui-swatch-picker__label { color: var(--accent); }
+.ui-swatch-picker__option:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ui-swatch-picker__swatch { aspect-ratio: 16 / 10; border-radius: 8px; display: block; overflow: hidden; position: relative; }
+.ui-swatch-picker__label { align-items: center; display: flex; font-size: 13px; font-weight: 600; gap: 6px; padding: 0 3px; }
+.ui-swatch-picker__description { color: var(--text-2); font-size: 11.5px; line-height: 1.4; padding: 0 3px; }

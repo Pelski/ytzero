@@ -363,7 +363,9 @@
 .watch-channel .sub { font-size: 12px; color: var(--text-2); margin-top: 3px; }
 .watch-desc {
   position: relative;
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius);
   padding: 14px 16px;
   font-size: 13.5px;
@@ -373,6 +375,7 @@
   word-break: break-word;
 }
 .watch-desc.clamped {
+  mask-image: var(--card-clamp-mask);
   max-height: 148px;
   overflow: hidden;
   cursor: pointer;
@@ -386,7 +389,7 @@
   right: 0;
   height: 56px;
   border-radius: 0 0 var(--radius) var(--radius);
-  background: linear-gradient(to bottom, transparent, var(--surface) 88%);
+  background: linear-gradient(to bottom, transparent, var(--card-fade) 88%);
   pointer-events: none;
 }
 .desc-link { color: var(--accent); }
@@ -564,7 +567,9 @@ body.cinema .content:has(.watch-layout.theater) {
 /* ---------- SponsorBlock segments (watch page) ---------- */
 .sb-segments {
   margin-top: 14px;
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius);
   overflow: hidden;
 }
@@ -590,8 +595,8 @@ body.cinema .content:has(.watch-layout.theater) {
   cursor: pointer;
   transition: background 0.12s;
 }
-.sb-segment-row:hover { background: var(--surface-2); }
-.sb-segment-row + .sb-segment-row { border-top: 1px solid var(--surface-2); }
+.sb-segment-row:hover { background: var(--card-inset); }
+.sb-segment-row + .sb-segment-row { border-top: 1px solid var(--card-inset); }
 .sb-dot {
   width: 8px;
   height: 8px;
@@ -643,9 +648,6 @@ body.cinema .content:has(.watch-layout.theater) {
 }
 
 /* SponsorBlock panel: compact status header and individually controlled segments. */
-.sb-segments--sponsor {
-  background: var(--surface);
-}
 .sb-segments-head {
   display: flex;
   align-items: center;
@@ -685,14 +687,14 @@ body.cinema .content:has(.watch-layout.theater) {
   padding: 7px 9px;
   border: 1px solid transparent;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  background: var(--card-row);
   color: inherit;
   font: inherit;
   text-align: left;
 }
 .sb-segments--chapters .sb-segment-row + .sb-segment-row { border-top-color: transparent; }
 .sb-segments--chapters .sb-segment-row:hover {
-  background: var(--surface-2);
+  background: var(--card-inset);
   border-color: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .sb-segments--chapters .sb-segment-row:focus-visible {
@@ -716,13 +718,13 @@ body.cinema .content:has(.watch-layout.theater) {
   padding: 7px 9px;
   border: 1px solid transparent;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  background: var(--card-row);
   color: inherit;
   text-decoration: none;
   transition: background 0.12s, border-color 0.12s;
 }
 .watch-playlist-membership-row:hover {
-  background: var(--surface-2);
+  background: var(--card-inset);
   border-color: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .watch-playlist-membership-row:focus-visible {
@@ -750,11 +752,11 @@ body.cinema .content:has(.watch-layout.theater) {
   padding: 7px 9px;
   border: 1px solid transparent;
   border-radius: 9px;
-  background: color-mix(in srgb, var(--surface-2) 62%, transparent);
+  background: var(--card-row);
 }
 .sb-segments--sponsor .sb-segment-row + .sb-segment-row { border-top-color: transparent; }
 .sb-segments--sponsor .sb-segment-row:hover {
-  background: var(--surface-2);
+  background: var(--card-inset);
   border-color: color-mix(in srgb, var(--text) 8%, transparent);
 }
 .sb-segment-seek {

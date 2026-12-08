@@ -26,3 +26,4 @@ export * from "./ShortcutInput";
 export { default as SteppedSlider } from "./SteppedSlider";
 export type { SteppedSliderProps } from "./SteppedSlider";
 export * from "./ChatPanel";
+export * from "./SwatchPicker";

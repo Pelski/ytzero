@@ -380,6 +380,16 @@ contains no token, digest, signing key or label.
   load; that copy is a rebuildable cache, never exported or restored. Schemas
   1–16 remain readable: replace uses the default when the key is absent, and
   merge retains the target's value.
+  `surface_material` is portable per-profile presentation configuration in
+  `profile.settings` schema v21: how cards and panels are drawn, chosen under
+  Display → Appearance. Values: `default` (the flat look; the default), and the
+  materials `crystal`, `frost`, `dew`, `silk`, `smoke`, `ember`, `nacre`,
+  `onyx` and `brushed`. Restore normalizes any other value to `default`. The
+  browser keeps a copy of the last applied material in `localStorage`
+  (`surfaceMaterial`) only to paint it before settings load; that copy is a
+  rebuildable cache, never exported or restored. Schemas 1–20 remain readable:
+  replace uses `default` when the key is absent, and merge retains the target's
+  value.
   `seasonal_theme` is portable per-profile presentation configuration in
   `profile.settings` schema v20: the seasonal decoration chosen under
   Display → Appearance. Values: `auto` (the default; the theme whose date window

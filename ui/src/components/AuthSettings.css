@@ -2,7 +2,7 @@
 .auth-step-title { font-size: 13px; font-weight: 600; color: var(--text-2); margin: 22px 0 10px; }
 .auth-method-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .auth-method-card {
-  text-align: left; background: var(--surface); border: 1px solid var(--surface-3);
+  text-align: left; background: var(--card-bg); border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: var(--radius); padding: 14px; cursor: pointer; display: flex; flex-direction: column; gap: 6px;
   color: var(--text); transition: border-color .15s, background .15s;
 }
@@ -93,7 +93,7 @@
 .auth-generated-credentials { display: flex; flex-direction: column; gap: 8px; margin: 14px 0; }
 .auth-generated-credential { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(120px, 1fr) minmax(160px, 1fr); gap: 8px; align-items: center; padding: 10px; border: 1px solid var(--surface-3); border-radius: 10px; background: var(--surface-2); }
 .auth-generated-credential code { user-select: all; overflow-wrap: anywhere; }
-.auth-role-mappings { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--surface-3); border-radius: var(--radius); background: var(--surface); }
+.auth-role-mappings { display: flex; flex-direction: column; gap: 12px; padding: 14px; border: 1px solid var(--card-edge, var(--surface-3)); border-radius: var(--radius); background: var(--card-bg); }
 .auth-role-mappings-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .auth-role-mappings-head > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .auth-role-mapping-list { display: flex; flex-direction: column; gap: 8px; }

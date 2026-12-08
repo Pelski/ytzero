@@ -22,6 +22,8 @@ import { emit } from "../events";
 import { formatAgeUnit, formatVideoCount, LANGUAGES, languageName, useI18n, type I18nKey, type Language } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { applyUiFont } from "../uiFonts";
+import { applySurfaceMaterial, type SurfaceMaterial } from "../surfaceMaterial";
+import { normalizeSurfaceMaterial } from "../../../shared/surfaceMaterial";
 import {
   normalizeSeasonalLogoSetting, normalizeSeasonalParticlePlacement, normalizeSeasonalThemeHidden, normalizeSeasonalThemeSchedule, normalizeSeasonalThemeSetting,
   type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSchedule, type SeasonalThemeSetting,
@@ -37,7 +39,7 @@ import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat, type
 import { formatAppDate } from "../dateTime";
 import { mergeRemoteChangelog } from "../changelog";
 import DatabaseSettings from "../components/DatabaseSettings";
-import { scheduleSettingWrite } from "../settingsWriteQueue";
+import { queueSettingWrite, scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
 import { ChangelogNote, LogLine } from "../components/settings/SettingsSupport";
@@ -200,6 +202,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [membersOnlyVisibility, setMembersOnlyVisibility] = useState<MembersOnlyVisibility>("everywhere");
   const [watchedStyle, setWatchedStyle] = useState<WatchedStyle>("dimmed");
   const [uiFont, setUiFont] = useState("");
+  const [surfaceMaterial, setSurfaceMaterial] = useState<SurfaceMaterial>("default");
   const [seasonalTheme, setSeasonalTheme] = useState<SeasonalThemeSetting>("auto");
   const [seasonalParticles, setSeasonalParticles] = useState<SeasonalParticlePlacement>("background");
   const [seasonalLogo, setSeasonalLogo] = useState(true);
@@ -491,6 +494,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       );
       setWatchedStyle(parseWatchedStyle(r.settings.watched_style));
       setUiFont(r.settings.ui_font ?? "");
+      setSurfaceMaterial(normalizeSurfaceMaterial(r.settings.surface_material));
       setSeasonalTheme(normalizeSeasonalThemeSetting(r.settings.seasonal_theme));
       setSeasonalParticles(normalizeSeasonalParticlePlacement(r.settings.seasonal_particles));
       setSeasonalLogo(normalizeSeasonalLogoSetting(r.settings.seasonal_logo) === "1");
@@ -853,6 +857,20 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       applyUiFont(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
+  };
+
+  const changeSurfaceMaterial = (next: SurfaceMaterial) => {
+    const previous = surfaceMaterial;
+    setSurfaceMaterial(next);
+    applySurfaceMaterial(next);
+    queueSettingWrite("surface_material", { surface_material: next }, {
+      onSaved: () => showToast(t("displaySettingsSaved")),
+      onError: (error) => {
+        setSurfaceMaterial(previous);
+        applySurfaceMaterial(previous);
+        showToast(error instanceof Error ? error.message : t("error"));
+      },
+    });
   };
 
   const changeSeasonal = async (patch: { theme?: SeasonalThemeSetting; particles?: SeasonalParticlePlacement; logo?: boolean; hidden?: SeasonalTheme[]; schedule?: SeasonalThemeSchedule }) => {
@@ -1345,6 +1363,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
+    changeSurfaceMaterial,
     changeSeasonal,
     changeWatchedStyle,
     changelog,
@@ -1549,6 +1568,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     watchShowRelated,
     watchedStyle,
     uiFont,
+    surfaceMaterial,
     seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden, seasonalSchedule,
     videoCardActions, changeVideoCardActions,
     videoCardActionConfig, changeVideoCardActionConfig,

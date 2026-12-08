@@ -1,0 +1,138 @@
+/* Card materials. Every card, panel and overlay paints itself from these tokens,
+ * so a material is nothing more than a block that sets them.
+ *
+ *   --card-fill      background layers of a card (an image list; `none` for the flat default)
+ *   --card-base      what the fill sits on: the flat surface colour, or transparent for glass
+ *   --card-bg        derived: the fill over its base, for `background`
+ *   --card-edge      colour of the card's 1px edge (borders use it with their own fallback)
+ *   --card-gloss     extra inset highlights and glows
+ *   --card-shadow    derived: edge ring + gloss, for `box-shadow`
+ *   --card-backdrop  backdrop-filter of a card
+ *   --card-inset  tiles and rows nested on a card
+ *   --card-row       derived: resting rows inside a panel (hover uses --card-inset)
+ *   --card-overlay-bg  derived: dialogs, popovers and menus (a denser base so text stays legible over any page)
+ *   --card-fade      scroll and clamp fades that must match the card
+ *   --card-panel-bg  panels that are see-through in the default look (the playlist panel's body)
+ *   --card-clamp-mask  fades the cut-off end of a collapsed description where a colour fade cannot match glass
+ *
+ * The default material is the absence of `data-surface-material` and resolves to
+ * the application's flat surfaces. The attribute selectors (not :root) let the
+ * settings swatches scope a material to themselves. */
+:where(:root, [data-surface-material="default"]) {
+  --card-fill: none;
+  --card-base: var(--surface);
+  --card-edge: initial;
+  --card-gloss: 0 0 0 0 transparent;
+  --card-backdrop: none;
+  --card-inset: var(--surface-2);
+  --overlay-base: var(--surface-2);
+  --card-fade: var(--surface);
+  --card-panel-bg: transparent;
+  --card-clamp-mask: none;
+}
+:where([data-surface-material]:not([data-surface-material="default"])) {
+  --card-base: transparent;
+  --card-inset: rgb(255 255 255 / 6%);
+  --overlay-base: rgb(24 24 26 / 88%);
+  --card-fade: transparent;
+  --card-panel-bg: var(--card-bg);
+  --card-clamp-mask: linear-gradient(#000 calc(100% - 56px), transparent);
+}
+:where(:root, [data-surface-material]) {
+  --card-bg: var(--card-fill), var(--card-base);
+  --card-overlay-bg: var(--card-fill), var(--overlay-base);
+  --card-shadow: inset 0 0 0 1px var(--card-edge, transparent), var(--card-gloss);
+  --card-row: color-mix(in srgb, var(--card-inset) 62%, transparent);
+}
+
+/* Clear glass: barely tinted, a hairline edge and a lit top rim. */
+[data-surface-material="crystal"] {
+  --card-fill: linear-gradient(#ffffff0a, #ffffff0a);
+  --card-edge: rgb(255 255 255 / 24%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 35%);
+  --card-backdrop: blur(2px);
+}
+/* Frosted glass: a milky tint over a heavy blur. */
+[data-surface-material="frost"] {
+  --card-fill: linear-gradient(#ffffff1a, #ffffff1a);
+  --card-edge: rgb(255 255 255 / 22%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 12%);
+  --card-backdrop: blur(24px) saturate(140%);
+}
+/* Liquid glass: no edge, a bright refractive rim inside. */
+[data-surface-material="dew"] {
+  --card-fill: linear-gradient(#ffffff0f, #ffffff0f);
+  --card-edge: transparent;
+  --card-gloss: inset 0 2px 1px rgb(255 255 255 / 45%), inset 0 -2px 1px rgb(255 255 255 / 16%), inset 0 0 28px rgb(255 255 255 / 10%);
+  --card-backdrop: blur(4px) saturate(180%);
+}
+/* Satin: warm, soft and very blurry. */
+[data-surface-material="silk"] {
+  --card-fill: linear-gradient(rgb(246 238 222 / 9%), rgb(246 238 222 / 9%));
+  --card-edge: rgb(255 255 255 / 14%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 10%);
+  --card-backdrop: blur(48px);
+}
+/* Smoked glass: darker than the page it sits on. */
+[data-surface-material="smoke"] {
+  --card-fill: linear-gradient(rgb(8 8 8 / 52%), rgb(8 8 8 / 52%));
+  --card-edge: rgb(255 255 255 / 14%);
+  --card-gloss: 0 0 0 0 transparent;
+  --card-backdrop: blur(16px) saturate(120%);
+}
+/* Glass lit from within by a warm glow. */
+[data-surface-material="ember"] {
+  --card-fill: linear-gradient(rgb(229 82 40 / 16%), rgb(229 82 40 / 16%));
+  --card-edge: rgb(255 170 120 / 30%);
+  --card-gloss: inset 0 1px 0 rgb(255 200 160 / 25%);
+  --card-backdrop: blur(18px) saturate(160%);
+}
+/* Pearl: a soft diagonal sheen. */
+[data-surface-material="nacre"] {
+  --card-fill: linear-gradient(140deg, rgb(255 255 255 / 14%), rgb(236 232 244 / 6%) 45%, rgb(232 242 238 / 11%));
+  --card-edge: rgb(255 255 255 / 14%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 22%);
+  --card-backdrop: blur(28px);
+}
+/* Dark gloss: a bright reflection that falls off into black. */
+[data-surface-material="onyx"] {
+  --card-fill: linear-gradient(165deg, rgb(255 255 255 / 12%), rgb(10 10 10 / 72%) 40%);
+  --card-edge: rgb(255 255 255 / 8%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 30%);
+  --card-backdrop: blur(10px);
+}
+/* Dark anodised metal with a fine brushed grain; opaque, so it needs no backdrop. */
+[data-surface-material="brushed"] {
+  --card-fill: repeating-linear-gradient(90deg, rgb(255 255 255 / 5%) 0 1px, transparent 1px 3px), linear-gradient(180deg, #303236, #232528 55%, #2c2e31);
+  --card-edge: rgb(255 255 255 / 10%);
+  --card-gloss: inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 -1px 0 rgb(0 0 0 / 35%);
+  --card-backdrop: none;
+  --card-inset: rgb(0 0 0 / 22%);
+  --card-fade: #2c2e31;
+  --card-clamp-mask: none;
+}
+
+/* Glass needs something to refract: one static, fixed layer of soft colour fields drawn
+ * from the app icon colour, behind the page content and behind the seasonal particles. */
+:root[data-surface-material]:not([data-surface-material="brushed"]) body::before {
+  --ambient: var(--app-icon-color, #0a5fff);
+  background:
+    radial-gradient(52vmax 42vmax at 6% 4%, color-mix(in srgb, var(--ambient) 22%, transparent), transparent 70%),
+    radial-gradient(46vmax 40vmax at 96% 24%, color-mix(in srgb, color-mix(in srgb, var(--ambient) 50%, #a34bff) 20%, transparent), transparent 70%),
+    radial-gradient(60vmax 40vmax at 30% 104%, color-mix(in srgb, color-mix(in srgb, var(--ambient) 45%, #12c2a0) 16%, transparent), transparent 72%);
+  content: "";
+  inset: 0;
+  pointer-events: none;
+  position: fixed;
+  z-index: -1;
+}
+
+/* Without transparency or without backdrop-filter the same material becomes an opaque tint. */
+@media (prefers-reduced-transparency: reduce) {
+  [data-surface-material]:not([data-surface-material="default"]) { --card-base: var(--surface); --overlay-base: var(--surface-2); --card-backdrop: none; }
+  :root[data-surface-material] body::before { display: none; }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-surface-material]:not([data-surface-material="default"]) { --card-base: var(--surface); --overlay-base: var(--surface-2); --card-backdrop: none; }
+  :root[data-surface-material] body::before { display: none; }
+}

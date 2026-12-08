@@ -6,7 +6,7 @@
 .dl-automation-intro h2 { font-size: 18px; margin: 0 0 6px; }
 .dl-automation-intro p { color: var(--text-2); font-size: 13px; line-height: 1.55; margin: 0; max-width: 720px; }
 .dl-rule-list { display: flex; flex-direction: column; gap: 10px; }
-.dl-rule-card { align-items: center; background: var(--surface); border: 1px solid transparent; border-radius: var(--radius); display: flex; gap: 18px; padding: 16px; transition: border-color 150ms ease, opacity 150ms ease; }
+.dl-rule-card { align-items: center; background: var(--card-bg); box-shadow: var(--card-shadow); border: 1px solid transparent; border-radius: var(--radius); display: flex; gap: 18px; padding: 16px; transition: border-color 150ms ease, opacity 150ms ease; }
 .dl-rule-card:hover { border-color: var(--surface-3); }
 .dl-rule-card.is-disabled { opacity: .58; }
 .dl-rule-card-main { flex: 1; min-width: 0; }
@@ -25,7 +25,7 @@
 .dl-rule-source-selectors > * { max-width: 100%; }
 .dl-rule-checkboxes { display: flex; flex-direction: column; gap: 12px; max-width: 440px; }
 .dl-automation-editor .ui-input-group { min-width: 132px; }
-.dl-rule-preview { background: var(--surface); border: 1px solid var(--surface-3); border-radius: var(--radius); box-sizing: border-box; max-width: 980px; min-height: 112px; padding: 16px; position: relative; width: 100%; }
+.dl-rule-preview { background: var(--card-bg); border: 1px solid var(--card-edge, var(--surface-3)); box-shadow: var(--card-gloss); border-radius: var(--radius); box-sizing: border-box; max-width: 980px; min-height: 112px; padding: 16px; position: relative; width: 100%; }
 .dl-rule-preview-head { align-items: center; display: flex; gap: 11px; }
 .dl-rule-preview-head div { display: flex; flex-direction: column; gap: 3px; }
 .dl-rule-preview-head strong { font-size: 13px; }

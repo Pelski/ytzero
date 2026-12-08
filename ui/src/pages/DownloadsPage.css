@@ -38,7 +38,8 @@
 .dl-library-search { max-width: 280px; min-width: min(220px, 100%); }
 .dl-folder + .dl-folder { margin-top: 4px; }
 .dl-folder-toggle {
-  background: var(--surface);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius);
   color: var(--text);
   font-size: 14px;
@@ -59,7 +60,8 @@
 .dl-folder-content { padding: 10px 0; }
 .dl-row {
   align-items: center;
-  background: var(--surface);
+  background: var(--card-bg);
+  box-shadow: var(--card-shadow);
   border-radius: var(--radius);
   display: flex;
   gap: 12px;

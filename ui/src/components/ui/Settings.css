@@ -1,4 +1,4 @@
-.ui-settings-section { background: var(--surface); border-radius: 16px; box-sizing: border-box; container-name: settings-section; container-type: inline-size; margin-bottom: 18px; max-width: 980px; min-width: 0; padding: 20px 22px; width: 100%; }
+.ui-settings-section { background: var(--card-bg); backdrop-filter: var(--card-backdrop); border-radius: 16px; box-shadow: var(--card-shadow); box-sizing: border-box; container-name: settings-section; container-type: inline-size; margin-bottom: 18px; max-width: 980px; min-width: 0; padding: 20px 22px; width: 100%; }
 .ui-settings-section__body { display: grid; min-width: 0; }
 .ui-settings-section__body > * { min-width: 0; }
 .ui-settings-section__summary { align-items: center; cursor: pointer; display: flex; gap: 16px; justify-content: space-between; list-style: none; }
@@ -79,7 +79,7 @@
   min-width: 0;
   padding: 14px;
   border-radius: 12px;
-  background: var(--surface-2);
+  background: var(--card-inset);
 }
 .settings-release-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .settings-release-head > div:first-child { display: flex; min-width: 0; flex-direction: column; gap: 3px; }

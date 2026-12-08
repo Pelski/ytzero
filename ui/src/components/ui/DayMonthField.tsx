@@ -26,9 +26,9 @@ export function DayMonthField({ value, onChange, label, locale, size = "sm", dis
   const days = Array.from({ length: DAYS_IN_MONTH[month - 1] ?? 31 }, (_, index) => ({ value: index + 1, label: String(index + 1) }));
   return (
     <span className={cx("ui-day-month", className)} role="group" aria-label={label}>
-      <SelectMenu size={size} disabled={disabled} label={`${label}: ${months[month - 1]?.label}`} value={day} options={days}
+      <SelectMenu size={size} disabled={disabled} label={`${label}: ${months[month - 1]?.label}`} value={day} options={days} className="ui-day-month__day"
         onChange={(next) => onChange(`${pad(month)}-${pad(next)}`)} align="start" floating />
-      <SelectMenu size={size} disabled={disabled} label={`${label}: ${months[month - 1]?.label}`} value={month} options={months}
+      <SelectMenu size={size} disabled={disabled} label={`${label}: ${months[month - 1]?.label}`} value={month} options={months} className="ui-day-month__month"
         onChange={(next) => onChange(`${pad(next)}-${pad(Math.min(day, DAYS_IN_MONTH[next - 1]))}`)} align="start" floating />
     </span>
   );

@@ -53,7 +53,9 @@
 
 .cleanup-action-bar {
   align-items: center;
-  background: var(--surface);
+  background: var(--card-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-shadow);
   border-radius: 14px;
   display: flex;
   flex-wrap: wrap;

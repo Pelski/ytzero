@@ -2,11 +2,12 @@
 .popconfirm-popover {
   position: fixed;
   z-index: 9999;
-  background: var(--surface-2);
-  border: 1px solid var(--surface-3);
+  background: var(--card-overlay-bg);
+  backdrop-filter: var(--card-backdrop);
+  border: 1px solid var(--card-edge, var(--surface-3));
   border-radius: 8px;
   padding: 12px 14px;
-  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+  box-shadow: var(--card-gloss), 0 4px 20px rgba(0,0,0,0.5);
   display: flex;
   flex-direction: column;
   gap: 10px;

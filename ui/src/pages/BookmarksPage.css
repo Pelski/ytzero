@@ -11,7 +11,7 @@
 .bookmarks-error { background: color-mix(in srgb, var(--danger) 10%, var(--surface)); border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); border-radius: 10px; color: var(--danger); margin-bottom: 16px; padding: 10px 12px; }
 .bookmark-groups { display: grid; gap: 30px; }
 .bookmark-group { min-width: 0; }
-.bookmark-list { background: var(--surface); border: 1px solid var(--surface-2); border-radius: 14px; display: grid; gap: 0; overflow: hidden; padding: 14px 16px; }
+.bookmark-list { background: var(--card-bg); backdrop-filter: var(--card-backdrop); border: 1px solid var(--card-edge, var(--surface-2)); border-radius: 14px; box-shadow: var(--card-gloss); display: grid; gap: 0; overflow: hidden; padding: 14px 16px; }
 .bookmark-card { min-width: 0; }
 .bookmark-card + .bookmark-card { border-top: 1px solid var(--surface-2); margin-top: 14px; padding-top: 14px; }
 .bookmark-card__notes { background: color-mix(in srgb, var(--surface-2) 26%, transparent); border: 1px solid var(--surface-2); border-radius: 10px; display: grid; gap: 0; margin-top: 12px; overflow: hidden; }

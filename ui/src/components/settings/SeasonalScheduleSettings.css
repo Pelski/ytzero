@@ -1,7 +1,22 @@
-.seasonal-schedule { display: grid; gap: 2px; list-style: none; margin: 0 0 12px; padding: 0; }
+.seasonal-schedule { container-type: inline-size; display: grid; list-style: none; margin: 0 0 12px; padding: 0; }
 .seasonal-schedule__heading { color: var(--text-3); font-size: 12px; font-weight: 600; letter-spacing: .04em; margin-top: 10px; padding: 4px 0; text-transform: uppercase; }
-.seasonal-schedule__row { align-items: center; border-top: 1px solid var(--surface-2); display: flex; flex-wrap: wrap; gap: 6px 16px; min-height: 44px; padding: 6px 0; }
-.seasonal-schedule__name { flex: 0 1 230px; min-width: 0; }
-.seasonal-schedule__window { align-items: center; display: flex; flex: 1 1 280px; flex-wrap: wrap; gap: 6px 8px; justify-content: flex-end; }
-.seasonal-schedule .seasonal-schedule__days { min-width: 0; }
+/* One fixed grid for every row (switch · name · window · reset) so columns line up whatever a row contains. */
+.seasonal-schedule__row { align-items: center; border-top: 1px solid var(--surface-2); column-gap: 14px; display: grid; grid-template-areas: "switch name window reset"; grid-template-columns: 42px minmax(0, 1fr) auto 30px; min-height: 46px; padding: 6px 0; }
+.seasonal-schedule__row > .ui-switch { grid-area: switch; }
+.seasonal-schedule__name { font-size: 14px; grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seasonal-schedule__row--off .seasonal-schedule__name { color: var(--text-2); }
+/* Five fixed tracks shared by date rows (day+month · – · day+month) and the Easter row (days · unit · · days · unit). */
+.seasonal-schedule__window { align-items: center; column-gap: 6px; display: grid; grid-area: window; grid-template-columns: 74px 92px 10px 74px 92px; }
+.seasonal-schedule__date { grid-column: span 2; }
+.seasonal-schedule .seasonal-schedule__day { min-width: 0; padding: 0 8px 0 10px; width: 100%; }
+.seasonal-schedule .seasonal-schedule__day .ui-button__icon:last-child { margin-left: 4px; }
+.seasonal-schedule__dash { color: var(--text-3); text-align: center; }
+.seasonal-schedule__unit { color: var(--text-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seasonal-schedule__reset { grid-area: reset; }
+.seasonal-schedule__reset:disabled { visibility: hidden; }
 .seasonal-schedule__today { color: var(--text-2); font-size: 13px; margin: 0 0 6px; }
+
+@container (max-width: 560px) {
+  .seasonal-schedule__row { grid-template-areas: "switch name reset" "window window window"; grid-template-columns: 42px minmax(0, 1fr) 30px; row-gap: 8px; }
+  .seasonal-schedule__window { justify-self: start; }
+}

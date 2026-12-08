@@ -1,8 +1,11 @@
 .watch-playlist-panel {
   overflow: hidden;
   margin-bottom: 20px;
-  border: 1px solid var(--surface-2);
+  border: 1px solid var(--card-edge, var(--surface-2));
   border-radius: 12px;
+  background: var(--card-panel-bg);
+  backdrop-filter: var(--card-backdrop);
+  box-shadow: var(--card-gloss);
 }
 .watch-playlist-head {
   display: flex;
@@ -10,8 +13,8 @@
   justify-content: space-between;
   gap: 8px;
   padding: 12px 14px;
-  border-bottom: 1px solid var(--surface-2);
-  background: var(--surface);
+  border-bottom: 1px solid var(--card-edge, var(--surface-2));
+  background: var(--card-bg);
 }
 .watch-playlist-title { font-size: 14px; font-weight: 700; }
 .watch-playlist-count { flex-shrink: 0; color: var(--text-2); font-size: 12px; }
@@ -28,7 +31,7 @@
   width: 100%;
   padding: 8px 12px;
   border: none;
-  border-bottom: 1px solid var(--surface-2);
+  border-bottom: 1px solid var(--card-inset);
   background: none;
   color: inherit;
   text-align: left;
@@ -37,7 +40,7 @@
   transition: background 0.12s;
 }
 .watch-playlist-panel .playlist-item:hover,
-.watch-playlist-panel .playlist-item.active { background: var(--surface-2); }
+.watch-playlist-panel .playlist-item.active { background: var(--card-inset); }
 .watch-playlist-panel .playlist-item:last-child { border-bottom: none; }
 .watch-playlist-panel .playlist-item-num {
   width: 20px;

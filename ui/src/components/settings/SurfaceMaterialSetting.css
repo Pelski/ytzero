@@ -1,0 +1,7 @@
+.surface-material-setting { align-items: stretch; flex-direction: column; gap: 12px; }
+.surface-material-setting .ui-setting-row__control { width: 100%; }
+/* A few bright colour fields behind the mini card, so translucency and blur show. */
+.surface-material-swatch { background: radial-gradient(60% 80% at 14% 18%, #3f7bff, transparent 70%), radial-gradient(55% 70% at 88% 30%, #b04bff, transparent 72%), radial-gradient(70% 70% at 55% 105%, #17c3a0, transparent 70%), #10131c; display: block; height: 100%; }
+.surface-material-swatch__card { background: var(--card-bg); backdrop-filter: var(--card-backdrop); border-radius: 7px; box-shadow: var(--card-shadow); display: grid; gap: 5px; inset: 20% 14% 16%; align-content: center; padding: 0 12%; position: absolute; }
+.surface-material-swatch__card i { background: var(--text); border-radius: 2px; height: 3px; opacity: .85; width: 62%; }
+.surface-material-swatch__card i + i { opacity: .45; width: 38%; }

@@ -1,8 +1,8 @@
-.cluster-dashboard { background: radial-gradient(circle at 90% -35%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%), var(--surface); }
+.cluster-dashboard { background: radial-gradient(circle at 90% -35%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%), var(--card-bg); }
 .cluster-overview { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
 .cluster-overview__health { gap: 6px; }
 .cluster-stats { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 2px; }
-.cluster-stat { --cluster-stat-color: var(--text-2); align-items: center; background: color-mix(in srgb, var(--surface-2) 84%, transparent); border-radius: 12px; display: grid; gap: 1px 11px; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; min-width: 0; padding: 12px; }
+.cluster-stat { --cluster-stat-color: var(--text-2); align-items: center; background: color-mix(in srgb, var(--card-inset) 84%, transparent); border-radius: 12px; display: grid; gap: 1px 11px; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; min-width: 0; padding: 12px; }
 .cluster-stat__icon { align-items: center; color: var(--cluster-stat-color); display: flex; grid-row: 1 / 3; justify-content: center; }
 .cluster-stat__icon svg { height: 18px; width: 18px; }
 .cluster-stat > strong { font-size: 21px; font-variant-numeric: tabular-nums; line-height: 1.05; }
@@ -21,7 +21,7 @@
 .cluster-auto-refresh { color: var(--text-3); font-size: 11px; margin-top: 10px; }
 .cluster-nodes-section.ui-settings-section { max-width: 1180px; }
 .cluster-node-grid { display: grid; gap: 12px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.cluster-node-card { --cluster-node-color: #55c8f2; background: color-mix(in srgb, var(--surface-2) 76%, transparent); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.08); min-width: 0; overflow: hidden; padding: 14px; }
+.cluster-node-card { --cluster-node-color: #55c8f2; background: color-mix(in srgb, var(--card-inset) 76%, transparent); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.08); min-width: 0; overflow: hidden; padding: 14px; }
 .cluster-node-card--worker { --cluster-node-color: #9b7cff; }
 .cluster-node-card--offline { --cluster-node-color: var(--text-3); opacity: .7; }
 .cluster-node-card__header { align-items: center; display: grid; gap: 10px; grid-template-columns: 38px minmax(0, 1fr) auto; }

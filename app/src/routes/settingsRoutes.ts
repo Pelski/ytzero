@@ -15,6 +15,7 @@ import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { parseUiFontSetting } from "../../../shared/uiFont";
+import { isSurfaceMaterial } from "../../../shared/surfaceMaterial";
 import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, parseSeasonalThemeSchedule, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
@@ -287,6 +288,9 @@ api.put("/settings", async (c) => {
   }
   if ("ui_font" in body && parseUiFontSetting(body.ui_font) === null) {
     return c.json({ error: "invalid interface font" }, 400);
+  }
+  if ("surface_material" in body && !isSurfaceMaterial(body.surface_material)) {
+    return c.json({ error: "invalid surface material" }, 400);
   }
   for (const key of Object.keys(SETTING_DEFAULTS)) {
     if (key === "child_lock_pin_hash" || key === "child_lock_enabled") continue;

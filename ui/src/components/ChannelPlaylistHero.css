@@ -1,4 +1,4 @@
-.channel-playlist-hero { background: var(--surface); border-radius: 18px; display: grid; gap: 24px; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); margin: 4px 0 28px; padding: 18px; }
+.channel-playlist-hero { background: var(--card-bg); backdrop-filter: var(--card-backdrop); box-shadow: var(--card-shadow); border-radius: 18px; display: grid; gap: 24px; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); margin: 4px 0 28px; padding: 18px; }
 .channel-playlist-hero__media { align-self: center; aspect-ratio: 16 / 9; border-radius: 13px; box-shadow: 0 14px 34px rgba(0,0,0,.28); min-width: 0; overflow: hidden; position: relative; }
 .channel-playlist-hero__media > img, .channel-playlist-hero__placeholder { height: 100%; object-fit: cover; width: 100%; }
 .channel-playlist-hero__placeholder { align-items: center; background: var(--surface-2); color: var(--text-3); display: flex; justify-content: center; }
