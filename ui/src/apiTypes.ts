@@ -314,6 +314,7 @@ export interface AppSettings {
   hide_members_only_from_feed: string;
   hide_members_only_on_channel: string;
   watched_style: string;
+  ui_font: string;
   sidebar_nav: string;
   sponsorblock_enabled: string;
   sponsorblock_categories: string;

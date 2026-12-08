@@ -1,0 +1,2 @@
+.ui-font-setting__extra { align-items: center; display: flex; flex-wrap: wrap; gap: 10px 14px; justify-content: space-between; padding: 2px 0 10px; }
+.ui-font-setting__preview { color: var(--text-2); flex: 1 1 260px; font-size: 15px; line-height: 1.4; margin: 0; min-width: 0; overflow-wrap: anywhere; }

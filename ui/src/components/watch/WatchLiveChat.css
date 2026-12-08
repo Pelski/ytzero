@@ -57,13 +57,14 @@ body.cinema .watch-layout.theater .watch-live-chat--below { margin-inline: clamp
   background: var(--surface);
 }
 
-/* Theater: the chat takes a column beside the player and the player shifts left.
-   Its own content never sizes the row, so the player's height decides it. */
+/* Theater: the chat is attached to the player's right side and the pair stays centred.
+   The chat's own content never sizes the row, so the player's height decides it. */
 .watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side:not(.watch-live-chat--collapsed)) {
+  --watch-live-chat-width: clamp(300px, 24vw, 380px);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(300px, 24vw, 380px);
+  grid-template-columns: min(calc(100% - var(--watch-live-chat-width)), var(--watch-theater-max-player-width)) var(--watch-live-chat-width);
+  justify-content: center;
   align-items: stretch;
-  background: #000;
 }
 .watch-layout.theater .watch-player-stage:has(> .watch-live-chat--side) > .cinema-player-wrap { min-width: 0; }
 /* Folded: the player keeps the full width; a strip fading in from the right edge brings the chat back. */

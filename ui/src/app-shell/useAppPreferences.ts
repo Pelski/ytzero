@@ -5,6 +5,7 @@ import { emit, subscribe } from "../events";
 import { parseNavConfig, type NavConfigEntry } from "../nav";
 import { queueSettingWrite } from "../settingsWriteQueue";
 import { applyVideoCardSize } from "../videoCardSize";
+import { applyUiFont } from "../uiFonts";
 import { applyWatchedStyle, parseWatchedStyle } from "../watchedStyle";
 const DEFAULT_PROFILE_PERMISSIONS: ProfilePermissions = {
   profile_id: 0,
@@ -34,6 +35,7 @@ export function useAppPreferences() {
       applyVideoCardSize(settings.grid_size);
       emit("video-card-size-applied");
       applyWatchedStyle(parseWatchedStyle(settings.watched_style));
+      applyUiFont(settings.ui_font);
       document.documentElement.dataset.videoCardActions = ["always", "bar_always", "on_demand", "delay", "off"].includes(settings.video_card_actions) ? settings.video_card_actions : "hover";
       document.documentElement.dataset.videoCardPreview = ["off", "downloaded"].includes(settings.video_card_preview) ? settings.video_card_preview : "all";
       document.documentElement.dataset.videoCardSwipeDevices = settings.video_card_swipe_devices || '{"version":1,"devices":["desktop","tablet","mobile"]}';

@@ -21,6 +21,7 @@ import Popconfirm from "../components/Popconfirm";
 import { emit } from "../events";
 import { formatAgeUnit, formatVideoCount, LANGUAGES, languageName, useI18n, type I18nKey, type Language } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { applyUiFont } from "../uiFonts";
 import { applyWatchedStyle, parseWatchedStyle, WATCHED_STYLES, type WatchedStyle } from "../watchedStyle";
 import { applyVideoCardActionsMode, parseVideoCardActionsMode, type VideoCardActionsMode } from "../videoCardActions";
 import { applyVideoCardActionConfig, parseVideoCardActionConfig, serializeVideoCardActionConfig, type VideoCardActionConfig } from "../videoCardActionConfig";
@@ -193,6 +194,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [feedAutoplayDirection, setFeedAutoplayDirection] = useState<"oldest" | "newest">("newest");
   const [membersOnlyVisibility, setMembersOnlyVisibility] = useState<MembersOnlyVisibility>("everywhere");
   const [watchedStyle, setWatchedStyle] = useState<WatchedStyle>("dimmed");
+  const [uiFont, setUiFont] = useState("");
   const [videoCardActions, setVideoCardActions] = useState<VideoCardActionsMode>("hover");
   const [videoCardActionConfig, setVideoCardActionConfig] = useState<VideoCardActionConfig>(() => parseVideoCardActionConfig(null));
   const [videoCardSize, setVideoCardSize] = useState(248);
@@ -478,6 +480,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
           : "everywhere"
       );
       setWatchedStyle(parseWatchedStyle(r.settings.watched_style));
+      setUiFont(r.settings.ui_font ?? "");
       setVideoCardActions(parseVideoCardActionsMode(r.settings.video_card_actions)); setVideoCardActionConfig(parseVideoCardActionConfig(r.settings.video_card_action_buttons));
       setVideoCardSize(parseVideoCardSize(r.settings.grid_size));
       const raw = r.settings.sidebar_nav;
@@ -821,6 +824,20 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     await api.updateSettings({ watched_style: next });
     emit("watched-style-changed");
     showToast(t("displaySettingsSaved"));
+  };
+
+  const changeUiFont = async (next: string) => {
+    const previous = uiFont;
+    setUiFont(next);
+    applyUiFont(next);
+    try {
+      await api.updateSettings({ ui_font: next });
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setUiFont(previous);
+      applyUiFont(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
   };
 
   const changeYoutubeTitleLanguage = async (next: "profile" | Language) => {
@@ -1285,6 +1302,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeFeedMaxAge,
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
+    changeUiFont,
     changeWatchedStyle,
     changelog,
     changelogRemoteError,
@@ -1487,6 +1505,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     watchCommentsLimit,
     watchShowRelated,
     watchedStyle,
+    uiFont,
     videoCardActions, changeVideoCardActions,
     videoCardActionConfig, changeVideoCardActionConfig,
     youtubeTitleLanguage,

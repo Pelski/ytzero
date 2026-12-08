@@ -824,7 +824,8 @@ body.cinema .content:has(.watch-layout.theater) {
   grid-template-columns: 1fr;
   max-width: none;
   /* Player width in theater; overlays beside the player align to it. Resolves against the stage width. */
-  --watch-theater-player-width: min(100%, calc((100dvh - var(--topbar-h) - 98px) * 16 / 9));
+  --watch-theater-max-player-width: calc((100dvh - var(--topbar-h) - 98px) * 16 / 9);
+  --watch-theater-player-width: min(100%, var(--watch-theater-max-player-width));
 }
 /* Player wrap: flex so player centres on wide screens */
 .watch-layout.theater .cinema-player-wrap {

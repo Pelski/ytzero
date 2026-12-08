@@ -305,6 +305,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   hide_members_only_from_feed: "0",
   hide_members_only_on_channel: "0",
   watched_style: "dimmed",
+  // Interface font family name; empty keeps the built-in stack. Per-profile display preference.
+  ui_font: "",
   sidebar_nav: "",
   sponsorblock_enabled: "0",
   sponsorblock_categories: '["sponsor"]',

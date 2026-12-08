@@ -14,6 +14,7 @@ import { removeRoleFromExternalMappings } from "../externalRoleMappings";
 import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
+import { parseUiFontSetting } from "../../../shared/uiFont";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -268,6 +269,9 @@ api.put("/settings", async (c) => {
   if ("channel_open_sync" in body && !isChannelOpenSyncMode(body.channel_open_sync)) {
     return c.json({ error: "invalid channel open sync mode" }, 400);
   }
+  if ("ui_font" in body && parseUiFontSetting(body.ui_font) === null) {
+    return c.json({ error: "invalid interface font" }, 400);
+  }
   for (const key of Object.keys(SETTING_DEFAULTS)) {
     if (key === "child_lock_pin_hash" || key === "child_lock_enabled") continue;
     if (!(key in body)) continue;
@@ -283,7 +287,9 @@ api.put("/settings", async (c) => {
             ? normalizePlaybackSpeedOptionsSetting(body[key])!
             : key === "watch_show_comments"
               ? normalizeWatchCommentsMode(body[key])
-              : normalizeVideoCardSetting(key, body[key]);
+              : key === "ui_font"
+                ? parseUiFontSetting(body[key])!
+                : normalizeVideoCardSetting(key, body[key]);
       await setUserSetting(uid, key, value);
     }
   }

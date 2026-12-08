@@ -369,6 +369,17 @@ contains no token, digest, signing key or label.
   Restore normalizes an invalid value to 100. Schemas 1–15 remain readable:
   replace uses the default when the key is absent, and merge retains the
   target's existing value.
+  `ui_font` is portable per-profile presentation configuration in
+  `profile.settings` schema v17: the interface font family name chosen under
+  Display → Appearance (empty = the built-in stack). It is a bare family name,
+  never a CSS fragment; restore trims it and falls back to the default for a
+  value that is not a plain name (letters, digits, spaces and `-_.'&+`, up to
+  100 characters). The font list and detected installed fonts are computed by
+  the browser and never exported. The browser also keeps a copy of the last
+  applied font in `localStorage` (`uiFont`) only to paint it before settings
+  load; that copy is a rebuildable cache, never exported or restored. Schemas
+  1–16 remain readable: replace uses the default when the key is absent, and
+  merge retains the target's value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

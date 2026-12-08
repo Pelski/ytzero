@@ -77,6 +77,23 @@ async function asLegacyPlaylistQualityArchive(bytes: Uint8Array): Promise<Uint8A
   return backup.createZip([...entries].map(([name, content]) => ({ name, bytes: content })));
 }
 
+async function asLegacyProfileSettingsArchive(bytes: Uint8Array): Promise<Uint8Array> {
+  const entries = backup.readPortableZip(bytes);
+  const manifest = JSON.parse(decoder.decode(entries.get("manifest.json")!));
+  for (const section of manifest.sections.filter((item: any) => item.id === "profile.settings")) {
+    const document = JSON.parse(decoder.decode(entries.get(section.path)!));
+    delete document.settings.ui_font;
+    const content = encoder.encode(`${JSON.stringify(document, null, 2)}\n`);
+    entries.set(section.path, content);
+    section.schemaVersion = 16;
+    section.bytes = content.byteLength;
+    const digestInput = content.buffer.slice(content.byteOffset, content.byteOffset + content.byteLength) as ArrayBuffer;
+    section.sha256 = [...new Uint8Array(await crypto.subtle.digest("SHA-256", digestInput))].map((value) => value.toString(16).padStart(2, "0")).join("");
+  }
+  entries.set("manifest.json", encoder.encode(`${JSON.stringify(manifest, null, 2)}\n`));
+  return backup.createZip([...entries].map(([name, content]) => ({ name, bytes: content })));
+}
+
 beforeAll(async () => {
   mkdirSync(avatarDir, { recursive: true });
   const avatar = await sharp({ create: { width: 900, height: 500, channels: 4, background: { r: 36, g: 118, b: 210, alpha: 1 } } }).png().toBuffer();
@@ -549,6 +566,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_posts_tab", "1");
     setUserSetting(1, "watch_show_comments", "auto");
     setUserSetting(1, "channel_open_sync", "recent");
+    setUserSetting(1, "ui_font", "Noto Sans JP");
     db.prepare("INSERT INTO notification_preferences(user_id,kind,source_id,enabled) VALUES(1,'*','',1),(1,'playlist_video','PLportable',0),(1,'channel_video','UCportable',1),(1,'tag_rule','',1),(1,'tag_rule','4242',0)").run();
     await plugins.setPluginSettings(1, "notifications", { provider: "apprise" });
     await setSetting("plugin_notifications_apprise_server_url", "http://apprise-secret@apprise.portable:8000");
@@ -580,7 +598,7 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(16);
+    expect(profileSettingsSection.schemaVersion).toBe(17);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
@@ -588,6 +606,7 @@ describe("portable backup classification and restore", () => {
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.scheduled_progress_placement).toBe("both");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_comments_limit).toBe("500");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.ui_font).toBe("Noto Sans JP");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_hl).toBe("profile");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.player_cc_lang).toBe("fr");
     const videoSection = exportedManifest.sections.find((section: { id: string }) => section.id === "library.referenced-videos");
@@ -629,6 +648,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_posts_tab", "0");
     setUserSetting(1, "watch_show_comments", "disabled");
     setUserSetting(1, "channel_open_sync", "off");
+    setUserSetting(1, "ui_font", "");
     db.prepare("DELETE FROM download_settings WHERE user_id=1 AND key IN ('compatible_format','download_live_archives','prefetch_next_playlist_video','download_schedule_enabled','download_schedule_days','download_schedule_start','download_schedule_end')").run();
     db.prepare("UPDATE download_settings SET value='0' WHERE user_id=1 AND key='enabled'").run();
     await setSetting("downloads_output_template", "changed/{id}");
@@ -682,6 +702,7 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "channel_posts_tab")).toBe("1");
     expect(getUserSetting(1, "watch_show_comments")).toBe("auto");
     expect(getUserSetting(1, "channel_open_sync")).toBe("recent");
+    expect(getUserSetting(1, "ui_font")).toBe("Noto Sans JP");
     // The local auto-tag rule id has no portable identity, so only the
     // category-wide `tag_rule` default comes back.
     expect(db.prepare("SELECT kind,source_id,enabled FROM notification_preferences WHERE user_id=1 ORDER BY kind,source_id").all()).toEqual([
@@ -741,6 +762,14 @@ describe("portable backup classification and restore", () => {
     await backup.commitPortableRestore(1, legacyPlaylistAnalysis.sessionId, legacyPlaylistPlan.planRevision);
     expect(db.prepare("SELECT download_quality FROM user_playlists WHERE portable_uuid=?").get(playlistUuid)).toEqual({ download_quality: "480" });
     expect(db.prepare("SELECT download_quality FROM user_followed_playlists WHERE user_id=1 AND playlist_id='PLportable'").get()).toEqual({ download_quality: "1440" });
+    const legacySettingsZip = await asLegacyProfileSettingsArchive(zip);
+    setUserSetting(1, "ui_font", "Inter");
+    for (const strategy of ["merge", "replace"] as const) {
+      const legacyAnalysis = await backup.analyzePortableBackup(1, legacySettingsZip);
+      const legacyPlan = await backup.planPortableRestore(1, legacyAnalysis.sessionId, { mappings, sections: ["profile.settings"], strategy });
+      await backup.commitPortableRestore(1, legacyAnalysis.sessionId, legacyPlan.planRevision);
+      expect(getUserSetting(1, "ui_font")).toBe(strategy === "merge" ? "Inter" : SETTING_DEFAULTS.ui_font);
+    }
     const restoredAvatar = (db.prepare("SELECT avatar FROM users WHERE id=1").get() as { avatar: string }).avatar;
     expect(restoredAvatar).toContain("1.webp:optimized-webp-v1:");
     expect(existsSync(resolve(avatarDir, "1.png"))).toBe(false);

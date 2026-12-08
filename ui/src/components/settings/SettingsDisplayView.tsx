@@ -12,6 +12,7 @@ import { VIDEO_CARD_ACTIONS_MODES, type VideoCardActionsMode } from "../../video
 import { useSettingsPageController } from "../../pages/useSettingsPageController";
 import Popconfirm from "../Popconfirm";
 import { Button, ColorPicker, Divider, Inline, Input, InputGroup, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
+import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
@@ -49,6 +50,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeShortsFeedMode,
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
+    changeUiFont,
     changeWatchCommentsMode,
     changeWatchCommentsLimit,
     changeWatchedStyle,
@@ -128,6 +130,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchCommentsLimit,
     watchShowRelated,
     watchedStyle,
+    uiFont,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
   } = controller;
@@ -206,6 +209,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               onChange={changeYoutubeTitleLanguage}
             />
           </SettingRow>
+
+          <UiFontSetting value={uiFont} onChange={changeUiFont} />
 
           <div className="watched-style-setting">
             <div>
