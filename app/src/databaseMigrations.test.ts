@@ -26,8 +26,11 @@ describe("cross-database schema migrations", () => {
     await database.exec("CREATE TABLE user_playlist_videos (playlist_id INTEGER, video_id TEXT, added_at TEXT)");
     await database.exec("CREATE TABLE user_playlists (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE user_followed_playlists (user_id INTEGER, playlist_id TEXT, PRIMARY KEY (user_id, playlist_id))");
-    await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY)");
+    await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY, channel_id TEXT, published_at TEXT, live_status TEXT)");
     await database.exec("CREATE TABLE downloads (video_id TEXT PRIMARY KEY)");
+    await database.exec("CREATE TABLE download_rules (id INTEGER PRIMARY KEY)");
+    await database.exec("CREATE TABLE video_tags (video_id TEXT, tag_id INTEGER)");
+    await database.exec("CREATE TABLE channel_tags (channel_id TEXT, tag_id INTEGER)");
     await database.exec("INSERT INTO user_playlist_videos VALUES (1, 'later', '2026-01-02'), (1, 'earlier', '2026-01-01')");
 
     const latestVersion = DATABASE_MIGRATIONS.at(-1)!.version;
@@ -54,6 +57,8 @@ describe("cross-database schema migrations", () => {
     expect(downloadColumns.some((column) => column.name === "worker_id")).toBe(true);
     expect(downloadColumns.some((column) => column.name === "worker_heartbeat_at_ms")).toBe(true);
     expect(downloadColumns.some((column) => column.name === "requested_quality")).toBe(true);
+    const ruleColumns = await database.prepare('PRAGMA table_info("download_rules")').all<{ name: string }>();
+    expect(ruleColumns.some((column) => column.name === "max_duration_seconds")).toBe(true);
     const playlistColumns = await database.prepare('PRAGMA table_info("user_playlists")').all<{ name: string }>();
     expect(playlistColumns.some((column) => column.name === "offline_policy")).toBe(true);
     expect(playlistColumns.some((column) => column.name === "download_quality")).toBe(true);
@@ -109,10 +114,13 @@ describe("cross-database schema migrations", () => {
   test("repairs cluster download columns when an earlier migration 105 was already recorded", async () => {
     const database = new AsyncDatabaseClient("sqlite", ":memory:");
     await database.exec("CREATE TABLE downloads (video_id TEXT PRIMARY KEY)");
-    await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY)");
+    await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY, channel_id TEXT, published_at TEXT, live_status TEXT, is_private INTEGER NOT NULL DEFAULT 0, is_unavailable INTEGER NOT NULL DEFAULT 0)");
     await database.exec("CREATE TABLE user_playlists (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE user_followed_playlists (user_id INTEGER, playlist_id TEXT, PRIMARY KEY (user_id, playlist_id))");
     await database.exec("CREATE TABLE tube_archivist_watch_outbox (video_id TEXT PRIMARY KEY)");
+    await database.exec("CREATE TABLE download_rules (id INTEGER PRIMARY KEY)");
+    await database.exec("CREATE TABLE video_tags (video_id TEXT, tag_id INTEGER)");
+    await database.exec("CREATE TABLE channel_tags (channel_id TEXT, tag_id INTEGER)");
     await database.exec("CREATE TABLE schema_migrations (version INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL)");
     for (const migration of DATABASE_MIGRATIONS.filter((item) => item.version < 108)) {
       await database.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
