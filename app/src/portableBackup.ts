@@ -33,6 +33,7 @@ import { isDownloadQuality, type DownloadQuality } from "./downloadSettings";
 import { normalizeWatchCommentsLimit, normalizeWatchCommentsMode } from "../../shared/watchComments";
 import { normalizeUiFont } from "../../shared/uiFont";
 import { normalizeSurfaceMaterial } from "../../shared/surfaceMaterial";
+import { normalizeSurfaceTint, normalizeSurfaceTintStrength } from "../../shared/surfaceTint";
 import { normalizeSeasonalLogoSetting, normalizeSeasonalParticlePlacement, normalizeSeasonalThemeSetting, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../shared/seasonalTheme";
 import { normalizeChannelOpenSyncMode } from "../../shared/channelSyncModes";
 export const BACKUP_FORMAT = "ytzero.portable-backup"; export const BACKUP_FORMAT_VERSION = 1;
@@ -61,7 +62,7 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "instance.channels", schemaVersion: 4, scope: "instance", sensitivity: "normal", dependencies: [], category: "organization", path: () => "instance/channels.jsonl" },
   { id: "profiles.index", schemaVersion: 1, scope: "instance", sensitivity: "normal", dependencies: [], category: "profiles", path: () => "profiles/index.json" },
   { id: "profile.avatar", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "profiles", optional: true, path: (uuid = "") => `assets/avatars/${uuid}` },
-  { id: "profile.settings", schemaVersion: 21, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
+  { id: "profile.settings", schemaVersion: 22, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
   { id: "profile.feed-builder", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "profile.subscriptions", "profile.followed-playlists", "profile.tags", "profile.playlists"], category: "configuration", path: profilePath("feed-builder.json") },
   { id: "profile.notification-preferences", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("notification-preferences.jsonl") },
   { id: "profile.access-control", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "instance.access-control"], category: "configuration", path: profilePath("access-control.json") },
@@ -110,6 +111,8 @@ function portableUserSettingValue(key: string, value: unknown): string {
   if (key === "channel_open_sync") return normalizeChannelOpenSyncMode(value);
   if (key === "ui_font") return normalizeUiFont(value);
   if (key === "surface_material") return normalizeSurfaceMaterial(value);
+  if (key === "surface_tint") return normalizeSurfaceTint(value);
+  if (key === "surface_tint_strength") return String(normalizeSurfaceTintStrength(value));
   if (key === "seasonal_theme") return normalizeSeasonalThemeSetting(value);
   if (key === "seasonal_particles") return normalizeSeasonalParticlePlacement(value);
   if (key === "seasonal_logo") return normalizeSeasonalLogoSetting(value);
@@ -229,6 +232,8 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
           : row.key === "channel_open_sync" ? normalizeChannelOpenSyncMode(row.value)
           : row.key === "ui_font" ? normalizeUiFont(row.value)
           : row.key === "surface_material" ? normalizeSurfaceMaterial(row.value)
+          : row.key === "surface_tint" ? normalizeSurfaceTint(row.value)
+          : row.key === "surface_tint_strength" ? String(normalizeSurfaceTintStrength(row.value))
           : row.key === "seasonal_theme" ? normalizeSeasonalThemeSetting(row.value)
           : row.key === "seasonal_particles" ? normalizeSeasonalParticlePlacement(row.value)
           : row.key === "seasonal_logo" ? normalizeSeasonalLogoSetting(row.value)

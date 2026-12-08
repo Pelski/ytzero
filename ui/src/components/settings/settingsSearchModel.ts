@@ -20,6 +20,7 @@ const CATALOG: CatalogEntry[] = [
   { view: "display", label: "uiLanguage" },
   { view: "display", label: "uiFontLabel", description: "uiFontHint" },
   { view: "display", label: "surfaceMaterialLabel", description: "surfaceMaterialHint" },
+  { view: "display", label: "surfaceTintLabel", description: "surfaceTintHint" },
   { view: "display", label: "seasonalThemeLabel", description: "seasonalThemeHint" },
   { view: "display", label: "watchedStyleLabel", description: "watchedStyleHint" },
   { view: "display:feed", label: "hideLiveFromFeed", description: "hideLiveFromFeedHint" },

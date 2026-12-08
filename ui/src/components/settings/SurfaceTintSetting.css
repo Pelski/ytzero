@@ -1,0 +1,3 @@
+.surface-tint-strength { align-items: center; display: flex; gap: 12px; width: 220px; }
+.surface-tint-strength .ui-slider { flex: 1; min-width: 0; }
+.surface-tint-strength output { color: var(--text-2); font-size: 12.5px; font-variant-numeric: tabular-nums; min-width: 34px; text-align: right; }

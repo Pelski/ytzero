@@ -24,6 +24,8 @@ import { useDocumentTitle } from "../useDocumentTitle";
 import { applyUiFont } from "../uiFonts";
 import { applySurfaceMaterial, type SurfaceMaterial } from "../surfaceMaterial";
 import { normalizeSurfaceMaterial } from "../../../shared/surfaceMaterial";
+import { normalizeSurfaceTint, normalizeSurfaceTintStrength } from "../../../shared/surfaceTint";
+import { applySurfaceTint } from "../surfaceTint";
 import {
   normalizeSeasonalLogoSetting, normalizeSeasonalParticlePlacement, normalizeSeasonalThemeHidden, normalizeSeasonalThemeSchedule, normalizeSeasonalThemeSetting,
   type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSchedule, type SeasonalThemeSetting,
@@ -203,6 +205,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [watchedStyle, setWatchedStyle] = useState<WatchedStyle>("dimmed");
   const [uiFont, setUiFont] = useState("");
   const [surfaceMaterial, setSurfaceMaterial] = useState<SurfaceMaterial>("default");
+  const [surfaceTint, setSurfaceTint] = useState("");
+  const [surfaceTintStrength, setSurfaceTintStrength] = useState(12);
   const [seasonalTheme, setSeasonalTheme] = useState<SeasonalThemeSetting>("auto");
   const [seasonalParticles, setSeasonalParticles] = useState<SeasonalParticlePlacement>("background");
   const [seasonalLogo, setSeasonalLogo] = useState(true);
@@ -495,6 +499,9 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setWatchedStyle(parseWatchedStyle(r.settings.watched_style));
       setUiFont(r.settings.ui_font ?? "");
       setSurfaceMaterial(normalizeSurfaceMaterial(r.settings.surface_material));
+      setSurfaceTint(normalizeSurfaceTint(r.settings.surface_tint));
+      setSurfaceTintStrength(normalizeSurfaceTintStrength(r.settings.surface_tint_strength));
+      applySurfaceTint(r.settings.surface_tint, r.settings.surface_tint_strength);
       setSeasonalTheme(normalizeSeasonalThemeSetting(r.settings.seasonal_theme));
       setSeasonalParticles(normalizeSeasonalParticlePlacement(r.settings.seasonal_particles));
       setSeasonalLogo(normalizeSeasonalLogoSetting(r.settings.seasonal_logo) === "1");
@@ -871,6 +878,21 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
         showToast(error instanceof Error ? error.message : t("error"));
       },
     });
+  };
+
+  /** The page previews the tint as it changes; writes are debounced so dragging the picker or slider saves once. */
+  const changeSurfaceTint = (patch: { color?: string; strength?: number }) => {
+    const color = patch.color ?? surfaceTint;
+    const strength = patch.strength ?? surfaceTintStrength;
+    setSurfaceTint(color);
+    setSurfaceTintStrength(strength);
+    applySurfaceTint(color, strength);
+    const options = {
+      onSaved: () => showToast(t("displaySettingsSaved")),
+      onError: (error: unknown) => { load(); showToast(error instanceof Error ? error.message : t("error")); },
+    };
+    if (patch.color !== undefined) scheduleSettingWrite("surface_tint", { surface_tint: color }, options);
+    if (patch.strength !== undefined) scheduleSettingWrite("surface_tint_strength", { surface_tint_strength: String(strength) }, options);
   };
 
   const changeSeasonal = async (patch: { theme?: SeasonalThemeSetting; particles?: SeasonalParticlePlacement; logo?: boolean; hidden?: SeasonalTheme[]; schedule?: SeasonalThemeSchedule }) => {
@@ -1364,6 +1386,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeYoutubeTitleLanguage,
     changeUiFont,
     changeSurfaceMaterial,
+    changeSurfaceTint,
     changeSeasonal,
     changeWatchedStyle,
     changelog,
@@ -1569,6 +1592,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     watchedStyle,
     uiFont,
     surfaceMaterial,
+    surfaceTint,
+    surfaceTintStrength,
     seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden, seasonalSchedule,
     videoCardActions, changeVideoCardActions,
     videoCardActionConfig, changeVideoCardActionConfig,

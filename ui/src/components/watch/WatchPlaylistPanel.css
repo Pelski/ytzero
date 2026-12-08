@@ -14,7 +14,7 @@
   gap: 8px;
   padding: 12px 14px;
   border-bottom: 1px solid var(--card-edge, var(--surface-2));
-  background: var(--card-bg);
+  background: var(--card-base);
 }
 .watch-playlist-title { font-size: 14px; font-weight: 700; }
 .watch-playlist-count { flex-shrink: 0; color: var(--text-2); font-size: 12px; }

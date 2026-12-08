@@ -390,6 +390,18 @@ contains no token, digest, signing key or label.
   rebuildable cache, never exported or restored. Schemas 1–20 remain readable:
   replace uses `default` when the key is absent, and merge retains the target's
   value.
+  `surface_tint` and `surface_tint_strength` are portable per-profile
+  presentation configuration in `profile.settings` schema v22: an optional light
+  colour wash over cards and panels (never the page), independent of the
+  material. `surface_tint` is empty (off, the default) or a six-digit hex colour,
+  stored lowercase; `surface_tint_strength` is an integer percentage from 2 to 40
+  (default 12). Restore lowercases a valid colour and turns anything else off,
+  clamps an out-of-range integer into 2–40 and restores an unreadable strength as
+  12. The browser keeps a copy of the applied tint in `localStorage`
+  (`surfaceTint`) only to paint it before settings load; that copy is a
+  rebuildable cache, never exported or restored. Schemas 1–21 remain readable:
+  replace uses `""` and 12 when the keys are absent, and merge retains the
+  target's values.
   `seasonal_theme` is portable per-profile presentation configuration in
   `profile.settings` schema v20: the seasonal decoration chosen under
   Display → Appearance. Values: `auto` (the default; the theme whose date window

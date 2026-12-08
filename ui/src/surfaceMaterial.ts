@@ -33,8 +33,3 @@ export function applyStoredSurfaceMaterial() {
   try { stored = localStorage.getItem(SURFACE_MATERIAL_STORAGE_KEY); } catch { /* storage unavailable */ }
   applySurfaceMaterial(stored);
 }
-
-/** Colour that tints the ambient glow behind glass materials. */
-export function applyAmbientColor(color: string) {
-  document.documentElement.style.setProperty("--app-icon-color", color);
-}

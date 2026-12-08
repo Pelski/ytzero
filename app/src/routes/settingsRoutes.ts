@@ -16,6 +16,7 @@ import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "..
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { parseUiFontSetting } from "../../../shared/uiFont";
 import { isSurfaceMaterial } from "../../../shared/surfaceMaterial";
+import { parseSurfaceTint, parseSurfaceTintStrength } from "../../../shared/surfaceTint";
 import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, parseSeasonalThemeSchedule, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
@@ -292,6 +293,12 @@ api.put("/settings", async (c) => {
   if ("surface_material" in body && !isSurfaceMaterial(body.surface_material)) {
     return c.json({ error: "invalid surface material" }, 400);
   }
+  if ("surface_tint" in body && parseSurfaceTint(body.surface_tint) === null) {
+    return c.json({ error: "invalid surface tint" }, 400);
+  }
+  if ("surface_tint_strength" in body && parseSurfaceTintStrength(body.surface_tint_strength) === null) {
+    return c.json({ error: "invalid surface tint strength" }, 400);
+  }
   for (const key of Object.keys(SETTING_DEFAULTS)) {
     if (key === "child_lock_pin_hash" || key === "child_lock_enabled") continue;
     if (!(key in body)) continue;
@@ -309,6 +316,10 @@ api.put("/settings", async (c) => {
               ? normalizeWatchCommentsMode(body[key])
               : key === "ui_font"
                 ? parseUiFontSetting(body[key])!
+                : key === "surface_tint"
+                  ? parseSurfaceTint(body[key])!
+                  : key === "surface_tint_strength"
+                    ? parseSurfaceTintStrength(body[key])!
                 : key === "seasonal_theme_hidden"
                   ? serializeSeasonalThemeHidden(body[key])
                   : key === "seasonal_theme_schedule"

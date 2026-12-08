@@ -309,6 +309,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   ui_font: "",
   // Card material (default, crystal, frost, dew, silk, smoke, ember, nacre, onyx, brushed). Per-profile display preference.
   surface_material: "default",
+  // Light colour wash on cards: "" (off) or #rrggbb, and its strength in percent (2-40). Per-profile display preference.
+  surface_tint: "",
+  surface_tint_strength: "12",
   // Seasonal theme: "auto" (the theme whose date window is today), "off", or a fixed theme. Per-profile display preference.
   seasonal_theme: "auto",
   seasonal_particles: "background", // screen | background | topbar | off

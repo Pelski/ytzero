@@ -3,17 +3,22 @@
  *
  *   --card-fill      background layers of a card (an image list; `none` for the flat default)
  *   --card-base      what the fill sits on: the flat surface colour, or transparent for glass
- *   --card-bg        derived: the fill over its base, for `background`
+ *   --card-bg        derived: tint over fill over base, for `background`. Cards nested in a card use --card-base so tints never stack.
  *   --card-edge      colour of the card's 1px edge (borders use it with their own fallback)
  *   --card-gloss     extra inset highlights and glows
  *   --card-shadow    derived: edge ring + gloss, for `box-shadow`
  *   --card-backdrop  backdrop-filter of a card
- *   --card-inset  tiles and rows nested on a card
+ *   --card-inset     tiles and rows nested on a card
  *   --card-row       derived: resting rows inside a panel (hover uses --card-inset)
  *   --card-overlay-bg  derived: dialogs, popovers and menus (a denser base so text stays legible over any page)
- *   --card-fade      scroll and clamp fades that must match the card
+ *   --card-fade-base what scroll and clamp fades blend into; --card-fade is that plus the tint
+ *   --card-tint      derived: a light diagonal colour wash from the profile's card tint (`none` when off)
  *   --card-panel-bg  panels that are see-through in the default look (the playlist panel's body)
  *   --card-clamp-mask  fades the cut-off end of a collapsed description where a colour fade cannot match glass
+ *
+ * The tint is independent of the material. It is switched on by `data-surface-tint` on <html>, with
+ * `--surface-tint` (a colour already darkened to keep text readable) and `--surface-tint-strength` set by
+ * the app. Dialogs, popovers and menus stay untinted: they are dense surfaces that must read over anything.
  *
  * The default material is the absence of `data-surface-material` and resolves to
  * the application's flat surfaces. The attribute selectors (not :root) let the
@@ -26,7 +31,8 @@
   --card-backdrop: none;
   --card-inset: var(--surface-2);
   --overlay-base: var(--surface-2);
-  --card-fade: var(--surface);
+  --card-fade-base: var(--surface);
+  --card-tint: none;
   --card-panel-bg: transparent;
   --card-clamp-mask: none;
 }
@@ -34,15 +40,22 @@
   --card-base: transparent;
   --card-inset: rgb(255 255 255 / 6%);
   --overlay-base: rgb(24 24 26 / 88%);
-  --card-fade: transparent;
+  --card-fade-base: transparent;
   --card-panel-bg: var(--card-bg);
   --card-clamp-mask: linear-gradient(#000 calc(100% - 56px), transparent);
 }
 :where(:root, [data-surface-material]) {
-  --card-bg: var(--card-fill), var(--card-base);
+  --card-bg: var(--card-tint), var(--card-fill), var(--card-base);
+  --card-fade: var(--card-fade-base);
   --card-overlay-bg: var(--card-fill), var(--overlay-base);
   --card-shadow: inset 0 0 0 1px var(--card-edge, transparent), var(--card-gloss);
   --card-row: color-mix(in srgb, var(--card-inset) 62%, transparent);
+}
+
+/* The wash: strongest at the top left, easing to 45% of that at the bottom right. */
+:root[data-surface-tint] {
+  --card-tint: linear-gradient(135deg, color-mix(in srgb, var(--surface-tint) var(--surface-tint-strength), transparent), color-mix(in srgb, var(--surface-tint) calc(var(--surface-tint-strength) * .45), transparent));
+  --card-fade: color-mix(in srgb, var(--surface-tint) calc(var(--surface-tint-strength) * .7), var(--card-fade-base));
 }
 
 /* Clear glass: barely tinted, a hairline edge and a lit top rim. */
@@ -108,31 +121,14 @@
   --card-gloss: inset 0 1px 0 rgb(255 255 255 / 20%), inset 0 -1px 0 rgb(0 0 0 / 35%);
   --card-backdrop: none;
   --card-inset: rgb(0 0 0 / 22%);
-  --card-fade: #2c2e31;
+  --card-fade-base: #2c2e31;
   --card-clamp-mask: none;
-}
-
-/* Glass needs something to refract: one static, fixed layer of soft colour fields drawn
- * from the app icon colour, behind the page content and behind the seasonal particles. */
-:root[data-surface-material]:not([data-surface-material="brushed"]) body::before {
-  --ambient: var(--app-icon-color, #0a5fff);
-  background:
-    radial-gradient(52vmax 42vmax at 6% 4%, color-mix(in srgb, var(--ambient) 22%, transparent), transparent 70%),
-    radial-gradient(46vmax 40vmax at 96% 24%, color-mix(in srgb, color-mix(in srgb, var(--ambient) 50%, #a34bff) 20%, transparent), transparent 70%),
-    radial-gradient(60vmax 40vmax at 30% 104%, color-mix(in srgb, color-mix(in srgb, var(--ambient) 45%, #12c2a0) 16%, transparent), transparent 72%);
-  content: "";
-  inset: 0;
-  pointer-events: none;
-  position: fixed;
-  z-index: -1;
 }
 
 /* Without transparency or without backdrop-filter the same material becomes an opaque tint. */
 @media (prefers-reduced-transparency: reduce) {
   [data-surface-material]:not([data-surface-material="default"]) { --card-base: var(--surface); --overlay-base: var(--surface-2); --card-backdrop: none; }
-  :root[data-surface-material] body::before { display: none; }
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   [data-surface-material]:not([data-surface-material="default"]) { --card-base: var(--surface); --overlay-base: var(--surface-2); --card-backdrop: none; }
-  :root[data-surface-material] body::before { display: none; }
 }

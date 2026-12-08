@@ -15,6 +15,7 @@ import { Button, ColorPicker, Divider, Inline, Input, InputGroup, MultiSelectMen
 import { ATMOSPHERE_THEMES, EVENT_THEMES, SEASONAL_PARTICLE_PLACEMENTS, SEASONAL_THEME_SETTINGS, SEASONAL_THEMES, type SeasonalParticlePlacement, type SeasonalTheme, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
 import type { I18nKey } from "../../i18n";
 import { SurfaceMaterialSetting } from "./SurfaceMaterialSetting";
+import { SurfaceTintSetting } from "./SurfaceTintSetting";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
@@ -69,6 +70,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeYoutubeTitleLanguage,
     changeUiFont,
     changeSurfaceMaterial,
+    changeSurfaceTint,
     changeSeasonal,
     changeWatchCommentsMode,
     changeWatchCommentsLimit,
@@ -151,6 +153,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchedStyle,
     uiFont,
     surfaceMaterial,
+    surfaceTint,
+    surfaceTintStrength,
     seasonalTheme, seasonalParticles, seasonalLogo, seasonalHidden, seasonalSchedule,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
@@ -241,6 +245,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
           <UiFontSetting value={uiFont} onChange={changeUiFont} />
 
           <SurfaceMaterialSetting value={surfaceMaterial} onChange={changeSurfaceMaterial} />
+
+          <SurfaceTintSetting color={surfaceTint} strength={surfaceTintStrength} fallbackColor={appIconColor} onChange={changeSurfaceTint} />
 
           <SettingRow label={t("seasonalThemeLabel")} description={t("seasonalThemeHint")}>
             <SelectMenu

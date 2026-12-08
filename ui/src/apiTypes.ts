@@ -316,6 +316,8 @@ export interface AppSettings {
   watched_style: string;
   ui_font: string;
   surface_material: string;
+  surface_tint: string;
+  surface_tint_strength: string;
   seasonal_theme: string;
   seasonal_particles: string;
   seasonal_logo: string;

@@ -84,6 +84,8 @@ async function asLegacyProfileSettingsArchive(bytes: Uint8Array): Promise<Uint8A
     const document = JSON.parse(decoder.decode(entries.get(section.path)!));
     delete document.settings.ui_font;
     delete document.settings.surface_material;
+    delete document.settings.surface_tint;
+    delete document.settings.surface_tint_strength;
     delete document.settings.seasonal_theme;
     delete document.settings.seasonal_particles;
     delete document.settings.seasonal_logo;
@@ -574,6 +576,8 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_open_sync", "recent");
     setUserSetting(1, "ui_font", "Noto Sans JP");
     setUserSetting(1, "surface_material", "nacre");
+    setUserSetting(1, "surface_tint", "#3EA6FF");
+    setUserSetting(1, "surface_tint_strength", "27");
     setUserSetting(1, "seasonal_theme", "halloween");
     setUserSetting(1, "seasonal_particles", "topbar");
     setUserSetting(1, "seasonal_logo", "0");
@@ -610,7 +614,7 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(21);
+    expect(profileSettingsSection.schemaVersion).toBe(22);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
@@ -620,6 +624,8 @@ describe("portable backup classification and restore", () => {
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.ui_font).toBe("Noto Sans JP");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.surface_material).toBe("nacre");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.surface_tint).toBe("#3ea6ff");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.surface_tint_strength).toBe("27");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_theme).toBe("halloween");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_particles).toBe("topbar");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.seasonal_logo).toBe("0");
@@ -668,6 +674,8 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_open_sync", "off");
     setUserSetting(1, "ui_font", "");
     setUserSetting(1, "surface_material", "default");
+    setUserSetting(1, "surface_tint", "");
+    setUserSetting(1, "surface_tint_strength", "12");
     setUserSetting(1, "seasonal_theme", "off");
     setUserSetting(1, "seasonal_particles", "off");
     setUserSetting(1, "seasonal_logo", "1");
@@ -728,6 +736,8 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "channel_open_sync")).toBe("recent");
     expect(getUserSetting(1, "ui_font")).toBe("Noto Sans JP");
     expect(getUserSetting(1, "surface_material")).toBe("nacre");
+    expect(getUserSetting(1, "surface_tint")).toBe("#3ea6ff");
+    expect(getUserSetting(1, "surface_tint_strength")).toBe("27");
     expect(getUserSetting(1, "seasonal_theme")).toBe("halloween");
     expect(getUserSetting(1, "seasonal_particles")).toBe("topbar");
     expect(getUserSetting(1, "seasonal_logo")).toBe("0");
@@ -795,6 +805,8 @@ describe("portable backup classification and restore", () => {
     const legacySettingsZip = await asLegacyProfileSettingsArchive(zip);
     setUserSetting(1, "ui_font", "Inter");
     setUserSetting(1, "surface_material", "onyx");
+    setUserSetting(1, "surface_tint", "#ff0000");
+    setUserSetting(1, "surface_tint_strength", "33");
     setUserSetting(1, "seasonal_theme", "valentines");
     setUserSetting(1, "seasonal_particles", "topbar");
     setUserSetting(1, "seasonal_logo", "0");
@@ -806,6 +818,8 @@ describe("portable backup classification and restore", () => {
       await backup.commitPortableRestore(1, legacyAnalysis.sessionId, legacyPlan.planRevision);
       expect(getUserSetting(1, "ui_font")).toBe(strategy === "merge" ? "Inter" : SETTING_DEFAULTS.ui_font);
       expect(getUserSetting(1, "surface_material")).toBe(strategy === "merge" ? "onyx" : "default");
+      expect(getUserSetting(1, "surface_tint")).toBe(strategy === "merge" ? "#ff0000" : "");
+      expect(getUserSetting(1, "surface_tint_strength")).toBe(strategy === "merge" ? "33" : "12");
       expect(getUserSetting(1, "seasonal_theme")).toBe(strategy === "merge" ? "valentines" : SETTING_DEFAULTS.seasonal_theme);
       expect(getUserSetting(1, "seasonal_particles")).toBe(strategy === "merge" ? "topbar" : SETTING_DEFAULTS.seasonal_particles);
       expect(getUserSetting(1, "seasonal_logo")).toBe(strategy === "merge" ? "0" : SETTING_DEFAULTS.seasonal_logo);
