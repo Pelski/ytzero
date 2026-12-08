@@ -19,9 +19,9 @@ describe("viewing-over-time bars", () => {
   });
 
   test("bar height is playback per day, so it compares with the daily average", () => {
-    const bars = trendBars(days(98, (index) => (index >= 91 ? 700 : 0)));
+    const bars = trendBars(days(98, (index) => (index === 97 ? 700 : 0)));
     expect(bars[bars.length - 1].perDay).toBe(100);
     expect(bars[bars.length - 1].seconds).toBe(700);
-    expect(bars.reduce((total, bar) => total + bar.seconds, 0)).toBe(4_900);
+    expect(bars.reduce((total, bar) => total + bar.seconds, 0)).toBe(700);
   });
 });
