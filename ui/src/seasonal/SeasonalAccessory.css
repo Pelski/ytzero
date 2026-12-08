@@ -1,0 +1,14 @@
+/* Sits on the top-left corner of the logo mark and scales with it. */
+.logo-mark .seasonal-accessory {
+  fill: none;
+  height: 62%;
+  left: -22%;
+  pointer-events: none;
+  position: absolute;
+  top: -34%;
+  transform: rotate(-16deg);
+  width: 62%;
+  z-index: 1;
+}
+.logo-mark .seasonal-accessory--christmas { height: 74%; left: -24%; top: -46%; width: 74%; }
+.logo-mark .seasonal-accessory--valentines { height: 48%; left: auto; right: -20%; top: -22%; transform: rotate(14deg); width: 48%; }

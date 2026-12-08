@@ -307,6 +307,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   watched_style: "dimmed",
   // Interface font family name; empty keeps the built-in stack. Per-profile display preference.
   ui_font: "",
+  // Seasonal theme: "auto" (the theme whose date window is today), "off", or a fixed theme. Per-profile display preference.
+  seasonal_theme: "auto",
   sidebar_nav: "",
   sponsorblock_enabled: "0",
   sponsorblock_categories: '["sponsor"]',

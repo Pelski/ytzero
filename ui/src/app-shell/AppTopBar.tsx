@@ -6,6 +6,7 @@ import { emit, subscribe } from "../events";
 import ProfileMenu from "../components/ProfileMenu";
 import AppSearchBox from "../components/AppSearchBox";
 import { useI18n } from "../i18n";
+import { SeasonalLogoAccessory } from "../seasonal/SeasonalEffects";
 import { toggleSidebar } from "./sidebarVisibility";
 import SessionPlayQueueMenu from "./SessionPlayQueueMenu";
 
@@ -133,6 +134,7 @@ export default function AppTopBar({
         <span className={`logo-mark${incognito ? " logo-mark--incognito" : ""}`} style={incognito ? undefined : { background: appIconColor }}>
           <span className="topbar-logo-default-icon">{incognito ? <SpyLogo /> : <Play fill="currentColor" />}</span>
           <RefreshCw className="topbar-logo-refresh-icon" aria-hidden="true" />
+          {!incognito && <SeasonalLogoAccessory />}
         </span>
         <span className="logo-text">{appName}</span>
       </Link>

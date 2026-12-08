@@ -12,6 +12,8 @@ import { VIDEO_CARD_ACTIONS_MODES, type VideoCardActionsMode } from "../../video
 import { useSettingsPageController } from "../../pages/useSettingsPageController";
 import Popconfirm from "../Popconfirm";
 import { Button, ColorPicker, Divider, Inline, Input, InputGroup, SelectMenu, SettingRow, SettingRowSkeleton, SettingsSection, Slider, Switch, Text } from "../ui";
+import { SEASONAL_THEME_SETTINGS, type SeasonalThemeSetting } from "../../../../shared/seasonalTheme";
+import type { I18nKey } from "../../i18n";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
@@ -35,6 +37,15 @@ const FEED_MAX_AGE_UNITS: Exclude<FeedMaxAgeUnit, "off">[] = ["days", "weeks", "
 const FEED_MAX_AGE_VALUES = Array.from({ length: 30 }, (_, index) => String(index + 1));
 
 type SettingsController = ReturnType<typeof useSettingsPageController>;
+const SEASONAL_THEME_LABELS: Record<SeasonalThemeSetting, I18nKey> = {
+  auto: "seasonalThemeAuto", off: "seasonalThemeOff",
+  christmas: "seasonalThemeChristmas", newyear: "seasonalThemeNewYear", valentines: "seasonalThemeValentines", halloween: "seasonalThemeHalloween",
+  easter: "seasonalThemeEaster", stpatricks: "seasonalThemeStPatricks", aprilfools: "seasonalThemeAprilFools", earthday: "seasonalThemeEarthDay",
+  starwars: "seasonalThemeStarWars", pride: "seasonalThemePride", childrensday: "seasonalThemeChildrensDay", party: "seasonalThemeParty",
+  winter: "seasonalThemeWinter", spring: "seasonalThemeSpring", summer: "seasonalThemeSummer", autumn: "seasonalThemeAutumn",
+  rain: "seasonalThemeRain", space: "seasonalThemeSpace", ocean: "seasonalThemeOcean", retro: "seasonalThemeRetro",
+};
+
 export function SettingsDisplayView({ controller, showToast }: { controller: SettingsController; showToast: (message: string) => void }) {
   const {
     appIconColor,
@@ -51,6 +62,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
+    changeSeasonalTheme,
     changeWatchCommentsMode,
     changeWatchCommentsLimit,
     changeWatchedStyle,
@@ -131,6 +143,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     watchShowRelated,
     watchedStyle,
     uiFont,
+    seasonalTheme,
     videoCardActions, videoCardActionConfig,
     youtubeTitleLanguage,
   } = controller;
@@ -211,6 +224,21 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
           </SettingRow>
 
           <UiFontSetting value={uiFont} onChange={changeUiFont} />
+
+          <SettingRow label={t("seasonalThemeLabel")} description={t("seasonalThemeHint")}>
+            <SelectMenu
+              label={t("seasonalThemeLabel")}
+              value={seasonalTheme}
+              searchable
+              searchPlaceholder={t("seasonalThemeSearch")}
+              emptyLabel={t("seasonalThemeNoMatches")}
+              options={SEASONAL_THEME_SETTINGS.map((value) => ({
+                value, label: t(SEASONAL_THEME_LABELS[value]), searchText: t(SEASONAL_THEME_LABELS[value]),
+                separatorBefore: value === "christmas" || value === "winter",
+              }))}
+              onChange={changeSeasonalTheme}
+            />
+          </SettingRow>
 
           <div className="watched-style-setting">
             <div>

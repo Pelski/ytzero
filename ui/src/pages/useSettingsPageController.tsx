@@ -22,6 +22,8 @@ import { emit } from "../events";
 import { formatAgeUnit, formatVideoCount, LANGUAGES, languageName, useI18n, type I18nKey, type Language } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { applyUiFont } from "../uiFonts";
+import { normalizeSeasonalThemeSetting, type SeasonalThemeSetting } from "../../../shared/seasonalTheme";
+import { setSeasonalThemeSetting } from "../seasonalTheme";
 import { applyWatchedStyle, parseWatchedStyle, WATCHED_STYLES, type WatchedStyle } from "../watchedStyle";
 import { applyVideoCardActionsMode, parseVideoCardActionsMode, type VideoCardActionsMode } from "../videoCardActions";
 import { applyVideoCardActionConfig, parseVideoCardActionConfig, serializeVideoCardActionConfig, type VideoCardActionConfig } from "../videoCardActionConfig";
@@ -195,6 +197,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [membersOnlyVisibility, setMembersOnlyVisibility] = useState<MembersOnlyVisibility>("everywhere");
   const [watchedStyle, setWatchedStyle] = useState<WatchedStyle>("dimmed");
   const [uiFont, setUiFont] = useState("");
+  const [seasonalTheme, setSeasonalTheme] = useState<SeasonalThemeSetting>("auto");
   const [videoCardActions, setVideoCardActions] = useState<VideoCardActionsMode>("hover");
   const [videoCardActionConfig, setVideoCardActionConfig] = useState<VideoCardActionConfig>(() => parseVideoCardActionConfig(null));
   const [videoCardSize, setVideoCardSize] = useState(248);
@@ -481,6 +484,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       );
       setWatchedStyle(parseWatchedStyle(r.settings.watched_style));
       setUiFont(r.settings.ui_font ?? "");
+      setSeasonalTheme(normalizeSeasonalThemeSetting(r.settings.seasonal_theme));
       setVideoCardActions(parseVideoCardActionsMode(r.settings.video_card_actions)); setVideoCardActionConfig(parseVideoCardActionConfig(r.settings.video_card_action_buttons));
       setVideoCardSize(parseVideoCardSize(r.settings.grid_size));
       const raw = r.settings.sidebar_nav;
@@ -836,6 +840,20 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     } catch (error) {
       setUiFont(previous);
       applyUiFont(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
+  };
+
+  const changeSeasonalTheme = async (next: SeasonalThemeSetting) => {
+    const previous = seasonalTheme;
+    setSeasonalTheme(next);
+    setSeasonalThemeSetting(next);
+    try {
+      await api.updateSettings({ seasonal_theme: next });
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setSeasonalTheme(previous);
+      setSeasonalThemeSetting(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1303,6 +1321,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeUiFont,
+    changeSeasonalTheme,
     changeWatchedStyle,
     changelog,
     changelogRemoteError,
@@ -1506,6 +1525,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     watchShowRelated,
     watchedStyle,
     uiFont,
+    seasonalTheme,
     videoCardActions, changeVideoCardActions,
     videoCardActionConfig, changeVideoCardActionConfig,
     youtubeTitleLanguage,

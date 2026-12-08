@@ -23,7 +23,15 @@
 
 .watch-layout.theater .watch-player-stage--together {
   gap: 0;
-  background: #000;
+}
+/* Theater: the room chat is attached to the player's right side and the pair stays
+   centred, like the live chat beside a stream. */
+@media (min-width: 1101px) {
+  .watch-layout.theater .watch-player-stage--together {
+    --watch-together-width: clamp(300px, 24vw, 380px);
+    grid-template-columns: min(calc(100% - var(--watch-together-width)), var(--watch-theater-max-player-width)) var(--watch-together-width);
+    justify-content: center;
+  }
 }
 body.cinema .watch-layout.together .watch-player-stage--together .watch-together-panel {
   --watch-together-theater-glass: color-mix(in srgb, var(--surface) 76%, transparent);

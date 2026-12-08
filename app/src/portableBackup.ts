@@ -32,6 +32,7 @@ import { normalizeFeedBuilderConfig, type FeedBuilderConfig } from "../../shared
 import { isDownloadQuality, type DownloadQuality } from "./downloadSettings";
 import { normalizeWatchCommentsLimit, normalizeWatchCommentsMode } from "../../shared/watchComments";
 import { normalizeUiFont } from "../../shared/uiFont";
+import { normalizeSeasonalThemeSetting } from "../../shared/seasonalTheme";
 import { normalizeChannelOpenSyncMode } from "../../shared/channelSyncModes";
 export const BACKUP_FORMAT = "ytzero.portable-backup"; export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_TTL_MS = 30 * 60_000;
@@ -59,7 +60,7 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "instance.channels", schemaVersion: 4, scope: "instance", sensitivity: "normal", dependencies: [], category: "organization", path: () => "instance/channels.jsonl" },
   { id: "profiles.index", schemaVersion: 1, scope: "instance", sensitivity: "normal", dependencies: [], category: "profiles", path: () => "profiles/index.json" },
   { id: "profile.avatar", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "profiles", optional: true, path: (uuid = "") => `assets/avatars/${uuid}` },
-  { id: "profile.settings", schemaVersion: 17, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
+  { id: "profile.settings", schemaVersion: 18, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
   { id: "profile.feed-builder", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "profile.subscriptions", "profile.followed-playlists", "profile.tags", "profile.playlists"], category: "configuration", path: profilePath("feed-builder.json") },
   { id: "profile.notification-preferences", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("notification-preferences.jsonl") },
   { id: "profile.access-control", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "instance.access-control"], category: "configuration", path: profilePath("access-control.json") },
@@ -107,6 +108,7 @@ function portableUserSettingValue(key: string, value: unknown): string {
   if (key === "watch_comments_limit") return String(normalizeWatchCommentsLimit(value));
   if (key === "channel_open_sync") return normalizeChannelOpenSyncMode(value);
   if (key === "ui_font") return normalizeUiFont(value);
+  if (key === "seasonal_theme") return normalizeSeasonalThemeSetting(value);
   return String(value);
 }
 export interface BackupManifestSection {
@@ -219,7 +221,8 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
       for (const row of await database.prepare("SELECT key, value FROM user_settings WHERE user_id=?").all(uid) as any[]) {
         if (USER_SETTING_KEYS.includes(row.key)) settings[row.key] = row.key === "watch_show_comments" ? normalizeWatchCommentsMode(row.value)
           : row.key === "channel_open_sync" ? normalizeChannelOpenSyncMode(row.value)
-          : row.key === "ui_font" ? normalizeUiFont(row.value) : row.value;
+          : row.key === "ui_font" ? normalizeUiFont(row.value)
+          : row.key === "seasonal_theme" ? normalizeSeasonalThemeSetting(row.value) : row.value;
       }
       const plugins: Record<string, unknown> = {};
       for (const adapter of PLUGIN_BACKUP_ADAPTERS.filter((item) => item.scope === "profile")) plugins[adapter.id] = { schemaVersion: adapter.schemaVersion, payload: await adapter.export(uid) };

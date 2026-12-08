@@ -25,6 +25,7 @@ import { resolveShortcutBindings } from "../keyboardShortcuts";
 import { useI18n } from "../i18n";
 import { normalizeChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 import { createWatchRoutePreview } from "../pages/watchRuntime";
+import { SeasonalBackdrop } from "../seasonal/SeasonalEffects";
 import "../AppShell.css";
 
 export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
@@ -111,6 +112,7 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
               </div>
             </main>
           </div>
+          <SeasonalBackdrop />
           {toast && <Toast message={toast.message} variant={toast.variant} />}
           {preferences.appSettings && preferences.appSettings.child_watching_monitor_enabled !== "0" && <ChildNowWatching />}
           {profile.childStatus?.locked && <ChildLockScreen status={profile.childStatus} />}

@@ -380,6 +380,20 @@ contains no token, digest, signing key or label.
   load; that copy is a rebuildable cache, never exported or restored. Schemas
   1–16 remain readable: replace uses the default when the key is absent, and
   merge retains the target's value.
+  `seasonal_theme` is portable per-profile presentation configuration in
+  `profile.settings` schema v18: the seasonal decoration chosen under
+  Display → Appearance. Values: `auto` (the default; the theme whose date window
+  contains today in the instance time zone), `off`, or a fixed theme shown on
+  any day — events `christmas`, `newyear`, `valentines`, `halloween`, `easter`,
+  `stpatricks`, `aprilfools`, `earthday`, `starwars`, `pride`, `childrensday`,
+  `party`, and atmospheres `winter`, `spring`, `summer`, `autumn`, `rain`,
+  `space`, `ocean`, `retro`. Automatic windows: Christmas 24–30 Dec, New Year
+  31 Dec–1 Jan, Valentine's 13–14 Feb, St. Patrick's 17 Mar, April Fools' 1 Apr,
+  Earth Day 22 Apr, Star Wars Day 4 May, Children's Day 1 Jun, Halloween 25–31
+  Oct, and Easter Saturday–Monday (computed per year). Fixed windows never
+  overlap; when Easter coincides with one of them the fixed date wins. Restore
+  normalizes any other value to `auto`. Schemas 1–17 remain readable: replace
+  uses the default when the key is absent, and merge retains the target's value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

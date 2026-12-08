@@ -15,6 +15,7 @@ import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
 import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { parseUiFontSetting } from "../../../shared/uiFont";
+import { isSeasonalThemeSetting } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -268,6 +269,9 @@ api.put("/settings", async (c) => {
   }
   if ("channel_open_sync" in body && !isChannelOpenSyncMode(body.channel_open_sync)) {
     return c.json({ error: "invalid channel open sync mode" }, 400);
+  }
+  if ("seasonal_theme" in body && !isSeasonalThemeSetting(body.seasonal_theme)) {
+    return c.json({ error: "invalid seasonal theme" }, 400);
   }
   if ("ui_font" in body && parseUiFontSetting(body.ui_font) === null) {
     return c.json({ error: "invalid interface font" }, 400);

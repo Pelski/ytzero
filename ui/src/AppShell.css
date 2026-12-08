@@ -109,6 +109,7 @@ body.sidebar-hidden .sidebar { width: 0; padding: 0; }
   place-items: center;
   color: #fff;
   flex-shrink: 0;
+  position: relative;
   transition: box-shadow 220ms ease;
 }
 .logo-mark svg { width: 16px; height: 16px; fill: #fff; }
