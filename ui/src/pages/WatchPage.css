@@ -823,6 +823,8 @@ body.cinema .content:has(.watch-layout.theater) {
 .watch-layout.theater {
   grid-template-columns: 1fr;
   max-width: none;
+  /* Player width in theater; overlays beside the player align to it. Resolves against the stage width. */
+  --watch-theater-player-width: min(100%, calc((100dvh - var(--topbar-h) - 98px) * 16 / 9));
 }
 /* Player wrap: flex so player centres on wide screens */
 .watch-layout.theater .cinema-player-wrap {
@@ -836,11 +838,11 @@ body.cinema .content:has(.watch-layout.theater) {
 .watch-layout.theater .watch-player {
   border-radius: 0;
   aspect-ratio: 16 / 9;
-  width: min(100%, calc((100dvh - var(--topbar-h) - 98px) * 16 / 9));
+  width: var(--watch-theater-player-width);
 }
 .watch-layout.theater .watch-player-shell {
   border-radius: 0;
-  width: min(100%, calc((100dvh - var(--topbar-h) - 98px) * 16 / 9));
+  width: var(--watch-theater-player-width);
 }
 @media (max-width: 900px) {
   .watch-layout.theater .watch-player--audio {

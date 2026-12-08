@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronsLeft, ChevronUp, ExternalLink, PanelRightClose } from "lucide-react";
+import { ChevronDown, ChevronsRight, ChevronUp, ExternalLink, PanelRightClose } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { markYouTubeUrl } from "../../youtubeUrl";
 import { ButtonAnchor, IconButton } from "../ui";
@@ -37,9 +37,9 @@ export default function WatchLiveChat({ videoId, liveStatus, placement }: { vide
   if (collapsed) return <div className={`${className} watch-live-chat--collapsed`}>
     {placement === "side"
       ? <button type="button" className="watch-live-chat__reopen" aria-label={t("liveChatShow")} title={t("liveChatShow")} onClick={() => changeCollapsed(false)}>
-        <ChevronsLeft aria-hidden="true" />
+        <ChevronsRight aria-hidden="true" />
         <span>{t("watchLiveChat")}</span>
-        <ChevronsLeft aria-hidden="true" />
+        <ChevronsRight aria-hidden="true" />
       </button>
       : <div className="watch-live-chat__bar">
         <h2>{t("watchLiveChat")}</h2>
