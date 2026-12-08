@@ -244,6 +244,8 @@ export const ja: Locale = {
     "insightsVsPrevious": "前期比",
     "insightsDailyTrend": "時間をかけて見る",
     "insightsDailyTrendHint": "当日の実際の再生時間。",
+    "insightsWeeklyTrendHint": "1日あたりの平均再生時間（週ごと）。",
+    "insightsWeekTooltip": "{range}：1日平均 {average}・合計 {total}",
     "insightsRegular": "ビデオ",
     "insightsRhythm": "リズムを見る",
     "insightsRhythmHint": "最も頻繁に見ると、時間と曜日によって行われます。",

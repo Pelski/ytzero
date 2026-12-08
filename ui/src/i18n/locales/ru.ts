@@ -244,6 +244,8 @@ export const ru: Locale = {
     "insightsVsPrevious": "к предыдущему периоду",
     "insightsDailyTrend": "Динамика просмотров",
     "insightsDailyTrendHint": "Фактическое время воспроизведения по дням.",
+    "insightsWeeklyTrendHint": "Среднее время воспроизведения в день, по неделям.",
+    "insightsWeekTooltip": "{range}: в среднем {average} в день · всего {total}",
     "insightsRegular": "Видео",
     "insightsRhythm": "Ритм просмотров",
     "insightsRhythmHint": "В какие часы и дни недели вы смотрите чаще всего.",

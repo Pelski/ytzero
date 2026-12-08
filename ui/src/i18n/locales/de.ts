@@ -157,6 +157,8 @@ export const de: Locale = {
     insightsVsPrevious: "zum vorherigen Zeitraum",
     insightsDailyTrend: "Wiedergabe im Zeitverlauf",
     insightsDailyTrendHint: "Tatsächliche Wiedergabezeit pro Tag.",
+    insightsWeeklyTrendHint: "Durchschnittliche Wiedergabezeit pro Tag, nach Wochen gruppiert.",
+    insightsWeekTooltip: "{range}: durchschnittlich {average} pro Tag · insgesamt {total}",
     insightsRegular: "Videos",
     insightsRhythm: "Wiedergaberhythmus",
     insightsRhythmHint: "Zu welchen Stunden und Wochentagen am meisten geschaut wird.",

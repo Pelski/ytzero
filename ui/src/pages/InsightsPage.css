@@ -41,7 +41,9 @@
 .insights-daily-bars { position: relative; z-index: 1; width: 100%; height: 100%; display: flex; align-items: stretch; gap: clamp(1px, .35vw, 5px); }
 .insights-average-line { position: absolute; z-index: 2; left: 0; right: 0; height: 0; border-top: 1px dashed rgba(169,152,255,.85); pointer-events: none; }
 .insights-chart-y-axis { position: absolute; z-index: 2; top: 10px; bottom: 27px; left: 0; width: 40px; display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; color: var(--text-2); font-size: 11px; line-height: 1; font-variant-numeric: tabular-nums; pointer-events: none; }
-.insights-daily-column { position: relative; z-index: 1; flex: 1; display: flex; align-items: flex-end; min-width: 1px; }
+.insights-daily-column { position: relative; z-index: 1; flex: 1; display: flex; align-items: flex-end; min-width: 0; }
+/* 61–90 daily columns: fixed gaps would outgrow the card, so bars sit closer. Longer periods are grouped into weeks. */
+.insights-daily-bars--tight { gap: 1px; }
 .insights-daily-column > span { width: 100%; min-height: 0; border-radius: 4px 4px 2px 2px; background: linear-gradient(180deg, var(--insights-purple), rgba(124,92,255,.4)); }
 .insights-daily-column:hover > span { filter: brightness(1.25); }
 .insights-daily-column em { position: absolute; bottom: -25px; color: var(--text-2); font-size: 12px; font-style: normal; white-space: nowrap; }

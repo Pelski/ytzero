@@ -244,6 +244,8 @@ export const ptBR: Locale = {
     "insightsVsPrevious": "versus período anterior",
     "insightsDailyTrend": "Visualização ao longo do tempo",
     "insightsDailyTrendHint": "Tempo de reprodução real para cada dia.",
+    "insightsWeeklyTrendHint": "Reprodução média por dia, agrupada por semana.",
+    "insightsWeekTooltip": "{range}: {average} por dia em média · {total} no total",
     "insightsRegular": "Vídeos",
     "insightsRhythm": "Visualizando ritmo",
     "insightsRhythmHint": "Quando se vê mais frequentemente acontece, por hora e dia da semana.",

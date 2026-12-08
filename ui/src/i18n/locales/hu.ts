@@ -158,6 +158,8 @@ export const hu: Locale = {
     insightsVsPrevious: "az előző időszakhoz képest",
     insightsDailyTrend: "Nézési idő az időszak során",
     insightsDailyTrendHint: "Az egyes napok tényleges lejátszási ideje.",
+    insightsWeeklyTrendHint: "Átlagos napi lejátszási idő, hetek szerint csoportosítva.",
+    insightsWeekTooltip: "{range}: átlagosan napi {average} · összesen {total}",
     insightsRegular: "Videók",
     insightsRhythm: "Nézési ritmus",
     insightsRhythmHint: "Mikor fordul elő leggyakrabban a megtekintés, óránként és napok szerint.",

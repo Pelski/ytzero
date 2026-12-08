@@ -157,6 +157,8 @@ export const en = {
     insightsVsPrevious: "vs previous period",
     insightsDailyTrend: "Viewing over time",
     insightsDailyTrendHint: "Actual playback time for each day.",
+    insightsWeeklyTrendHint: "Average playback per day, grouped by week.",
+    insightsWeekTooltip: "{range}: {average} a day on average · {total} in total",
     insightsRegular: "Videos",
     insightsRhythm: "Viewing rhythm",
     insightsRhythmHint: "When viewing most often happens, by hour and weekday.",

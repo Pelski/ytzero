@@ -248,6 +248,8 @@ export const es: Locale = {
     insightsVsPrevious: "frente al periodo anterior",
     insightsDailyTrend: "Visualización a lo largo del tiempo",
     insightsDailyTrendHint: "Tiempo real de reproducción de cada día.",
+    insightsWeeklyTrendHint: "Reproducción media por día, agrupada por semanas.",
+    insightsWeekTooltip: "{range}: {average} al día de media · {total} en total",
     insightsRegular: "Vídeos",
     insightsRhythm: "Ritmo de visualización",
     insightsRhythmHint: "Cuándo se suele ver contenido, por hora y día de la semana.",

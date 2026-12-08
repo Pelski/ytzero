@@ -157,6 +157,8 @@ export const pl: Locale = {
     insightsVsPrevious: "względem poprzedniego okresu",
     insightsDailyTrend: "Oglądanie w czasie",
     insightsDailyTrendHint: "Rzeczywisty czas odtwarzania każdego dnia.",
+    insightsWeeklyTrendHint: "Średni czas odtwarzania dziennie, pogrupowany tygodniami.",
+    insightsWeekTooltip: "{range}: średnio {average} dziennie · łącznie {total}",
     insightsRegular: "Filmy",
     insightsRhythm: "Rytm oglądania",
     insightsRhythmHint: "W jakich godzinach i dniach oglądacie najczęściej.",

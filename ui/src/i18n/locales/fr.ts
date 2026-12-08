@@ -244,6 +244,8 @@ export const fr: Locale = {
     "insightsVsPrevious": "par rapport à la période précédente",
     "insightsDailyTrend": "Visionnage au fil du temps",
     "insightsDailyTrendHint": "Temps de lecture réel pour chaque jour.",
+    "insightsWeeklyTrendHint": "Lecture moyenne par jour, regroupée par semaine.",
+    "insightsWeekTooltip": "{range} : {average} par jour en moyenne · {total} au total",
     "insightsRegular": "Vidéos",
     "insightsRhythm": "Rythme de visionnage",
     "insightsRhythmHint": "Heures et jours où vous regardez le plus.",

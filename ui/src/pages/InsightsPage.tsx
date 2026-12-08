@@ -10,6 +10,7 @@ import { EmptyState, SelectMenu } from "../components/ui";
 import EmptyArt from "../components/illustrations/EmptyArt";
 import { formatCalendarDay } from "../dateTime";
 import { DelayedSkeleton } from "../components/LoadingState";
+import { trendBars } from "../insightsTrend";
 
 const RANGES = [7, 30, 90, 365];
 
@@ -214,7 +215,9 @@ export default function InsightsPage({ shortsEnabled }: { shortsEnabled: boolean
     : <EmptyState art={<EmptyArt scene="noInsights" />} title={t("insightsNoData")} description={t("insightsNoDataHint")} />;
 
   const { summary, subscriptions, planning } = data;
-  const maxDay = Math.max(...data.daily.map((item) => item.seconds), 1);
+  const bars = trendBars(data.daily);
+  const weekly = bars.some((bar) => bar.days > 1);
+  const maxDay = Math.max(...bars.map((bar) => bar.perDay), 1);
   const maxHeat = Math.max(...data.heatmap.flatMap((day) => day.hours.map((hour) => hour.seconds)), 1);
   const maxChannel = Math.max(data.channels[0]?.seconds ?? 0, 1);
   const maxTag = Math.max(data.tags[0]?.seconds ?? 0, 1);
@@ -285,14 +288,21 @@ export default function InsightsPage({ shortsEnabled }: { shortsEnabled: boolean
 
         <section className="insights-grid insights-grid-top">
           <article className="insights-card insights-trend-card">
-            <div className="insights-card-head"><div><h2>{t("insightsDailyTrend")}</h2><p>{t("insightsDailyTrendHint")}</p></div><strong>{t("insightsAverageLine", { time: formatDuration(summary.daily_average_seconds, locale) })}</strong></div>
+            <div className="insights-card-head"><div><h2>{t("insightsDailyTrend")}</h2><p>{t(weekly ? "insightsWeeklyTrendHint" : "insightsDailyTrendHint")}</p></div><strong>{t("insightsAverageLine", { time: formatDuration(summary.daily_average_seconds, locale) })}</strong></div>
             <div className="insights-daily-chart">
               <TimeAxis max={maxDay} locale={locale} />
-              <div className="insights-daily-bars">
+              <div className={`insights-daily-bars${bars.length > 60 ? " insights-daily-bars--tight" : ""}`}>
                 <i className="insights-average-line" style={{ bottom: `${averageLine}%` }} aria-hidden="true" />
-                {data.daily.map((item, index) => <div className="insights-daily-column" key={item.day} title={`${formatDay(item.day)}: ${formatDuration(item.seconds, locale)}`}>
-                  <span style={{ height: `${Math.max(item.seconds / maxDay * 100, item.seconds ? 4 : 0)}%` }} />
-                  {(index === 0 || index === data.daily.length - 1) && <em>{formatDay(item.day)}</em>}
+                {bars.map((bar, index) => <div
+                  className="insights-daily-column"
+                  key={bar.from}
+                  title={bar.days > 1
+                    ? t("insightsWeekTooltip", { range: `${formatDay(bar.from)} – ${formatDay(bar.to)}`, average: formatDuration(bar.perDay, locale), total: formatDuration(bar.seconds, locale) })
+                    : `${formatDay(bar.from)}: ${formatDuration(bar.seconds, locale)}`}
+                >
+                  <span style={{ height: `${Math.max(bar.perDay / maxDay * 100, bar.seconds ? 4 : 0)}%` }} />
+                  {index === 0 && <em>{formatDay(bar.from)}</em>}
+                  {index === bars.length - 1 && <em>{formatDay(bar.to)}</em>}
                 </div>)}
               </div>
             </div>
