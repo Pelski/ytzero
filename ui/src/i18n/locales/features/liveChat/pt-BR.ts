@@ -11,4 +11,6 @@ export const liveChatPtBr: Record<keyof typeof liveChatEn, string> = {
   liveChatModerator: "Moderador",
   liveChatVerified: "Verificado",
   liveChatMember: "Membro",
+  liveChatHide: "Ocultar o chat",
+  liveChatShow: "Mostrar o chat",
 };

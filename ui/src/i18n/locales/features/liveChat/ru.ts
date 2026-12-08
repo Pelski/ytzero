@@ -11,4 +11,6 @@ export const liveChatRu: Record<keyof typeof liveChatEn, string> = {
   liveChatModerator: "Модератор",
   liveChatVerified: "Подтверждённый",
   liveChatMember: "Участник",
+  liveChatHide: "Скрыть чат",
+  liveChatShow: "Показать чат",
 };

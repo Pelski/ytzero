@@ -9,4 +9,6 @@ export const liveChatEn = {
   liveChatModerator: "Moderator",
   liveChatVerified: "Verified",
   liveChatMember: "Member",
+  liveChatHide: "Hide chat",
+  liveChatShow: "Show chat",
 };

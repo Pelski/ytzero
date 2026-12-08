@@ -60,7 +60,8 @@ import WatchVideoDescription from "../components/watch/WatchVideoDescription";
 import WatchPlaylistPanel from "../components/watch/WatchPlaylistPanel";
 import WatchPlayerModeToggle from "../components/watch/WatchPlayerModeToggle";
 import WatchRestrictedPlayer from "../components/watch/WatchRestrictedPlayer";
-import WatchLiveChat from "../components/watch/WatchLiveChat";
+import WatchLiveChat, { type WatchLiveChatPlacement } from "../components/watch/WatchLiveChat";
+import { useMediaQuery } from "../useMediaQuery";
 import { colonDurationToSeconds, formatWatchTime } from "./watchRuntime";
 import { resolveWatchAudioSources } from "./watchAudioMode";
 import { useWatchPageController } from "./useWatchPageController";
@@ -102,6 +103,8 @@ export default function WatchPage() {
     observer.observe(wrap, { childList: true, subtree: true });
     return () => observer.disconnect();
   }, [activeVideoId, focusAudioActive, focusPlayerKind, focusPlayerWrapRef, playerReady]);
+  // Matches WatchPage.css: at this width the side column drops below the main one.
+  const singleColumn = useMediaQuery("(max-width: 1280px)");
   if (!controller) return null;
   const {
     activePlaylistItemRef,
@@ -245,6 +248,10 @@ export default function WatchPage() {
   const pendingVideoInfo = videoInfo ?? routePreview;
 
   const { errorText: watchTogetherError, transportLockLabel: watchTogetherTransportLockLabel } = getWatchTogetherLabels(watchTogether, t);
+  const liveChatShown = video != null && video.local_source !== 1 && !isChildProfile;
+  // Single column: right under the player. Theater on a wide screen: a column beside the
+  // player. Watch together already holds those spots, so with a room the chat stays aside.
+  const liveChatPlacement: WatchLiveChatPlacement = watchTogether.room ? "aside" : singleColumn ? "below" : cinemaMode ? "side" : "aside";
   return (
     <div className={`watch-layout${cinemaMode ? " theater" : ""}${watchTogether.room ? " together" : ""}`}>
       <div>
@@ -486,6 +493,7 @@ export default function WatchPage() {
           </div>
           </div>
           <WatchTogetherPanelSlot controller={watchTogether} errorText={watchTogetherError} />
+          {liveChatShown && liveChatPlacement !== "aside" && <WatchLiveChat key={liveChatPlacement} videoId={video.video_id} liveStatus={video.live_status} placement={liveChatPlacement} />}
         </div>
         <WatchTogetherJoinStatus controller={watchTogether} errorText={watchTogetherError} roomId={watchTogetherRoomId} />
         {playerKind === "youtube" && !audioActive && youtubeError === 153 && (
@@ -966,7 +974,7 @@ export default function WatchPage() {
         )}
       </div>
       <aside>
-        {video && video.local_source !== 1 && !isChildProfile && <WatchLiveChat videoId={video.video_id} liveStatus={video.live_status} />}
+        {liveChatShown && liveChatPlacement === "aside" && <WatchLiveChat key="aside" videoId={video.video_id} liveStatus={video.live_status} placement="aside" />}
         {playlistId && playlistVideos.length > 0 && (
           <WatchPlaylistPanel
             activeItemRef={activePlaylistItemRef}

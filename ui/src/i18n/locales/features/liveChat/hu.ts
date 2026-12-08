@@ -11,4 +11,6 @@ export const liveChatHu: Record<keyof typeof liveChatEn, string> = {
   liveChatModerator: "Moderátor",
   liveChatVerified: "Hitelesített",
   liveChatMember: "Tag",
+  liveChatHide: "Chat elrejtése",
+  liveChatShow: "Chat megjelenítése",
 };

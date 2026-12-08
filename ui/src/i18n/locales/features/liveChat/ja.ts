@@ -11,4 +11,6 @@ export const liveChatJa: Record<keyof typeof liveChatEn, string> = {
   liveChatModerator: "モデレーター",
   liveChatVerified: "認証済み",
   liveChatMember: "メンバー",
+  liveChatHide: "チャットを非表示",
+  liveChatShow: "チャットを表示",
 };
