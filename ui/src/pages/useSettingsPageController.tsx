@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertTriangle, ArchiveRestore, ArrowRight, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Download, ExternalLink, Eye, EyeOff, FileText, Filter, FolderUp, GripVertical, Info, ListMinus, LoaderCircle, ListMusic, Pencil, Play, Plug, Plus, RefreshCw, RotateCcw, ShieldCheck, Sparkles, Trash2, Tv, UserMinus, UserPlus, UsersRound, Wrench, X, Zap } from "lucide-react";
 import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppVersion, type AuthMethod, type Channel, type ChannelManualStatus, type ChildLockStatus, type FilterRule, type FollowedPlaylist, type MembersOnlyVisibility, type PluginManifest, type PluginSettingsResponse, type Profile, type ProfilePermissionArea, type ProfilePermissions, type Rule, type ShortsFeedMode, type Tag, type UpdateCheck, type UserPlaylist, type UserPlaylistRule, type Video, SB_CATEGORIES } from "../api";
 import { parseCustomPlaybackSpeeds } from "../../../shared/playbackSpeeds";
-import { normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
+import { DEFAULT_WATCH_COMMENTS_LIMIT, normalizeWatchCommentsLimit, normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
 import { normalizeChannelOpenSyncMode, type ChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 import { normalizeScheduledProgressPlacement, type ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 import AuthSettings from "../components/AuthSettings";
@@ -178,6 +178,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [hideLiveFromFeed, setHideLiveFromFeed] = useState(false);
   const [watchShowRelated, setWatchShowRelated] = useState(true);
   const [watchCommentsMode, setWatchCommentsMode] = useState<WatchCommentsMode>("disabled");
+  const [watchCommentsLimit, setWatchCommentsLimit] = useState(DEFAULT_WATCH_COMMENTS_LIMIT);
   const [channelPostsTab, setChannelPostsTab] = useState(false);
   const [channelOpenSync, setChannelOpenSync] = useState<ChannelOpenSyncMode>("off");
   const [feedMaxAgeValue, setFeedMaxAgeValue] = useState("6");
@@ -457,6 +458,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setHideLiveFromFeed(r.settings.hide_live_from_feed === "1");
       setWatchShowRelated(r.settings.watch_show_related !== "0");
       setWatchCommentsMode(normalizeWatchCommentsMode(r.settings.watch_show_comments));
+      setWatchCommentsLimit(normalizeWatchCommentsLimit(r.settings.watch_comments_limit));
       setChannelPostsTab(r.settings.channel_posts_tab === "1");
       setChannelOpenSync(normalizeChannelOpenSyncMode(r.settings.channel_open_sync));
       setFeedMaxAgeValue(r.settings.feed_max_age_value || "6");
@@ -694,6 +696,18 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       showToast(t("displaySettingsSaved"));
     } catch (error) {
       setWatchCommentsMode(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
+  };
+
+  const changeWatchCommentsLimit = async (next: number) => {
+    const previous = watchCommentsLimit;
+    setWatchCommentsLimit(next);
+    try {
+      await api.updateSettings({ watch_comments_limit: String(next) });
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setWatchCommentsLimit(previous);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1451,6 +1465,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeShortsFeedMode,
     toggleTopChannels,
     changeWatchCommentsMode,
+    changeWatchCommentsLimit,
     toggleWatchRelated,
     unlockPin,
     unlockSettings,
@@ -1461,6 +1476,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     updatePluginSetting,
     updatingChannelId,
     watchCommentsMode,
+    watchCommentsLimit,
     watchShowRelated,
     watchedStyle,
     videoCardActions, changeVideoCardActions,

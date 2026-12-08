@@ -1,7 +1,9 @@
 import type { Context, Hono } from "hono";
 import { childLocalOnly } from "../childTime";
+import { getUserSetting } from "../db";
 import { tubeArchivistComments } from "../tubeArchivist";
 import { fetchVideoComments, validYouTubeVideoId, VideoCommentsError } from "../youtubeComments";
+import { normalizeWatchCommentsLimit } from "../../../shared/watchComments";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
@@ -16,8 +18,11 @@ export function registerVideoCommentRoutes(api: Api, currentUserId: (context: Ap
     try {
       const archived = await tubeArchivistComments(videoId);
       if (archived) return c.json(archived);
-      if (childLocalOnly(currentUserId(c))) return c.json({ error: "restricted" }, 403);
-      return c.json(await fetchVideoComments(currentUserId(c), videoId, sort, c.req.query("refresh") === "1"));
+      const uid = currentUserId(c);
+      if (childLocalOnly(uid)) return c.json({ error: "restricted" }, 403);
+      // "Load more" asks for a larger limit; the first load uses the profile's setting.
+      const limit = normalizeWatchCommentsLimit(c.req.query("limit") ?? getUserSetting(uid, "watch_comments_limit"));
+      return c.json(await fetchVideoComments(uid, videoId, sort, limit, c.req.query("refresh") === "1"));
     } catch (error) {
       const failure = error instanceof VideoCommentsError
         ? error

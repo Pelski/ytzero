@@ -312,8 +312,9 @@ export const api = {
   live: () => http<{ videos: Video[] }>("/live"),
   channelLive: (id: string) => http<{ videos: Video[] }>(`/channels/${id}/live`),
   video: (id: string) => sharedGet<{ video: Video; related: Video[] }>(`video:${id}`, `/videos/${id}`),
-  videoComments: (id: string, sort: VideoCommentSort = "top", refresh = false) =>
-    http<VideoCommentsResponse>(`/videos/${id}/comments?sort=${sort}${refresh ? "&refresh=1" : ""}`),
+  /** `limit` overrides the profile's comment count; "Load more" asks for a larger one. */
+  videoComments: (id: string, sort: VideoCommentSort = "top", refresh = false, limit?: number) =>
+    http<VideoCommentsResponse>(`/videos/${id}/comments?sort=${sort}${refresh ? "&refresh=1" : ""}${limit ? `&limit=${limit}` : ""}`),
   watchlist: () => sharedGet<{ videos: Video[] }>("watchlist", "/watchlist"),
   archive: (page = 0) => http<{ videos: Video[] }>(`/archive?page=${page}`),
   history: (page = 0) => http<{ videos: Video[]; page: number; has_more: boolean }>(`/history?page=${page}`),

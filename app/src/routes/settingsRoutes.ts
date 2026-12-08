@@ -13,7 +13,7 @@ import { isLanguage, normalizePlayerLanguageSetting } from "../../../shared/uiLa
 import { removeRoleFromExternalMappings } from "../externalRoleMappings";
 import { normalizeYouTubeTitleLanguage } from "../youtubeRequestLanguage";
 import { normalizePlaybackSpeed, normalizePlaybackSpeedOptionsSetting } from "../../../shared/playbackSpeeds";
-import { isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
+import { isWatchCommentsLimitSetting, isWatchCommentsSetting, normalizeWatchCommentsMode } from "../../../shared/watchComments";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -261,6 +261,9 @@ api.put("/settings", async (c) => {
   }
   if ("watch_show_comments" in body && !isWatchCommentsSetting(body.watch_show_comments)) {
     return c.json({ error: "invalid watch comments mode" }, 400);
+  }
+  if ("watch_comments_limit" in body && !isWatchCommentsLimitSetting(body.watch_comments_limit)) {
+    return c.json({ error: "invalid watch comments limit" }, 400);
   }
   if ("channel_open_sync" in body && !isChannelOpenSyncMode(body.channel_open_sync)) {
     return c.json({ error: "invalid channel open sync mode" }, 400);

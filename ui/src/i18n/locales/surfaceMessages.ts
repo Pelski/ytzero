@@ -4,6 +4,7 @@ import { publicSharingMessages } from "./publicSharing";
 import { localChannelMessages } from "./localChannels";
 import { feedDayDividerMessages } from "./feedDayDividers";
 import { scheduledProgressMessages } from "./scheduledProgress";
+import { commentsLimitMessages } from "./commentsLimit";
 const en = {
   "Maximum duration": "Maximum duration",
   "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.": "0 means no duration limit. Longer videos are not downloaded automatically but stay in your feed.",
@@ -2750,13 +2751,13 @@ const hu = {
 } satisfies Record<keyof typeof en, string>;
 
 export const surfaceMessages = {
-  en: { ...en, ...publicSharingMessages.en, ...localChannelMessages.en, ...feedDayDividerMessages.en, ...scheduledProgressMessages.en },
-  pl: { ...pl, ...publicSharingMessages.pl, ...localChannelMessages.pl, ...feedDayDividerMessages.pl, ...scheduledProgressMessages.pl },
-  de: { ...de, ...publicSharingMessages.de, ...localChannelMessages.de, ...feedDayDividerMessages.de, ...scheduledProgressMessages.de },
-  fr: { ...fr, ...publicSharingMessages.fr, ...localChannelMessages.fr, ...feedDayDividerMessages.fr, ...scheduledProgressMessages.fr },
-  es: { ...es, ...publicSharingMessages.es, ...localChannelMessages.es, ...feedDayDividerMessages.es, ...scheduledProgressMessages.es },
-  "pt-BR": { ...ptBR, ...publicSharingMessages["pt-BR"], ...localChannelMessages["pt-BR"], ...feedDayDividerMessages["pt-BR"], ...scheduledProgressMessages["pt-BR"] },
-  ru: { ...ru, ...publicSharingMessages.ru, ...localChannelMessages.ru, ...feedDayDividerMessages.ru, ...scheduledProgressMessages.ru },
-  ja: { ...ja, ...publicSharingMessages.ja, ...localChannelMessages.ja, ...feedDayDividerMessages.ja, ...scheduledProgressMessages.ja },
-  hu: { ...hu, ...publicSharingMessages.hu, ...localChannelMessages.hu, ...feedDayDividerMessages.hu, ...scheduledProgressMessages.hu },
+  en: { ...en, ...publicSharingMessages.en, ...localChannelMessages.en, ...feedDayDividerMessages.en, ...scheduledProgressMessages.en, ...commentsLimitMessages.en },
+  pl: { ...pl, ...publicSharingMessages.pl, ...localChannelMessages.pl, ...feedDayDividerMessages.pl, ...scheduledProgressMessages.pl, ...commentsLimitMessages.pl },
+  de: { ...de, ...publicSharingMessages.de, ...localChannelMessages.de, ...feedDayDividerMessages.de, ...scheduledProgressMessages.de, ...commentsLimitMessages.de },
+  fr: { ...fr, ...publicSharingMessages.fr, ...localChannelMessages.fr, ...feedDayDividerMessages.fr, ...scheduledProgressMessages.fr, ...commentsLimitMessages.fr },
+  es: { ...es, ...publicSharingMessages.es, ...localChannelMessages.es, ...feedDayDividerMessages.es, ...scheduledProgressMessages.es, ...commentsLimitMessages.es },
+  "pt-BR": { ...ptBR, ...publicSharingMessages["pt-BR"], ...localChannelMessages["pt-BR"], ...feedDayDividerMessages["pt-BR"], ...scheduledProgressMessages["pt-BR"], ...commentsLimitMessages["pt-BR"] },
+  ru: { ...ru, ...publicSharingMessages.ru, ...localChannelMessages.ru, ...feedDayDividerMessages.ru, ...scheduledProgressMessages.ru, ...commentsLimitMessages.ru },
+  ja: { ...ja, ...publicSharingMessages.ja, ...localChannelMessages.ja, ...feedDayDividerMessages.ja, ...scheduledProgressMessages.ja, ...commentsLimitMessages.ja },
+  hu: { ...hu, ...publicSharingMessages.hu, ...localChannelMessages.hu, ...feedDayDividerMessages.hu, ...scheduledProgressMessages.hu, ...commentsLimitMessages.hu },
 } as const;

@@ -50,7 +50,7 @@ export const SETTING_PERMISSION_AREAS: Readonly<Record<string, ProfilePermission
   player_screenshot_filename: "playback", auto_fullscreen_landscape: "playback",
   video_card_actions: "playback", video_card_preview: "playback",
   video_card_action_buttons: "playback", video_card_swipe_devices: "playback",
-  watch_show_related: "playback", watch_show_comments: "playback",
+  watch_show_related: "playback", watch_show_comments: "playback", watch_comments_limit: "playback",
   sponsorblock_enabled: "playback", sponsorblock_categories: "playback",
   dearrow_titles_enabled: "playback", dearrow_thumbnails_enabled: "playback",
   feed_autoplay_enabled: "playback", feed_autoplay_behavior: "playback",

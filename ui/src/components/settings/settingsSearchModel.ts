@@ -27,6 +27,7 @@ const CATALOG: CatalogEntry[] = [
   { view: "display:feed", label: "scheduledProgressPlacement", description: "scheduledProgressPlacementHint" },
   { view: "display:feed", label: "membersOnlyVisibility", description: "membersOnlyVisibilityHint" },
   { view: "display:feed", label: "channelOpenSync", description: "channelOpenSyncHint" },
+  { view: "display:playback", label: "watchCommentsLimit", description: "watchCommentsLimitHint" },
   { view: "display:playback", label: "watchShowRelated", description: "watchShowRelatedHint" },
   { view: "display:playback", label: "watchShowComments", description: "watchShowCommentsHint" },
   { view: "display:playback", label: "feedAutoplay", description: "feedAutoplayHint" },

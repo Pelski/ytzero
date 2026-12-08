@@ -348,6 +348,13 @@ archive with no such capability restores with public sharing denied.
   (Continue watching only) or `both`. Restore normalizes an unknown value to
   `scheduled`. Schemas 1–14 remain readable: replace uses the `scheduled`
   default when the key is absent, and merge retains the target's existing value.
+  `watch_comments_limit` is portable per-profile playback configuration in
+  `profile.settings` schema v16: how many comments, replies included, the first
+  load on a watch page fetches (50, 100, 200, 500 or 1000; default 100). "Load
+  more" refetches with a larger limit for that page only and stores nothing.
+  Restore normalizes an invalid value to 100. Schemas 1–15 remain readable:
+  replace uses the default when the key is absent, and merge retains the
+  target's existing value.
   `channel_open_sync` is portable per-profile configuration for what opening a
   channel page does on its own: `off` (the historical passive behaviour),
   `recent` (a quick pass over the channel's latest uploads), or `full` (the same

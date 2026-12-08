@@ -295,6 +295,8 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Comments are fetched on demand through yt-dlp. The per-profile mode can
   // hide them, load on scroll, or start loading when the watch page opens.
   watch_show_comments: "disabled",
+  // Comments fetched on the first load, replies included; "Load more" asks for more.
+  watch_comments_limit: "100",
   // Opt-in channel Posts UI; fetched payloads are transient and never persisted.
   channel_posts_tab: "0",
   // What opening a channel page does on its own: nothing, a quick pass over the

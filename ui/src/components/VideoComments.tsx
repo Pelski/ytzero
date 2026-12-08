@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { ChevronDown, Heart, MessageCircle, MessageCircleOff, Pin, RefreshCw, ThumbsUp } from "lucide-react";
+import { ChevronDown, Heart, LoaderCircle, MessageCircle, MessageCircleOff, Pin, RefreshCw, ThumbsUp } from "lucide-react";
 import { api, ApiError, type VideoComment, type VideoCommentSort } from "../api";
 import { parseCommentText } from "../commentTimestamps";
 import { compactNumber, formatTimeAgo, useI18n } from "../i18n";
@@ -8,7 +8,7 @@ import { markYouTubeUrl } from "../youtubeUrl";
 import { buildVideoCommentThreads, type VideoCommentThread } from "../videoCommentThreads";
 import { Alert, Button, EmptyState, IconButton, SectionHeader, SelectMenu } from "./ui";
 import "./VideoComments.css";
-import type { WatchCommentsMode } from "../../../shared/watchComments";
+import { nextWatchCommentsLimit, type WatchCommentsMode } from "../../../shared/watchComments";
 
 const COMMENT_PAGE_SIZE = 20;
 const SORT_EXIT_MS = 140;
@@ -153,6 +153,10 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
   const [refreshing, setRefreshing] = useState(false);
   const [visibleThreadCount, setVisibleThreadCount] = useState(COMMENT_PAGE_SIZE);
   const [scrollUnlockProgress, setScrollUnlockProgress] = useState<number | null>(null);
+  // The limit the shown comments were fetched with, and whether YouTube may have more.
+  const [loadedLimit, setLoadedLimit] = useState<number | null>(null);
+  const [hasMore, setHasMore] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
   const threads = buildVideoCommentThreads(comments, loadedSort);
   const visibleThreads = threads.slice(0, visibleThreadCount);
 
@@ -167,7 +171,9 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
     }
     else setStatus("loading");
     setError(null);
-    const request = api.videoComments(videoId, requestedSort, refresh);
+    setLoadingMore(false);
+    // A refresh keeps an enlarged list; a new sort starts again from the profile's limit.
+    const request = api.videoComments(videoId, requestedSort, refresh, refresh && requestedSort === loadedSort ? loadedLimit ?? undefined : undefined);
     void request.catch(() => {});
     try {
       if (animateSort) {
@@ -182,6 +188,8 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
       setVisibleThreadCount(COMMENT_PAGE_SIZE);
       setComments(result.comments);
       setLoadedSort(requestedSort);
+      setLoadedLimit(result.limit);
+      setHasMore(result.hasMore);
       if (animateSort) {
         // Keep the replacement data behind the loading state for a paint. The
         // rows mount only afterwards, so their own reveal animation starts on
@@ -200,7 +208,27 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
     } finally {
       if (requestVersion.current === version) setRefreshing(false);
     }
-  }, [comments.length, sort, status, videoId]);
+  }, [comments.length, loadedLimit, loadedSort, sort, status, videoId]);
+
+  const loadMore = async () => {
+    if (loadedLimit === null || loadingMore) return;
+    const version = ++requestVersion.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const result = await api.videoComments(videoId, loadedSort, false, nextWatchCommentsLimit(loadedLimit));
+      if (requestVersion.current !== version) return;
+      setComments(result.comments);
+      setLoadedLimit(result.limit);
+      setHasMore(result.hasMore);
+      setVisibleThreadCount((count) => count + COMMENT_PAGE_SIZE);
+    } catch (failure) {
+      if (requestVersion.current !== version) return;
+      setError({ code: failure instanceof ApiError ? failure.code ?? "unavailable" : "unavailable" });
+    } finally {
+      if (requestVersion.current === version) setLoadingMore(false);
+    }
+  };
 
   useEffect(() => {
     requestVersion.current += 1;
@@ -213,6 +241,9 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
     setStatus("idle");
     setVisibleThreadCount(COMMENT_PAGE_SIZE);
     setScrollUnlockProgress(null);
+    setLoadedLimit(null);
+    setHasMore(false);
+    setLoadingMore(false);
   }, [videoId]);
 
   useEffect(() => () => {
@@ -398,9 +429,15 @@ export default function VideoComments({ videoId, creatorAvatar, cinemaMode = fal
       {status === "ready" && comments.length > 0 && (
         <>
           <div className={`video-comments__list${sortTransition === "leaving" ? " video-comments__list--leaving" : ""}`}>{visibleThreads.map((thread, index) => <CommentThreadRow key={thread.comment.id} thread={thread} creatorAvatar={creatorAvatar} onSeek={onSeek} seekDisabled={seekDisabled} revealIndex={index % COMMENT_PAGE_SIZE} />)}</div>
-          {visibleThreadCount < threads.length && (
+          {visibleThreadCount < threads.length ? (
             <div className="video-comments__load-more">
               <Button variant="secondary" onClick={() => setVisibleThreadCount((count) => count + COMMENT_PAGE_SIZE)}>{t("showMore")}</Button>
+            </div>
+          ) : hasMore && (
+            <div className="video-comments__load-more">
+              <Button variant="secondary" disabled={loadingMore} leadingIcon={loadingMore ? <LoaderCircle className="spin" /> : undefined} onClick={() => void loadMore()}>
+                {t(loadingMore ? "commentsLoadingMore" : "commentsLoadMore")}
+              </Button>
             </div>
           )}
         </>

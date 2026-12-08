@@ -1,19 +1,18 @@
 import { downloadCookiesConfigured, ytdlpCommand } from "./downloader";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt } from "./downloadStrategy";
 import { log } from "./logger";
+import { MAX_WATCH_COMMENTS_LIMIT } from "../../shared/watchComments";
 
 const COMMENTS_TTL_MS = 5 * 60_000;
 const COMMENTS_TIMEOUT_MS = 60_000;
-const MAX_COMMENTS = 1_000;
 const MAX_TEXT_LENGTH = 20_000;
 const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{6,20}$/;
 export type VideoCommentSort = "top" | "new";
 
-export function videoCommentsExtractorArgs(sort: VideoCommentSort): string {
-  return `youtube:comment_sort=${sort};max_comments=1000,all,all,all,all`;
+/** `limit` bounds the total, replies included; reply chains are followed at every depth. */
+export function videoCommentsExtractorArgs(sort: VideoCommentSort, limit: number): string {
+  return `youtube:comment_sort=${sort};max_comments=${limit},all,all,all,all`;
 }
-
-export const YOUTUBE_COMMENTS_EXTRACTOR_ARGS = videoCommentsExtractorArgs("top");
 
 export interface VideoComment {
   id: string;
@@ -51,6 +50,16 @@ export interface VideoCommentsResult {
   comments: VideoComment[];
   fetchedAt: string;
   cached: boolean;
+  /** The limit this result was fetched with. */
+  limit: number;
+  /** YouTube returned as many comments as were asked for, so a larger limit may find more. */
+  hasMore: boolean;
+}
+
+/** One extraction: the normalized comments and whether the raw response filled the limit. */
+export interface ExtractedVideoComments {
+  comments: VideoComment[];
+  hasMore: boolean;
 }
 
 export type VideoCommentsErrorCode = "comments_disabled" | "ytdlp_missing" | "rate_limited" | "login_required" | "timeout" | "unavailable";
@@ -107,7 +116,7 @@ function optionalHttpUrl(value: unknown): string | null {
 
 export function normalizeVideoComments(value: unknown): VideoComment[] {
   if (!Array.isArray(value)) return [];
-  return value.slice(0, MAX_COMMENTS).flatMap((item, index) => {
+  return value.slice(0, MAX_WATCH_COMMENTS_LIMIT).flatMap((item, index) => {
     if (!item || typeof item !== "object") return [];
     const raw = item as RawComment;
     const text = optionalString(raw.text, MAX_TEXT_LENGTH);
@@ -132,7 +141,7 @@ export function normalizeVideoComments(value: unknown): VideoComment[] {
   });
 }
 
-async function runYtdlp(userId: number, videoId: string, sort: VideoCommentSort, useCookies: boolean): Promise<VideoComment[]> {
+async function runYtdlp(userId: number, videoId: string, sort: VideoCommentSort, limit: number, useCookies: boolean): Promise<ExtractedVideoComments> {
   const args = [
     "--ignore-config",
     "--no-playlist",
@@ -140,7 +149,7 @@ async function runYtdlp(userId: number, videoId: string, sort: VideoCommentSort,
     "--write-comments",
     // Keep the payload bounded while allowing yt-dlp to follow reply chains at
     // every depth: total, parents, replies, replies/thread, depth.
-    "--extractor-args", videoCommentsExtractorArgs(sort),
+    "--extractor-args", videoCommentsExtractorArgs(sort, limit),
     "--print", "%(comments)j",
     `https://www.youtube.com/watch?v=${videoId}`,
   ];
@@ -167,24 +176,27 @@ async function runYtdlp(userId: number, videoId: string, sort: VideoCommentSort,
       if (/comments? (?:are |have been )?(?:turned off|disabled)|commenting (?:is|has been) (?:turned off|disabled)/i.test(stderr)) {
         throw classifyVideoCommentsError(stderr);
       }
-      return [];
+      return { comments: [], hasMore: false };
     }
+    let raw: unknown;
     try {
-      return normalizeVideoComments(JSON.parse(serialized));
+      raw = JSON.parse(serialized);
     } catch {
       throw new VideoCommentsError("unavailable", "yt-dlp returned an invalid comments response");
     }
+    const hasMore = Array.isArray(raw) && raw.length >= limit && limit < MAX_WATCH_COMMENTS_LIMIT;
+    return { comments: normalizeVideoComments(raw), hasMore };
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function extractVideoComments(userId: number, videoId: string, sort: VideoCommentSort): Promise<VideoComment[]> {
+async function extractVideoComments(userId: number, videoId: string, sort: VideoCommentSort, limit: number): Promise<ExtractedVideoComments> {
   let lastError: unknown;
   let anonymousRefused = false;
   for (const useCookies of downloadCookieAttempts(downloadCookiesConfigured(userId), userId)) {
     try {
-      const comments = await runYtdlp(userId, videoId, sort, useCookies);
+      const comments = await runYtdlp(userId, videoId, sort, limit, useCookies);
       recordDownloadAttempt(userId, useCookies, true, anonymousRefused);
       return comments;
     } catch (error) {
@@ -198,7 +210,7 @@ async function extractVideoComments(userId: number, videoId: string, sort: Video
 interface CacheEntry {
   expiresAt: number;
   fetchedAt: string;
-  comments: VideoComment[];
+  extracted: ExtractedVideoComments;
 }
 
 export function validYouTubeVideoId(videoId: string): boolean {
@@ -206,36 +218,33 @@ export function validYouTubeVideoId(videoId: string): boolean {
 }
 
 export function createVideoCommentsFetcher(
-  extract: (videoId: string, sort: VideoCommentSort) => Promise<VideoComment[]>,
+  extract: (videoId: string, sort: VideoCommentSort, limit: number) => Promise<ExtractedVideoComments>,
   now: () => number = Date.now,
 ) {
   const cache = new Map<string, CacheEntry>();
   const inFlight = new Map<string, Promise<CacheEntry>>();
+  const result = (entry: CacheEntry, limit: number, cached: boolean): VideoCommentsResult => ({
+    comments: entry.extracted.comments, fetchedAt: entry.fetchedAt, cached, limit, hasMore: entry.extracted.hasMore,
+  });
 
-  return async (videoId: string, sort: VideoCommentSort = "top", force = false): Promise<VideoCommentsResult> => {
+  return async (videoId: string, sort: VideoCommentSort, limit: number, force = false): Promise<VideoCommentsResult> => {
     if (!validYouTubeVideoId(videoId)) throw new Error("invalid video id");
-    const cacheKey = `${videoId}:${sort}`;
+    const cacheKey = `${videoId}:${sort}:${limit}`;
     const cached = cache.get(cacheKey);
-    if (!force && cached && cached.expiresAt > now()) {
-      return { comments: cached.comments, fetchedAt: cached.fetchedAt, cached: true };
-    }
+    if (!force && cached && cached.expiresAt > now()) return result(cached, limit, true);
 
     const existing = inFlight.get(cacheKey);
-    if (existing) {
-      const entry = await existing;
-      return { comments: entry.comments, fetchedAt: entry.fetchedAt, cached: false };
-    }
+    if (existing) return result(await existing, limit, false);
 
-    const request = extract(videoId, sort).then((comments) => {
+    const request = extract(videoId, sort, limit).then((extracted) => {
       const completedAt = now();
-      const entry = { comments, fetchedAt: new Date(completedAt).toISOString(), expiresAt: completedAt + COMMENTS_TTL_MS };
+      const entry = { extracted, fetchedAt: new Date(completedAt).toISOString(), expiresAt: completedAt + COMMENTS_TTL_MS };
       cache.set(cacheKey, entry);
       return entry;
     });
     inFlight.set(cacheKey, request);
     try {
-      const entry = await request;
-      return { comments: entry.comments, fetchedAt: entry.fetchedAt, cached: false };
+      return result(await request, limit, false);
     } finally {
       if (inFlight.get(cacheKey) === request) inFlight.delete(cacheKey);
     }
@@ -244,14 +253,14 @@ export function createVideoCommentsFetcher(
 
 const profileCommentFetchers = new Map<number, ReturnType<typeof createVideoCommentsFetcher>>();
 
-export async function fetchVideoComments(userId: number, videoId: string, sort: VideoCommentSort = "top", force = false): Promise<VideoCommentsResult> {
+export async function fetchVideoComments(userId: number, videoId: string, sort: VideoCommentSort, limit: number, force = false): Promise<VideoCommentsResult> {
   try {
     let fetcher = profileCommentFetchers.get(userId);
     if (!fetcher) {
-      fetcher = createVideoCommentsFetcher((id, order) => extractVideoComments(userId, id, order));
+      fetcher = createVideoCommentsFetcher((id, order, max) => extractVideoComments(userId, id, order, max));
       profileCommentFetchers.set(userId, fetcher);
     }
-    return await fetcher(videoId, sort, force);
+    return await fetcher(videoId, sort, limit, force);
   } catch (error) {
     log.warn("youtube.comments_failed", { videoId, error: error instanceof Error ? error.message : String(error) });
     throw error;

@@ -229,6 +229,10 @@ export interface VideoCommentsResponse {
   comments: VideoComment[];
   fetchedAt: string;
   cached: boolean;
+  /** The limit these comments were fetched with; an archived set reports its own size. */
+  limit: number;
+  /** As many comments came back as were asked for, so a larger limit may find more. */
+  hasMore: boolean;
 }
 export type VideoCommentSort = "top" | "new";
 export interface PlaylistVideo {
@@ -304,6 +308,7 @@ export interface AppSettings {
   hide_live_from_feed: string;
   watch_show_related: string;
   watch_show_comments: WatchCommentsSetting;
+  watch_comments_limit: string;
   channel_posts_tab: string;
   channel_open_sync: ChannelOpenSyncMode;
   hide_members_only_from_feed: string;

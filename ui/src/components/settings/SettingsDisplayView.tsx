@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Check, Play } from "lucide-react";
 import { SB_CATEGORIES, type ShortsFeedMode } from "../../api";
+import { WATCH_COMMENTS_LIMITS } from "../../../../shared/watchComments";
 import { emit } from "../../events";
 import { formatAgeUnit, LANGUAGES, languageName } from "../../i18n";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE } from "../../playerScreenshot";
@@ -48,6 +49,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
     changeWatchCommentsMode,
+    changeWatchCommentsLimit,
     changeWatchedStyle,
     changeVideoCardActions, changeVideoCardActionConfig, channelPostsTab,
     changeChannelOpenSync, channelOpenSync,
@@ -122,6 +124,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     toggleTopChannels, toggleChannelPostsTab,
     toggleWatchRelated,
     watchCommentsMode,
+    watchCommentsLimit,
     watchShowRelated,
     watchedStyle,
     videoCardActions, videoCardActionConfig,
@@ -367,6 +370,17 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               onChange={changeWatchCommentsMode}
             />
           </SettingRow>
+
+          {watchCommentsMode !== "disabled" && (
+            <SettingRow label={t("watchCommentsLimit")} description={t("watchCommentsLimitHint")}>
+              <SelectMenu
+                label={t("watchCommentsLimit")}
+                value={String(watchCommentsLimit)}
+                options={WATCH_COMMENTS_LIMITS.map((limit) => ({ value: String(limit), label: String(limit) }))}
+                onChange={(value) => void changeWatchCommentsLimit(Number(value))}
+              />
+            </SettingRow>
+          )}
 
           <SettingRow label={t("feedAutoplay")} description={t("feedAutoplayHint")}>
             <Switch checked={feedAutoplayEnabled} onCheckedChange={() => toggleFeedAutoplay()} />
