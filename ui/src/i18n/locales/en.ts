@@ -1,10 +1,13 @@
 import { localeFormats } from "../localeFormats";
 import { surfaceEn } from "./features/surface/en";
+import { playerMenuEn } from "./features/playerMenu/en";
 import { publicSharingEn } from "./features/publicSharing/en";
+import { invidiousEn } from "./features/invidious/en";
 import { localChannelsEn } from "./features/localChannels/en";
 import { feedDayDividersEn } from "./features/feedDayDividers/en";
 import { scheduledProgressEn } from "./features/scheduledProgress/en";
 import { commentsLimitEn } from "./features/commentsLimit/en";
+import { liveChatEn } from "./features/liveChat/en";
 import { clusterEn } from "./features/cluster/en";
 import { notificationsEn } from "./features/notifications/en";
 import { tvPairingEn } from "./features/tvPairing/en";
@@ -17,11 +20,14 @@ import { keyboardShortcutsEn } from "./features/keyboardShortcuts/en";
 export const en = {
   messages: {
     ...surfaceEn,
+    ...playerMenuEn,
     ...publicSharingEn,
+    ...invidiousEn,
     ...localChannelsEn,
     ...feedDayDividersEn,
     ...scheduledProgressEn,
     ...commentsLimitEn,
+    ...liveChatEn,
     ...clusterEn,
     ...notificationsEn,
     ...tvPairingEn,
@@ -1199,6 +1205,7 @@ export const en = {
     loginWithPasskey: "Sign in with passkey",
     loginWithSso: "Sign in with SSO",
     loginInvalid: "Invalid credentials",
+    loginThrottled: "Too many failed attempts. Try again later.",
     loginProxyMissing: "No authentication header received. Check your reverse proxy configuration.",
     loginError: "Sign-in failed",
     // profile menu / logout

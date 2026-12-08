@@ -3,6 +3,7 @@ import { Clapperboard, ListVideo, LoaderCircle, Play } from "lucide-react";
 import { Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { PlaylistVideo, PublicShareData, VideoCreator } from "../api";
 import LocalPlayer, { type LocalPlayerHandle, type LocalPlayerShortcut } from "../components/LocalPlayer";
+import { consumeSleepEnd } from "../playerSleepTimer";
 import VideoCreators from "../components/VideoCreators";
 import { Button, EmptyState, IconButton } from "../components/ui";
 import WatchChapterPanel from "../components/watch/WatchChapterPanel";
@@ -211,7 +212,7 @@ function PublicShareView() {
                     onShortcut={showShortcutFeedback}
                     onPrevious={previous ? () => openVideo(previous.video_id) : undefined}
                     onNext={next ? () => openVideo(next.video_id) : undefined}
-                    onEnded={next ? () => openVideo(next.video_id) : undefined}
+                    onEnded={() => { if (!consumeSleepEnd() && next) openVideo(next.video_id); }}
                   />
                   {feedback && <WatchPlayerFeedback key={feedback.id} feedback={feedback} keyboardSeekSeconds={KEYBOARD_SEEK_SECONDS} />}
                 </div>}
@@ -219,7 +220,7 @@ function PublicShareView() {
                   key={video.video_id}
                   ref={playerRef}
                   chapters={data.chapters}
-                  onEnded={next ? () => openVideo(next.video_id) : undefined}
+                  onEnded={() => { if (!consumeSleepEnd() && next) openVideo(next.video_id); }}
                   title={video.title}
                   startSeconds={sharedStartSeconds}
                   videoId={video.video_id}

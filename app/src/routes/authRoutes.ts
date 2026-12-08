@@ -2,6 +2,8 @@ import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { getSetting, setSetting } from "../db";
 import { log } from "../logger";
+import { requestClientAddress } from "../clientAddress";
+import { loginThrottle } from "../loginThrottle";
 import { generateTemporaryPassword, uniqueProfileUsername } from "../profileCredentials";
 import {
   authMethod,
@@ -80,27 +82,36 @@ registerAuthStatusRoute(api, { canDelegateProfileAdmins, canSwitchProfiles, hide
 api.post("/auth/password/login", async (c) => {
   const method = authMethod();
   const { username, password } = await c.req.json().catch(() => ({}));
+  if (method !== "shared" && method !== "per_profile") return c.json({ error: "password login not enabled" }, 400);
+  const address = requestClientAddress(c);
+  const name = String(username ?? "");
+  const retryAfter = loginThrottle.retryAfter(address, name);
+  if (retryAfter > 0) {
+    c.header("Retry-After", String(retryAfter));
+    return c.json({ error: "too many attempts", code: "login_throttled" }, 429);
+  }
+  // Counted before any await so parallel guesses cannot slip past the limit; refunded on success.
+  loginThrottle.fail(address, name);
+  const reject = () => {
+    log.warn("auth.login_failed", { method });
+    return c.json({ error: "invalid credentials" }, 401);
+  };
   if (method === "shared") {
     const expectedUser = sharedAuth.username();
-    if (expectedUser && String(username ?? "") !== expectedUser) return c.json({ error: "invalid credentials" }, 401);
-    if (!(await sharedAuth.verifyPassword(String(password ?? "")))) {
-      return c.json({ error: "invalid credentials" }, 401);
-    }
+    if (expectedUser && name !== expectedUser) return reject();
+    if (!(await sharedAuth.verifyPassword(String(password ?? "")))) return reject();
+    loginThrottle.succeed(address, name);
     c.header("Set-Cookie", authSessionCookie(await createSession(null, "account")));
     log.info("auth.login", { method, scope: "account" });
     return c.json({ ok: true });
   }
-  if (method === "per_profile") {
-    const row = await database.prepare("SELECT * FROM users WHERE username = ? COLLATE NOCASE").get(String(username ?? "")) as UserRow | null;
-    if (!row?.password_hash || !(await sharedAuth.verifyHash(String(password ?? ""), row.password_hash))) {
-      return c.json({ error: "invalid credentials" }, 401);
-    }
-    c.header("Set-Cookie", authSessionCookie(await createSession(row.id, "profile")));
-    c.header("Set-Cookie", profileCookie(row.id), { append: true });
-    log.info("auth.login", { method, scope: "profile", id: row.id });
-    return c.json({ ok: true, active_id: row.id });
-  }
-  return c.json({ error: "password login not enabled" }, 400);
+  const row = await database.prepare("SELECT * FROM users WHERE username = ? COLLATE NOCASE").get(name) as UserRow | null;
+  if (!row?.password_hash || !(await sharedAuth.verifyHash(String(password ?? ""), row.password_hash))) return reject();
+  loginThrottle.succeed(address, name);
+  c.header("Set-Cookie", authSessionCookie(await createSession(row.id, "profile")));
+  c.header("Set-Cookie", profileCookie(row.id), { append: true });
+  log.info("auth.login", { method, scope: "profile", id: row.id });
+  return c.json({ ok: true, active_id: row.id });
 });
 
 api.post("/auth/passkey/login/options", async (c) => {

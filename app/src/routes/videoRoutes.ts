@@ -12,6 +12,7 @@ import { log } from "../logger";
 import { ageMs, CHAPTERS_DB_TTL, CREATORS_DB_TTL } from "../routeCache";
 import { videoExistsStmt, videoSelect, type VideoRow } from "../videoRoutesSupport";
 import { registerVideoCommentRoutes } from "./videoCommentRoutes";
+import { registerLiveChatRoutes } from "./liveChatRoutes";
 import { importExternalVideoInfo, type VideoInfoImportResult } from "../externalVideoInfoImport";
 import { refreshExternalWatchVideo } from "../externalVideoRefresh";
 import { isYouTubeRefusalError, youtubeRefusalGate } from "../youtubeRateLimit";
@@ -306,6 +307,7 @@ api.get("/videos/:id/chapters", async (c) => {
 });
 
 registerVideoCommentRoutes(api, currentUserId);
+registerLiveChatRoutes(api, currentUserId);
 
 interface StoredVideoCreator {
   channelId: string;

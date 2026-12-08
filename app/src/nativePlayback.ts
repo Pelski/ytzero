@@ -10,7 +10,7 @@ import { tubeArchivistConfigured } from "./tubeArchivist";
 export const mediaTickets = new MediaTicketStore();
 
 const preparations = new Map<string, { stamp: string; expires: number; complete: Promise<boolean> }>();
-async function mediaPrepared(path: string): Promise<boolean> {
+export async function mediaPrepared(path: string): Promise<boolean> {
   const stat = statSync(path);
   const stamp = `${stat.mtimeMs}:${stat.size}`;
   let entry = preparations.get(path);

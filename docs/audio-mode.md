@@ -86,6 +86,17 @@ on the watch page retries the audio start. This one-time fallback stops as soon
 as the element has started, so a listener's deliberate pause is never undone by
 a later touch.
 
+A player can also starve without raising an error: it keeps its source and
+position but stops producing sound, for example on iOS after seeking far into a
+long recording. For on-demand audio, the player notices when it has wanted to
+play but had nothing buffered for about four seconds, first asks the element to
+request its data again, and if that does not help re-resolves and reloads the
+source at the current position. This is attempted at most three times until
+about thirty seconds of healthy playback earn the attempts back. Livestreams
+are left to `hls.js`. The lock-screen controls keep reflecting the element's
+real state while the page re-registers them, so they do not disappear during
+playback.
+
 ## Errors and retrying
 
 If no compatible source can be resolved, the player displays **Try again**.

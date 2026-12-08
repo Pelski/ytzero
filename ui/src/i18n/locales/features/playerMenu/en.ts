@@ -1,0 +1,17 @@
+export const playerMenuEn = {
+  playerSettings: "Settings",
+  playerQuality: "Quality",
+  playerQualityAuto: "Auto",
+  playerQualityPreferAv1: "Prefer AV1",
+  playerQualityPreferAv1Hint: "Smaller streams at the same resolution. Needs a browser that can decode AV1.",
+  playerQualityUnavailable: "No other qualities available",
+  playerAudioTrack: "Audio track",
+  playerAudioTrackOriginal: "{language} (original)",
+  playerSleepTimer: "Sleep timer",
+  playerSleepOff: "Off",
+  playerSleepMinutes: "{count} min",
+  playerSleepMinutesLeft: "{count} min left",
+  playerSleepEndOfVideo: "End of video",
+  playerStableVolume: "Stable volume",
+  playerVoiceBoost: "Voice boost",
+};

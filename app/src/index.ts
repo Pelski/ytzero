@@ -19,6 +19,7 @@ import { deploymentMode } from "./deploymentMode";
 import { reloadPluginEnabledCache } from "./plugins";
 import { startClusterHeartbeat } from "./clusterRuntime";
 import { createPublicShareRouter } from "./routes/publicShareRoutes";
+import { registerInvidiousCompat } from "./compat/invidious";
 import { startLocalDiscovery } from "./localDiscovery";
 
 if (environmentAuthMethod() && !environmentAuthPasswordConfigured()) {
@@ -51,6 +52,10 @@ app.get("/api/health", async (c) => {
 // never resolves a profile from cookies and exposes only its own allowlisted
 // read-only projection and token-scoped media resources.
 app.route("/share", createPublicShareRouter(uiDir));
+
+// Invidious-compatible API for third-party clients. Its paths live under /api/v1, so it must be
+// registered before the API router; it answers 404 until an administrator or the environment enables it.
+registerInvidiousCompat(app);
 
 app.route("/api", api);
 

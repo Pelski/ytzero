@@ -26,6 +26,8 @@ import { TvScreenTransition } from "./TvScreenTransition";
 import { TvFocusScope } from "./TvFocusScope";
 import { useTvModalBack } from "../useTvModalBack";
 import Svg, { Path } from "react-native-svg";
+import { imageSourceWithHeaders } from "../imageSource";
+import { TvModalCanvas } from "./TvModalCanvas";
 
 type Props = {
   selection?: { preferredProfileId?: number; title: string; description: string; onCancel: () => void };
@@ -329,6 +331,7 @@ export function TvProfileMenu({
       </View>}
 
       <Modal visible={overlayVisible} transparent animationType="none" onRequestClose={() => { if (pinFor) returnToProfiles(); else if (selection) close(); else if (view === "profiles") setView("menu"); else close(); }}>
+      <TvModalCanvas>
       <TvSurfaceRoot><TvFocusScope style={{ flex: 1 }}>
       {open && (
         <TVFocusGuideView accessibilityViewIsModal autoFocus trapFocusDown trapFocusLeft trapFocusRight trapFocusUp style={[styles.overlay, view === "profiles" && styles.fullscreenOverlay]}>
@@ -437,7 +440,7 @@ export function TvProfileMenu({
           </TvScreenTransition>
         </TVFocusGuideView>
       )}
-      </TvFocusScope></TvSurfaceRoot></Modal>
+      </TvFocusScope></TvSurfaceRoot></TvModalCanvas></Modal>
     </>
   );
 }
@@ -447,7 +450,7 @@ function ProfileAvatar({ api, profile, size }: { api: YtZeroApi; profile: Profil
   return (
     <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: profile.avatar ? colors.surfaceRaised : profile.avatar_color }]}>
       {profile.avatar ? (
-        <Image source={api.avatarSource(profile.avatar)} style={{ width: size, height: size, borderRadius: size / 2 }} resizeMode="cover" />
+        <Image source={imageSourceWithHeaders(api.avatarSource(profile.avatar))} style={{ width: size, height: size, borderRadius: size / 2 }} resizeMode="cover" />
       ) : (
         <Text style={[styles.avatarInitial, { fontSize: Math.round(size * 0.42) }]}>{initial}</Text>
       )}

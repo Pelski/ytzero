@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { database } from "./database";
+import { canDelegateProfileAdmins, isChildLockEnabled } from "./adminAuthority";
 import { getSetting, GLOBAL_SETTING_KEYS } from "./db";
 import { parseOpml, parseTakeoutCsv } from "./youtube";
 import { getCachedImage } from "./imgcache";
@@ -22,6 +23,7 @@ import { authenticateBearerRequest, authSessionToken, isAuthFreePath, revalidate
 import { registerSystemRoutes } from "./routes/systemRoutes";
 import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import { registerPublicShareManagementRoutes } from "./routes/publicShareManagementRoutes";
+import { registerInvidiousAccessRoutes } from "./compat/invidious/accessRoutes";
 import { registerSocialRoutes } from "./routes/socialRoutes";
 import { registerSocialWatchPartyRoutes } from "./routes/socialWatchPartyRoutes";
 import { registerTagRoutes } from "./routes/tagRoutes";
@@ -87,10 +89,6 @@ function parseCookies(header: string | undefined) {
 
 function isSixDigitPin(pin: unknown): pin is string {
   return typeof pin === "string" && /^\d{6}$/.test(pin);
-}
-
-function isChildLockEnabled() {
-  return getSetting("child_lock_enabled") === "1" && Boolean(getSetting("child_lock_pin_hash"));
 }
 
 async function hasChildLockSession(c: any) {
@@ -280,13 +278,6 @@ function canSwitchProfiles(): boolean {
   return false;
 }
 
-/** Delegation is safe only when authentication binds a request to one profile. */
-function canDelegateProfileAdmins(): boolean {
-  const method = authMethod();
-  if (method === "per_profile" || method === "proxy_header") return true;
-  return method === "oidc" && (getSetting("auth_oidc_mode") || "mapped") === "mapped";
-}
-
 function hideOtherProfilesInPicker(): boolean {
   const method = authMethod();
   return method !== "none" && method !== "shared" && getSetting("auth_hide_other_profiles") === "1";
@@ -332,6 +323,7 @@ const attachTags = (userId: number, videos: VideoRow[]) => attachVideoTags(userI
 
 registerBackupRoutes(api, { isAdmin, currentUserId });
 registerPublicShareManagementRoutes(api, { isAdmin, currentUserId });
+registerInvidiousAccessRoutes(api, { isAdmin, currentUserId });
 
 registerFeedRoutes(api, { currentUserId, attachTags });
 registerFeedBuilderRoutes(api, { currentUserId, attachTags });

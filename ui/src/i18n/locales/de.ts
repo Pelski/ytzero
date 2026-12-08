@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceDe } from "./features/surface/de";
+import { playerMenuDe } from "./features/playerMenu/de";
 import { publicSharingDe } from "./features/publicSharing/de";
+import { invidiousDe } from "./features/invidious/de";
 import { localChannelsDe } from "./features/localChannels/de";
 import { feedDayDividersDe } from "./features/feedDayDividers/de";
 import { scheduledProgressDe } from "./features/scheduledProgress/de";
 import { commentsLimitDe } from "./features/commentsLimit/de";
+import { liveChatDe } from "./features/liveChat/de";
 import { clusterDe } from "./features/cluster/de";
 import { notificationsDe } from "./features/notifications/de";
 import { tvPairingDe } from "./features/tvPairing/de";
@@ -17,11 +20,14 @@ import { keyboardShortcutsDe } from "./features/keyboardShortcuts/de";
 export const de: Locale = {
   messages: {
     ...surfaceDe,
+    ...playerMenuDe,
     ...publicSharingDe,
+    ...invidiousDe,
     ...localChannelsDe,
     ...feedDayDividersDe,
     ...scheduledProgressDe,
     ...commentsLimitDe,
+    ...liveChatDe,
     ...clusterDe,
     ...notificationsDe,
     ...tvPairingDe,
@@ -1197,6 +1203,7 @@ export const de: Locale = {
     loginWithPasskey: "Mit Passkey anmelden",
     loginWithSso: "Mit SSO anmelden",
     loginInvalid: "Ungültige Anmeldedaten",
+    loginThrottled: "Zu viele fehlgeschlagene Versuche. Bitte später erneut versuchen.",
     loginProxyMissing: "Kein Authentifizierungs-Header empfangen. Prüfe deine Reverse-Proxy-Konfiguration.",
     loginError: "Anmeldung fehlgeschlagen",
     // Profilmenü / Abmelden

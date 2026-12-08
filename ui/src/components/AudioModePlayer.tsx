@@ -5,9 +5,11 @@ import { api } from "../api";
 import { installInitialAudioPlaybackUnlock } from "../audioPlaybackUnlock";
 import { useI18n } from "../i18n";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
+import { mediaPlaybackState } from "../mediaSessionState";
 import type { WatchPlayerHandle } from "../playerHandle";
 import { Button } from "./ui";
 import { useAudioMediaSource } from "./useAudioMediaSource";
+import { useAudioStallRecovery } from "./useAudioStallRecovery";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./AudioModePlayer.css";
@@ -303,6 +305,29 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
     }
   };
 
+  // Automatic twin of the retry button for the stall that never raises an error:
+  // re-resolve the source and reload it, resuming where the listener is now.
+  const rebuildStalledSource = useCallback(async () => {
+    if (retryRemoteSource) {
+      try {
+        const result = await api.retryAudio(videoId);
+        if (result.live !== live) return onReload?.();
+      } catch {
+        // A failed re-resolve is still worth reloading from: the source may have
+        // been throttled rather than lost, and silence is the alternative.
+      }
+    }
+    // Read the position only once the new source is about to be attached, so a
+    // seek made while re-resolving is not undone.
+    const audio = audioRef.current;
+    // A pause pressed while re-resolving would be undone by the reload resuming playback.
+    if (!audio || audio.paused) return;
+    if (Number.isFinite(audio.currentTime) && audio.currentTime > 0) startedAtRef.current = audio.currentTime;
+    setBuffering(true);
+    setSourceRevision((revision) => revision + 1);
+  }, [live, onReload, retryRemoteSource, videoId]);
+  useAudioStallRecovery({ audioRef, enabled: !live && status === "ready", rebuild: rebuildStalledSource });
+
   // System-level controls keep the same <audio> element alive on the lock
   // screen; the custom controls below only replace its on-page chrome.
   useEffect(() => {
@@ -335,14 +360,22 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
     });
     setHandler("nexttrack", onNext ?? null);
     setHandler("previoustrack", onPrevious ?? null);
+    // Registration re-runs while the element keeps playing; the session is only
+    // restated from the element here, never declared over (see the unmount
+    // effect below), or Android drops the lock-screen controls mid-playback.
+    try { navigator.mediaSession.playbackState = mediaPlaybackState(audio); } catch {}
     return () => {
-      try { navigator.mediaSession.metadata = null; } catch {}
-      try { navigator.mediaSession.playbackState = "none"; } catch {}
       for (const action of ["play", "pause", "seekbackward", "seekforward", "seekto", "nexttrack", "previoustrack", "stop"] as MediaSessionAction[]) {
         setHandler(action, null);
       }
     };
   }, [artworkUrl, channelTitle, live, setAudioPosition, title, onNext, onPrevious]);
+
+  useEffect(() => () => {
+    if (!("mediaSession" in navigator)) return;
+    try { navigator.mediaSession.metadata = null; } catch {}
+    try { navigator.mediaSession.playbackState = "none"; } catch {}
+  }, []);
 
   const mediaDuration = duration > 0 ? duration : 0;
   const progress = mediaDuration > 0 ? Math.min(1, currentTime / mediaDuration) : 0;
@@ -405,16 +438,14 @@ const AudioModePlayer = forwardRef<WatchPlayerHandle, {
         onDurationChange={(event) => setDuration(Number.isFinite(event.currentTarget.duration) ? event.currentTarget.duration : 0)}
         onCanPlay={() => { setStatus("ready"); setBuffering(false); setRetryAttempts(0); }}
         onPlaying={() => { setStatus("ready"); setPlaying(true); setBuffering(false); setRetryAttempts(0); endedRef.current = false; }}
-        onPlay={() => {
+        onPlay={(event) => {
           playbackStartedRef.current = true;
           setPlaying(true);
-          try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing"; } catch {}
+          try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = mediaPlaybackState(event.currentTarget); } catch {}
         }}
         onPause={(event) => {
           setPlaying(false);
-          try {
-            if ("mediaSession" in navigator) navigator.mediaSession.playbackState = event.currentTarget.ended ? "none" : "paused";
-          } catch {}
+          try { if ("mediaSession" in navigator) navigator.mediaSession.playbackState = mediaPlaybackState(event.currentTarget); } catch {}
         }}
         onWaiting={() => setBuffering(true)}
         onSeeking={() => setBuffering(true)}

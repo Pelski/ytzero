@@ -272,8 +272,11 @@ api.delete("/videos/:id/download", async (c) => {
   if (await isChildUser(uid)) return c.json({ error: "not allowed" }, 403);
   const requestedProfile = Number(c.req.query("profile_id"));
   const ownerId = Number.isInteger(requestedProfile) && requestedProfile > 0 && isAdmin(c) ? requestedProfile : uid;
-  await removeDownload(ownerId, c.req.param("id"));
-  return c.json({ ok: true });
+  const id = c.req.param("id");
+  await removeDownload(ownerId, id, { withdrawQueue: true });
+  // The request may have been withdrawn from the user's queue: report where the video stands now.
+  const queue = await database.prepare("SELECT status, bucket FROM user_videos WHERE user_id=? AND video_id=?").get(ownerId, id) as { status: string; bucket: string | null } | null;
+  return c.json({ ok: true, queue });
 });
 
 api.put("/videos/:id/download/pin", async (c) => {

@@ -60,6 +60,7 @@ import WatchVideoDescription from "../components/watch/WatchVideoDescription";
 import WatchPlaylistPanel from "../components/watch/WatchPlaylistPanel";
 import WatchPlayerModeToggle from "../components/watch/WatchPlayerModeToggle";
 import WatchRestrictedPlayer from "../components/watch/WatchRestrictedPlayer";
+import WatchLiveChat from "../components/watch/WatchLiveChat";
 import { colonDurationToSeconds, formatWatchTime } from "./watchRuntime";
 import { resolveWatchAudioSources } from "./watchAudioMode";
 import { useWatchPageController } from "./useWatchPageController";
@@ -237,6 +238,7 @@ export default function WatchPage() {
     watchTogetherTransportLocked,
     youtubeAutoplayBlocked,
     youtubeError,
+    youtubeMounted,
     ytWrapRef,
   } = controller;
   const playbackSpeeds = resolvePlaybackSpeeds(settings?.player_speed_options, speed, video?.channel_playback_speed);
@@ -266,6 +268,9 @@ export default function WatchPage() {
               ref={playerWrapRef}
               className={`watch-player${audioActive ? " watch-player--audio" : ""}${usingLocal ? " watch-player--local" : ""}${watchTogetherTransportLocked ? " watch-player--transport-locked" : ""}`}
             >
+              {/* Stays in the tree between videos: the iframe inside is reused, so
+                  neither it nor fullscreen is lost when a playlist or queue advances. */}
+              <div ref={ytWrapRef} className="watch-player-yt" hidden={!youtubeMounted} tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
               {audioActive && video ? (
                 <Suspense fallback={null}>
                   <AudioModePlayer {...resolveWatchAudioSources({
@@ -300,6 +305,7 @@ export default function WatchPage() {
                 <LocalPlayer
                   key={`${video.video_id}-native-${sharedStartSeconds}`}
                   ref={playerRef}
+                  fullscreenRef={playerWrapRef}
                   live
                   liveLabel={t("watchStreamingBadge")}
                   durationSeconds={colonDurationToSeconds(video.duration)}
@@ -339,6 +345,7 @@ export default function WatchPage() {
                 <LocalPlayer
                   key={`${video.video_id}-native-${sharedStartSeconds}`}
                   ref={playerRef}
+                  fullscreenRef={playerWrapRef}
                   hls={video.local_source !== 1 && playerKind === "direct" && !directProgressive}
                   durationSeconds={parseVideoDurationSeconds(video.duration) ?? undefined}
                   src={video.local_source === 1 ? `/api/local-videos/${encodeURIComponent(video.video_id)}/media` : playerKind === "direct" ? (directProgressive ? api.directStreamUrl(video.video_id) : api.directHlsUrl(video.video_id)) : api.streamUrl(video.video_id)}
@@ -377,9 +384,7 @@ export default function WatchPage() {
                   onDownload={video.local_source !== 1 && playerKind === "direct" && downloadsEnabled && downloadStatus !== "queued" && downloadStatus !== "downloading" ? requestDownload : undefined}
                   downloadLabel={t("downloadLocally")}
                 />
-              ) : playerKind === "youtube" ? (
-                <div ref={ytWrapRef} className="watch-player-yt" tabIndex={-1} data-remote-player data-remote-focusable aria-label={video?.title} />
-              ) : playerKind === "loading" ? (
+              ) : playerKind === "youtube" ? null : playerKind === "loading" ? (
                 <div className="wp-panel" style={video ? { backgroundImage: `url(${videoThumbnail(video.thumbnail)})` } : undefined}>
                   <div className="wp-panel-scrim" />
                   <div className="wp-panel-content" aria-busy="true">
@@ -961,19 +966,7 @@ export default function WatchPage() {
         )}
       </div>
       <aside>
-        {video?.live_status === "live" && video.local_source !== 1 && !isChildProfile && <section className="watch-live-chat">
-          <div className="watch-live-chat__header">
-            <h2>{t("watchLiveChat")}</h2>
-            <ButtonAnchor variant="ghost" href={markYouTubeUrl(`https://www.youtube.com/live_chat?is_popout=1&v=${encodeURIComponent(video.video_id)}`)} target="_blank" rel="noopener noreferrer" leadingIcon={<ExternalLink size={15} />}>{t("watchOpenLiveChat")}</ButtonAnchor>
-          </div>
-          <iframe
-            key={video.video_id}
-            aria-label={t("watchLiveChat")}
-            src={`https://www.youtube.com/live_chat?v=${encodeURIComponent(video.video_id)}&embed_domain=${encodeURIComponent(window.location.hostname)}`}
-            referrerPolicy="strict-origin-when-cross-origin"
-            allow="clipboard-write"
-          />
-        </section>}
+        {video && video.local_source !== 1 && !isChildProfile && <WatchLiveChat videoId={video.video_id} liveStatus={video.live_status} />}
         {playlistId && playlistVideos.length > 0 && (
           <WatchPlaylistPanel
             activeItemRef={activePlaylistItemRef}

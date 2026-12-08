@@ -41,7 +41,7 @@ const AuthSettings = lazy(() => import("../components/AuthSettings"));
 const TubeArchivistSettings = lazy(() => import("../components/settings/TubeArchivistSettings")
   .then((module) => ({ default: module.TubeArchivistSettings })));
 const NotificationSettings = lazy(() => import("../components/settings/NotificationSettings"));
-type Tab = "channels" | "tags" | "playlists" | "display" | "notifications" | "plugins" | "sharing" | "advanced" | "profiles" | "auth" | "cluster";
+const InvidiousClientSettings = lazy(() => import("../components/settings/InvidiousClientSettings"));
 const TIME_ZONES = (() => {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
   const supported = intl.supportedValuesOf?.("timeZone") ?? [
@@ -50,29 +50,9 @@ const TIME_ZONES = (() => {
   ];
   return [...new Set(["UTC", ...supported])];
 })();
-// Areas unavailable to a profile are omitted entirely, not shown as dead ends.
-const SETTINGS_AREAS: { id: Tab; primaryOnly?: boolean }[] = [
-  { id: "channels" },
-  { id: "tags" },
-  { id: "playlists" },
-  { id: "display" },
-  { id: "notifications" },
-  { id: "plugins" },
-  { id: "sharing" },
-  { id: "advanced", primaryOnly: true },
-  { id: "profiles" },
-  { id: "auth", primaryOnly: true },
-  { id: "cluster", primaryOnly: true },
-];
 const DISPLAY_PERMISSION_AREAS: ProfilePermissionArea[] = ["appearance", "feed", "navigation", "playback"];
 const GITHUB_RELEASES_URL = "https://github.com/Pelski/ytzero/releases";
 const PIN_PROTECTED_PERMISSION_AREAS = new Set<ProfilePermissionArea>(["channels", "followed_playlists", "imports", ...DISPLAY_PERMISSION_AREAS, "plugins", "profiles", "public_sharing"]);
-function permissionAreaForTab(tab: Tab): ProfilePermissionArea | null {
-  if (tab === "sharing") return "public_sharing";
-  if (tab === "channels" || tab === "tags" || tab === "playlists" || tab === "plugins" || tab === "profiles") return tab;
-  if (tab === "advanced") return null;
-  return null;
-}
 // Feed age limit: "off" lives in the unit select so the whole control stays two
 // dropdowns (the value select is disabled while the limit is off).
 type FeedMaxAgeUnit = "days" | "weeks" | "months" | "years" | "off";
@@ -469,6 +449,8 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
       {!isCurrentTabLocked && tab === "notifications" && <Suspense fallback={<SettingsLoadingState />}><NotificationSettings /></Suspense>}
 
       {!isCurrentTabLocked && tab === "sharing" && <PublicSharingSettings />}
+
+      {!isCurrentTabLocked && tab === "clients" && <Suspense fallback={<SettingsLoadingState />}><InvidiousClientSettings /></Suspense>}
 
       {!isCurrentTabLocked && tab === "cluster" && isPrimary && clusterAvailable && <ClusterSettings />}
 

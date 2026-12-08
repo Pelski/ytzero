@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceRu } from "./features/surface/ru";
+import { playerMenuRu } from "./features/playerMenu/ru";
 import { publicSharingRu } from "./features/publicSharing/ru";
+import { invidiousRu } from "./features/invidious/ru";
 import { localChannelsRu } from "./features/localChannels/ru";
 import { feedDayDividersRu } from "./features/feedDayDividers/ru";
 import { scheduledProgressRu } from "./features/scheduledProgress/ru";
 import { commentsLimitRu } from "./features/commentsLimit/ru";
+import { liveChatRu } from "./features/liveChat/ru";
 import { feedBuilderRu } from "./features/feedBuilder/ru";
 import { clusterRu } from "./features/cluster/ru";
 import { notificationsRu } from "./features/notifications/ru";
@@ -15,11 +18,14 @@ import { remoteNavigationRu } from "./features/remoteNavigation/ru";
 export const ru: Locale = {
   messages: {
     ...surfaceRu,
+    ...playerMenuRu,
     ...publicSharingRu,
+    ...invidiousRu,
     ...localChannelsRu,
     ...feedDayDividersRu,
     ...scheduledProgressRu,
     ...commentsLimitRu,
+    ...liveChatRu,
     ...feedBuilderRu,
     ...clusterRu,
     ...notificationsRu,
@@ -1285,6 +1291,7 @@ export const ru: Locale = {
     "loginWithPasskey": "Вход с Passkey",
     "loginWithSso": "Зарегистрируйтесь в SSO",
     "loginInvalid": "Недействительные полномочия",
+    "loginThrottled": "Слишком много неудачных попыток. Повторите позже.",
     "loginProxyMissing": "Заголовок аутентификации не получен. Проверьте обратную конфигурацию прокси.",
     "loginError": "Регистрация провалилась",
     "logout": "Выходи.",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildSubtitleAvailability, normalizeSubtitleLanguage } from "./subtitleAvailability";
+import { buildSubtitleAvailability, normalizeSubtitleLanguage, parseMetadata } from "./subtitleAvailability";
 
 const vtt = (name: string, url = "https://www.youtube.com/api/timedtext?lang=en") => [{ name, ext: "vtt", url }];
 
@@ -54,5 +54,11 @@ describe("subtitle availability", () => {
       [],
     );
     expect(available).toEqual([{ lang: "pl", label: "Polski", tracks: ["pl"] }]);
+  });
+
+  test("treats yt-dlp's NA line as an empty map so automatic captions survive", () => {
+    const auto = JSON.stringify({ en: vtt("English") });
+    expect(parseMetadata(`NA\n${auto}\n`)).toEqual({ subtitles: {}, automaticCaptions: { en: vtt("English") } });
+    expect(parseMetadata(`${auto}\nNA\n`).automaticCaptions).toEqual({});
   });
 });

@@ -1,0 +1,9 @@
+/* The gear's surface reuses LocalPlayer's .lp-sub-menu look; this adds its wider panel, row values and switch rows. */
+.lp-sub-menu.lp-settings-menu { width: min(300px, calc(100vw - 16px)); }
+.lp-settings-panel { display: flex; flex: 1 1 auto; flex-direction: column; gap: 6px; min-height: 0; min-width: 0; }
+.lp-settings-end { align-items: center; color: var(--text-2); display: inline-flex; flex: 0 0 auto; gap: 4px; }
+.lp-settings-value { align-items: center; display: inline-flex; font-size: 12px; gap: 4px; }
+.lp-settings-switches { border-top: 1px solid rgba(255, 255, 255, 0.09); display: flex; flex-direction: column; padding-top: 4px; }
+.lp-settings-switch { align-items: center; color: var(--text); display: flex; font-size: 13px; gap: 12px; justify-content: space-between; padding: 5px 8px; }
+.lp-settings-switch .ui-switch { flex: 0 0 auto; }
+.lp-settings-hint { color: var(--text-2); font-size: 11.5px; line-height: 1.4; margin: 0; padding: 0 8px 4px; }

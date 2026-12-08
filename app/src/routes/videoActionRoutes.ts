@@ -91,13 +91,22 @@ api.post("/videos/:id/dequeue", async (c) => {
 api.post("/videos/:id/watch", async (c) => {
   const uid = currentUserId(c);
   const id = c.req.param("id");
-  if (await videoExistsStmt.get(id)) {
-    const body = await c.req.json().catch(() => ({})) as { playback_context?: unknown };
-    if (body.playback_context !== undefined) await savePlaybackContext(uid, id, body.playback_context);
-    await database.prepare("INSERT INTO history (video_id, user_id) VALUES (?, ?)").run(id, uid);
-    refreshDiscoveryInBackground(uid);
+  if (!await videoExistsStmt.get(id)) {
+    // Search and live results are not in the library until something needs them.
+    // A visit with no row to attach to must not be reported as recorded.
+    if (childLocalOnly(uid)) return c.json({ error: "restricted" }, 403);
+    try {
+      await ensureOnDemandVideo(id, uid);
+    } catch (error) {
+      if (error instanceof OnDemandVideoImportError) return c.json({ error: error.message }, error.status);
+      throw error;
+    }
   }
-  return c.json({ ok: true });
+  const body = await c.req.json().catch(() => ({})) as { playback_context?: unknown };
+  if (body.playback_context !== undefined) await savePlaybackContext(uid, id, body.playback_context);
+  await database.prepare("INSERT INTO history (video_id, user_id) VALUES (?, ?)").run(id, uid);
+  refreshDiscoveryInBackground(uid);
+  return c.json({ ok: true, recorded: true });
 });
 
 api.post("/videos/:id/complete", async (c) => {

@@ -17,8 +17,10 @@ await database.prepare("INSERT OR REPLACE INTO download_settings(user_id,key,val
 const adult = await createSession(1, "account");
 const child = await createSession(2, "account");
 let calls = 0;
-directVideoStreaming.getDirectHlsPlaylist = async (userId, videoId, file, _signal, generation) => {
+const seenChoices: Array<string | null | undefined> = [];
+directVideoStreaming.getDirectHlsPlaylist = async (userId, videoId, file, _signal, generation, choice) => {
   calls++;
+  seenChoices.push(choice);
   assert.equal(userId, 1);
   assert.equal(videoId, "direct-test");
   if (file !== "index.m3u8" && generation !== "test-version") return { kind: "stale" };
@@ -50,6 +52,19 @@ assert.match(master.headers.get("content-type")!, /mpegurl/);
 assert.match(master.headers.get("cache-control")!, /no-store/);
 assert.equal((await request("audio.m3u8?v=test-version")).status, 200);
 assert.equal((await request("video.m3u8?v=old")).status, 410);
+// `q` reaches the streaming layer verbatim; a malformed one never does.
+seenChoices.length = 0;
+assert.equal((await request("index.m3u8?q=1440-av01~de")).status, 200);
+assert.equal((await request("index.m3u8")).status, 200);
+assert.deepEqual(seenChoices, ["1440-av01~de", null]);
+const callsBeforeInvalid = calls;
+for (const invalid of ["auto", "1080", "../x", "1080-vp9", ""]) assert.equal((await request(`index.m3u8?q=${encodeURIComponent(invalid)}`)).status, 400);
+assert.equal(calls, callsBeforeInvalid);
+directVideoStreaming.getDirectOptions = async () => ({ kind: "options", options: { qualities: [], audioTracks: [], defaultQuality: "1080-avc1" } });
+const optionsResponse = await request("options.json");
+assert.equal(optionsResponse.status, 200);
+assert.deepEqual(await optionsResponse.json(), { qualities: [], audioTracks: [], defaultQuality: "1080-avc1" });
+assert.equal((await request("options.json", child)).status, 403);
 const media = await request("video.mp4?v=test-version");
 assert.equal(media.status, 206);
 assert.equal(media.headers.get("content-range"), "bytes 4-7/16");

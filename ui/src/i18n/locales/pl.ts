@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfacePl } from "./features/surface/pl";
+import { playerMenuPl } from "./features/playerMenu/pl";
 import { publicSharingPl } from "./features/publicSharing/pl";
+import { invidiousPl } from "./features/invidious/pl";
 import { localChannelsPl } from "./features/localChannels/pl";
 import { feedDayDividersPl } from "./features/feedDayDividers/pl";
 import { scheduledProgressPl } from "./features/scheduledProgress/pl";
 import { commentsLimitPl } from "./features/commentsLimit/pl";
+import { liveChatPl } from "./features/liveChat/pl";
 import { clusterPl } from "./features/cluster/pl";
 import { notificationsPl } from "./features/notifications/pl";
 import { tvPairingPl } from "./features/tvPairing/pl";
@@ -17,11 +20,14 @@ import { keyboardShortcutsPl } from "./features/keyboardShortcuts/pl";
 export const pl: Locale = {
   messages: {
     ...surfacePl,
+    ...playerMenuPl,
     ...publicSharingPl,
+    ...invidiousPl,
     ...localChannelsPl,
     ...feedDayDividersPl,
     ...scheduledProgressPl,
     ...commentsLimitPl,
+    ...liveChatPl,
     ...clusterPl,
     ...notificationsPl,
     ...tvPairingPl,
@@ -1198,6 +1204,7 @@ export const pl: Locale = {
     loginWithPasskey: "Zaloguj kluczem passkey",
     loginWithSso: "Zaloguj przez SSO",
     loginInvalid: "Nieprawidłowe dane logowania",
+    loginThrottled: "Zbyt wiele nieudanych prób. Spróbuj ponownie później.",
     loginProxyMissing: "Nie odebrano nagłówka autoryzacji. Sprawdź konfigurację reverse proxy.",
     loginError: "Logowanie nieudane",
     // menu profilu / wylogowanie

@@ -24,6 +24,7 @@ import { browseQueue, type OpenVideo } from "../playbackQueue";
 import { tvGridListPerformance } from "../listPerformance";
 import { usePaginationFocus } from "../usePaginationFocus";
 import { useContentSwap } from "../components/useContentSwap";
+import { useViewport } from "../viewport";
 
 type FeedSort = "published" | "arrival";
 const videoKey = (video: Video) => video.video_id;
@@ -98,6 +99,7 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
   const hasContent = useRef(false);
   const contentSwap = useContentSwap();
   const setFilterFocused = useCallback((focused: boolean) => { filterFocused.current = focused; }, []);
+  const { scale } = useViewport();
 
   const load = useCallback(async (nextPage: number, beforeAppend?: () => Promise<void>) => {
     const requestId = ++feedRequestId.current;
@@ -132,7 +134,7 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
           if (!current() || anchor === null || !filterFocused.current || !filterHeadingRef.current) return;
           await new Promise<void>((resolve) => filterHeadingRef.current!.measureInWindow((_x, y) => {
             if (current() && filterFocused.current) {
-              listRef.current?.scrollToOffset({ offset: Math.max(0, scrollOffset.current + y - anchor), animated: false });
+              listRef.current?.scrollToOffset({ offset: Math.max(0, scrollOffset.current + (y - anchor) / scale), animated: false });
             }
             requestAnimationFrame(() => resolve());
           }));
@@ -150,7 +152,7 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         setLoadingMore(false);
       }
     }
-  }, [api, contentSwap, destination, feedSort, home, selectedTags]);
+  }, [api, contentSwap, destination, feedSort, home, scale, selectedTags]);
 
   useEffect(() => { void load(0); return () => { feedRequestId.current++; contentSwap.cancel(); }; }, [contentSwap, load]);
 

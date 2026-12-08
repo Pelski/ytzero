@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceFr } from "./features/surface/fr";
+import { playerMenuFr } from "./features/playerMenu/fr";
 import { publicSharingFr } from "./features/publicSharing/fr";
+import { invidiousFr } from "./features/invidious/fr";
 import { localChannelsFr } from "./features/localChannels/fr";
 import { feedDayDividersFr } from "./features/feedDayDividers/fr";
 import { scheduledProgressFr } from "./features/scheduledProgress/fr";
 import { commentsLimitFr } from "./features/commentsLimit/fr";
+import { liveChatFr } from "./features/liveChat/fr";
 import { feedBuilderFr } from "./features/feedBuilder/fr";
 import { clusterFr } from "./features/cluster/fr";
 import { notificationsFr } from "./features/notifications/fr";
@@ -15,11 +18,14 @@ import { remoteNavigationFr } from "./features/remoteNavigation/fr";
 export const fr: Locale = {
   messages: {
     ...surfaceFr,
+    ...playerMenuFr,
     ...publicSharingFr,
+    ...invidiousFr,
     ...localChannelsFr,
     ...feedDayDividersFr,
     ...scheduledProgressFr,
     ...commentsLimitFr,
+    ...liveChatFr,
     ...feedBuilderFr,
     ...clusterFr,
     ...notificationsFr,
@@ -1285,6 +1291,7 @@ export const fr: Locale = {
     "loginWithPasskey": "Se connecter avec une passkey",
     "loginWithSso": "Connexion avec SSO",
     "loginInvalid": "Identifiants invalides",
+    "loginThrottled": "Trop de tentatives échouées. Réessayez plus tard.",
     "loginProxyMissing": "Aucun en-tête d'authentification reçu. Vérifiez la configuration de votre reverse proxy.",
     "loginError": "La connexion a échoué",
     "logout": "Se déconnecter",

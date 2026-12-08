@@ -3,6 +3,7 @@ import "./LoginPage.css";
 import { startAuthentication } from "@simplewebauthn/browser";
 import { KeyRound, LogIn, Play, ShieldAlert } from "lucide-react";
 import { api, type AuthStatus } from "../api";
+import { ApiError } from "../apiHttp";
 import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { Button, ButtonAnchor, Input } from "../components/ui";
@@ -35,8 +36,8 @@ export default function LoginPage({ status }: { status: AuthStatus }) {
       const result = await api.passwordLogin(username, password);
       if (result.active_id) rememberProfile(result.active_id);
       done();
-    } catch {
-      setError(t("loginInvalid"));
+    } catch (e) {
+      setError(t(e instanceof ApiError && e.status === 429 ? "loginThrottled" : "loginInvalid"));
       setBusy(false);
     }
   };

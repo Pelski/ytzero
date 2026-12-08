@@ -244,10 +244,19 @@ const ensureChannel = database.prepare(`
  * The channel row is created (as external) when not already present.
  */
 export async function importPlaylistVideos(playlistId: string, force = false, userId?: number): Promise<{ added: number; channelId: string }> {
-  const feed = await fetchPlaylistFeed(playlistId, force, userId);
-  if (!feed.channelId) return { added: 0, channelId: "" };
+  // RSS-less playlists (podcasts) have no feed. The owner then comes from the
+  // channel playlists tab that listed them, or from the playlist's own videos.
+  const loadedFeed = await fetchPlaylistFeed(playlistId, force, userId).catch((error) => {
+    if (isYouTubeRateLimitError(error) || isYouTubeRefusalError(error)) throw error;
+    return null;
+  });
+  const feed = { ...(loadedFeed ?? { playlistId, title: "", channelId: "", channelTitle: "", videos: [] }) };
+  if (!feed.channelId) {
+    const known = await database.prepare("SELECT channel_id FROM channel_playlists WHERE playlist_id = ?").get(playlistId) as { channel_id: string } | null;
+    feed.channelId = known?.channel_id ?? "";
+  }
   const snapshot = await fetchPlaylistSnapshot(playlistId, force, userId).catch((error) => {
-    if (isYouTubeRateLimitError(error)) throw error;
+    if (isYouTubeRateLimitError(error) || !loadedFeed) throw error;
     return {
       videos: feed.videos.map((video, index) => ({
         videoId: video.videoId, title: video.title, thumbnail: video.thumbnail,
@@ -257,6 +266,12 @@ export async function importPlaylistVideos(playlistId: string, force = false, us
       complete: false,
     };
   });
+  if (!feed.channelId) {
+    const owners = new Set(snapshot.videos.map((video) => video.channelId).filter(Boolean));
+    if (owners.size === 1) feed.channelId = [...owners][0];
+  }
+  if (!feed.channelId) return { added: 0, channelId: "" };
+  if (!feed.channelTitle) feed.channelTitle = snapshot.videos.find((video) => video.channelId === feed.channelId && video.channelTitle)?.channelTitle ?? "";
   const richById = new Map(feed.videos.map((video) => [video.videoId, video]));
 
   await ensureChannel.run(feed.channelId, feed.channelTitle, `https://www.youtube.com/channel/${feed.channelId}`);

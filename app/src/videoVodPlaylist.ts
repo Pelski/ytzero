@@ -20,6 +20,8 @@ export interface VideoVodPlaylistInput {
   resourcePath?: "hls" | "direct-hls";
   /** Stable identity of the indexed representation, used to reject stale ranges. */
   resourceVersion?: string;
+  /** Direct-stream `q` choice that child playlists and media requests repeat, so each stream finds its own session. */
+  resourceChoice?: string | null;
   video: MediaSidxIndex;
   audio: MediaSidxIndex;
   metadata: VideoVodMetadata;
@@ -264,7 +266,8 @@ export function createVideoVodPresentation(input: VideoVodPlaylistInput): VideoV
   if (input.resourceVersion != null && !/^[A-Za-z0-9_-]{8,128}$/.test(input.resourceVersion)) {
     return unsupported("invalid_metadata");
   }
-  const query = input.resourceVersion ? `?v=${encodeURIComponent(input.resourceVersion)}` : "";
+  const choiceQuery = input.resourceChoice ? `&q=${encodeURIComponent(input.resourceChoice)}` : "";
+  const query = input.resourceVersion ? `?v=${encodeURIComponent(input.resourceVersion)}${choiceQuery}` : "";
   const videoUri = `${baseUri}/video.mp4${query}`;
   const audioUri = `${baseUri}/audio.mp4${query}`;
   const channels = metadata.audioChannels == null ? "" : `,CHANNELS="${metadata.audioChannels}"`;

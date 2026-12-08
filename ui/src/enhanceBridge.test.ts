@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createEnhanceConfiguration, ENHANCE_BRIDGE_EVENTS, ENHANCE_CONFIGURATION_FORMAT, parseEnhancePlayerEvent, resolveEnhanceContentType, sendPlayerCommand, serializeEnhanceConfiguration } from "./enhanceBridge";
+import { createEnhanceConfiguration, ENHANCE_BRIDGE_REVISION, enhanceExtensionRevision, ENHANCE_BRIDGE_EVENTS, ENHANCE_CONFIGURATION_FORMAT, parseEnhancePlayerEvent, resolveEnhanceContentType, sendPlayerCommand, serializeEnhanceConfiguration } from "./enhanceBridge";
 
 describe("YT Zero Enhance configuration", () => {
   test("maps watch-page video metadata to the embedded-player content type", () => {
@@ -104,5 +104,34 @@ describe("YT Zero Enhance configuration", () => {
     let rejected = false;
     try { await command; } catch { rejected = true; }
     expect(rejected).toBe(true);
+  });
+});
+
+describe("enhancement extension bridge revision", () => {
+  const withPage = (page: { status?: string; revision?: string }, run: () => void) => {
+    const previous = (globalThis as { document?: unknown }).document;
+    (globalThis as { document?: unknown }).document = {
+      documentElement: { getAttribute: (name: string) => name === "data-ytzero-enhance-bridge-revision" ? page.revision ?? null : null },
+      getElementById: () => page.status == null ? null : { getAttribute: () => page.status },
+    };
+    try { run(); } finally { (globalThis as { document?: unknown }).document = previous; }
+  };
+
+  test("an active extension that publishes no revision is treated as revision 1", () => {
+    withPage({ status: "active" }, () => expect(enhanceExtensionRevision()).toBe(1));
+  });
+
+  test("a published revision wins, and no extension means revision 0", () => {
+    withPage({ status: "active", revision: "2" }, () => expect(enhanceExtensionRevision()).toBe(2));
+    withPage({ revision: "3" }, () => expect(enhanceExtensionRevision()).toBe(3));
+    withPage({ status: "active", revision: "garbage" }, () => expect(enhanceExtensionRevision()).toBe(1));
+    withPage({ status: "inactive" }, () => expect(enhanceExtensionRevision()).toBe(0));
+    withPage({}, () => expect(enhanceExtensionRevision()).toBe(0));
+  });
+
+  test("the configuration publishes the bridge revision without changing the version", () => {
+    const configuration = createEnhanceConfiguration({});
+    expect(configuration.bridge.version).toBe(1);
+    expect(configuration.bridge.revision).toBe(ENHANCE_BRIDGE_REVISION);
   });
 });

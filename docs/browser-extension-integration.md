@@ -64,6 +64,7 @@ Example response:
   },
   "bridge": {
     "version": 1,
+    "revision": 2,
     "detailEncoding": "json-string",
     "events": {
       "ready": "ytzero:enhance:ready",
@@ -90,6 +91,22 @@ so older extensions may ignore it.
 The extension must reject an unknown `format`, and should disable integration
 with a clear diagnostic when `version` is newer than it supports. Unknown fields
 within a supported version must be ignored.
+
+### Bridge revision
+
+`bridge.version` changes only for breaking changes; extensions reject any version
+they do not know. Additive behavior is announced with `bridge.revision` instead
+(missing means 1), and the extension publishes the revision it speaks as
+`data-ytzero-enhance-bridge-revision="<n>"` on the page's `<html>` before its page
+bridge dispatches `ytzero:enhance:ready` (removed on teardown). An extension bridge
+that announces itself without that attribute is revision 1. Each side enables a
+behavior only when the other side's revision includes it and keeps supporting
+every lower revision:
+
+| Revision | Adds |
+|---|---|
+| 1 | Original bridge. |
+| 2 | Embedded frame reuse (below): one iframe across videos, `data-ytzero-video-id`, YT Zero owns leaving fullscreen when a video ends. |
 
 ## Page bridge
 
@@ -288,6 +305,40 @@ document.dispatchEvent(new CustomEvent("ytzero:enhance:screenshot-result", {
 Use `status: "error"` on failure. The extension owns filename-template
 expansion for an intercepted screenshot. Sanitize path separators and Windows
 reserved filename characters; append the selected extension automatically.
+
+## Embedded frame reuse
+
+The watch page creates the embedded YouTube iframe once and loads following
+playlist or queue videos into it (`loadVideoById` / `cueVideoById`) so browser
+fullscreen survives the advance. After such a load the iframe's `src` attribute
+and `location.href` keep the **first** video id; only the player's own state
+(`getVideoData().video_id`) and the document title change.
+
+- YT Zero sets `data-ytzero-video-id="<video id>"` on the iframe element when it
+  attaches the player and each time it loads another video. The attribute is
+  optional: without it an extension may only match the iframe by `src`, which
+  works for the first video only.
+- An extension must never rewrite `iframe.src` of an iframe that has played
+  another video (even to adjust embed parameters or undo them on teardown);
+  that reloads the old video and leaves fullscreen.
+- Inside the frame the current video is whatever the player reports, not the URL.
+  Contexts, commands, screenshot requests and player events are addressed by that
+  id, so an extension must track it, reset per-video state (rate, captions
+  default, chapters, live range) when it changes, and ask for a fresh context
+  (`ytzero:enhance:ready`) once it has noticed a change, because the context
+  YT Zero published for the new video may have arrived before the iframe did.
+- Player events must carry the current video id (YT Zero ignores events whose
+  `videoId` is not the active route's video).
+- Revision gating (see "Bridge revision"): with an extension below revision 2 YT
+  Zero falls back to a fresh iframe per video, so older builds keep working;
+  fullscreen then ends at each advance as before. Without any extension the
+  iframe is reused.
+- From revision 2 fullscreen at the end of a video belongs to YT Zero: it keeps the
+  iframe fullscreen when it advances to the next video and exits fullscreen itself
+  when playback stops or it shows page UI (up next offer, watch room, sleep timer).
+  An extension may only leave fullscreen on `ended` when the page's
+  `bridge.revision` is below 2 (older YT Zero versions rely on it for the up next
+  overlay).
 
 ## Player state and command bridge
 

@@ -6,6 +6,9 @@ export type BaseLocalizedText = Record<"en" | "pl" | "de", string>;
 export const SERVER_MESSAGES = {
   "fr": {
     "Suggestion language": "Langue des suggestions",
+    "Live chat": "Chat en direct",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lit le chat public d’un direct via YT Zero et l’affiche à côté du lecteur.",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "demande à YouTube le chat des directs que vous regardez ; les messages ne sont jamais enregistrés",
     "Use the interface language or choose a language for YouTube search completions.": "Utilisez la langue de l’interface ou choisissez une langue pour les suggestions de recherche YouTube.",
     "Interface language": "Langue de l’interface",
     "Number of search completions": "Nombre de suggestions de recherche",
@@ -250,6 +253,9 @@ export const SERVER_MESSAGES = {
   },
   "es": {
     "Suggestion language": "Idioma de las sugerencias",
+    "Live chat": "Chat en directo",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lee el chat público de un directo a través de YT Zero y lo muestra junto al reproductor.",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "pide a YouTube el chat de los directos que ves; los mensajes nunca se guardan",
     "Use the interface language or choose a language for YouTube search completions.": "Usa el idioma de la interfaz o elige uno para las sugerencias de búsqueda de YouTube.",
     "Interface language": "Idioma de la interfaz",
     "Number of search completions": "Número de sugerencias de búsqueda",
@@ -494,6 +500,9 @@ export const SERVER_MESSAGES = {
   },
   "pt-BR": {
     "Suggestion language": "Idioma das sugestões",
+    "Live chat": "Chat ao vivo",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Lê o chat público de uma transmissão ao vivo através do YT Zero e o mostra ao lado do player.",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "pede ao YouTube o chat das transmissões que você assiste; as mensagens nunca são armazenadas",
     "Use the interface language or choose a language for YouTube search completions.": "Use o idioma da interface ou escolha um idioma para as sugestões de pesquisa do YouTube.",
     "Interface language": "Idioma da interface",
     "Number of search completions": "Número de sugestões de pesquisa",
@@ -738,6 +747,9 @@ export const SERVER_MESSAGES = {
   },
   "ru": {
     "Suggestion language": "Язык подсказок",
+    "Live chat": "Чат трансляции",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Читает публичный чат прямой трансляции через YT Zero и показывает его рядом с плеером.",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "запрашивает у YouTube чат просматриваемых трансляций; сообщения нигде не сохраняются",
     "Use the interface language or choose a language for YouTube search completions.": "Используйте язык интерфейса или выберите язык подсказок поиска YouTube.",
     "Interface language": "Язык интерфейса",
     "Number of search completions": "Количество поисковых подсказок",
@@ -982,6 +994,9 @@ export const SERVER_MESSAGES = {
   },
   "ja": {
     "Suggestion language": "検索候補の言語",
+    "Live chat": "ライブチャット",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "YT Zero を通じてライブ配信の公開チャットを読み取り、プレーヤーの横に表示します。",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "視聴中の配信のチャットを YouTube に問い合わせます。メッセージは保存されません",
     "Use the interface language or choose a language for YouTube search completions.": "画面の言語を使用するか、YouTube の検索候補の言語を選択します。",
     "Interface language": "画面の言語",
     "Number of search completions": "検索候補の数",
@@ -1226,6 +1241,9 @@ export const SERVER_MESSAGES = {
   },
   "hu": {
     "Suggestion language": "Javaslatok nyelve",
+    "Live chat": "Élő chat",
+    "Reads a live stream's public chat through YT Zero and shows it beside the player.": "Az YT Zero-n keresztül beolvassa az élő közvetítés nyilvános chatjét, és a lejátszó mellett jeleníti meg.",
+    "asks YouTube for the chat of streams you watch; messages are never stored": "lekéri a YouTube-tól a megtekintett közvetítések chatjét; az üzenetek soha nem kerülnek mentésre",
     "Use the interface language or choose a language for YouTube search completions.": "Használd a felület nyelvét, vagy válassz nyelvet a YouTube keresési javaslataihoz.",
     "Interface language": "Felület nyelve",
     "Number of search completions": "Keresési javaslatok száma",

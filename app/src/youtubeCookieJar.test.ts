@@ -95,6 +95,26 @@ if (process.env[ISOLATION_FLAG] !== "1") {
       expect(removed.contents).not.toContain("\tSID\t");
     });
 
+    test("ignores expiry-only drift under a day but records a real expiry change", () => {
+      const jar = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2000100000\tPREF\thl=en\n";
+      const drifted = mergeYouTubeSetCookies(jar, ["PREF=hl=en; Domain=.youtube.com; Path=/; Max-Age=99000; Secure"], "https://www.youtube.com/", 2_000_000_000);
+      expect(drifted).toEqual({ contents: jar, updates: 0 });
+
+      const changedValue = mergeYouTubeSetCookies(jar, ["PREF=hl=de; Domain=.youtube.com; Path=/; Max-Age=3600; Secure"], "https://www.youtube.com/", 2_000_000_000);
+      expect(changedValue.updates).toBe(1);
+
+      const longer = mergeYouTubeSetCookies(jar, ["PREF=hl=en; Domain=.youtube.com; Path=/; Max-Age=864000; Secure"], "https://www.youtube.com/", 2_000_000_000);
+      expect(longer.updates).toBe(1);
+      expect(longer.contents).toContain("\t2000864000\tPREF");
+    });
+
+    test("always records renewals of cookies about to expire", () => {
+      const jar = "# Netscape HTTP Cookie File\n.youtube.com\tTRUE\t/\tTRUE\t2000000600\tPREF\thl=en\n";
+      const renewed = mergeYouTubeSetCookies(jar, ["PREF=hl=en; Domain=.youtube.com; Path=/; Max-Age=3600; Secure"], "https://www.youtube.com/", 2_000_000_000);
+      expect(renewed.updates).toBe(1);
+      expect(renewed.contents).toContain("\t2000003600\tPREF");
+    });
+
     test("rejects non-YouTube and insecure request origins", () => {
       const jar = "# Netscape HTTP Cookie File\n";
       expect(mergeYouTubeSetCookies(jar, ["SID=x; Domain=.youtube.com"], "https://example.com/").updates).toBe(0);

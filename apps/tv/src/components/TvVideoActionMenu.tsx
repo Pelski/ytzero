@@ -9,7 +9,6 @@ import {
   StyleSheet,
   Text,
   TVFocusGuideView,
-  useWindowDimensions,
   View,
 } from "react-native";
 import type { YtZeroApi } from "../api";
@@ -28,6 +27,9 @@ import { useTvModalBack } from "../useTvModalBack";
 import { TvFocusScope } from "./TvFocusScope";
 import { requestTvFocus } from "../focus";
 import { restoreFocus } from "../focusRestoration";
+import { imageSourceWithHeaders } from "../imageSource";
+import { useViewport } from "../viewport";
+import { TvModalCanvas } from "./TvModalCanvas";
 
 type MenuView = "actions" | "schedule" | "playlists";
 
@@ -61,7 +63,7 @@ export function TvVideoActionMenu(props: Props) {
 
 function VideoActionMenu({ api, actionConfig, onClose, onOpenChannel, onRemove, onVideoChange, preserveMenuKey, t, video }: Props & { video: Video }) {
   const queue = useSessionQueue();
-  const { height, fontScale } = useWindowDimensions();
+  const { height, fontScale } = useViewport();
   const queued = queue.items.some((item) => item.video_id === video?.video_id);
   const [view, setView] = useState<MenuView>("actions");
   const [currentVideo, setCurrentVideo] = useState(video);
@@ -255,12 +257,13 @@ function VideoActionMenu({ api, actionConfig, onClose, onOpenChannel, onRemove, 
 
   return (
     <Modal animationType="none" onRequestClose={goBack} onShow={() => setShown(true)} transparent visible>
+      <TvModalCanvas>
       <TvFocusScope style={styles.fill}>
       <TVFocusGuideView accessibilityViewIsModal autoFocus destinations={entryTarget ? [entryTarget] : undefined} trapFocusDown trapFocusLeft trapFocusRight trapFocusUp style={styles.overlay}>
         <TvScreenTransition surface="glass" radius={36} style={[styles.panel, { height: panelHeight }]}>
           <View style={styles.videoSummary}>
             <View style={styles.thumbnailFrame}>
-              {currentVideo.thumbnail ? <Image source={api.thumbnailSource(currentVideo.thumbnail)} resizeMode="cover" style={styles.thumbnail} /> : null}
+              {currentVideo.thumbnail ? <Image source={imageSourceWithHeaders(api.thumbnailSource(currentVideo.thumbnail))} resizeMode="cover" style={styles.thumbnail} /> : null}
               {formatVideoDuration(currentVideo.duration) ? <View style={styles.duration}><Text style={styles.durationText}>{formatVideoDuration(currentVideo.duration)}</Text></View> : null}
             </View>
             <Text numberOfLines={3} style={styles.videoTitle}>{currentVideo.title}</Text>
@@ -370,6 +373,7 @@ function VideoActionMenu({ api, actionConfig, onClose, onOpenChannel, onRemove, 
         </TvScreenTransition>
       </TVFocusGuideView>
       </TvFocusScope>
+      </TvModalCanvas>
     </Modal>
   );
 }

@@ -33,3 +33,8 @@ export function applyPendingIframeCaptions(player: WatchPlayerHandle): boolean |
   const language = pending.get(player);
   return language ? setIframeCaptions(player, true, language) : null;
 }
+
+/** Forget a caption request the current video never met, so the next video starts clean. */
+export function clearPendingIframeCaptions(player: WatchPlayerHandle): void {
+  pending.delete(player);
+}

@@ -1,10 +1,13 @@
 import { localeFormats } from "../localeFormats";
 import { surfaceEs } from "./features/surface/es";
+import { playerMenuEs } from "./features/playerMenu/es";
 import { publicSharingEs } from "./features/publicSharing/es";
+import { invidiousEs } from "./features/invidious/es";
 import { localChannelsEs } from "./features/localChannels/es";
 import { feedDayDividersEs } from "./features/feedDayDividers/es";
 import { scheduledProgressEs } from "./features/scheduledProgress/es";
 import { commentsLimitEs } from "./features/commentsLimit/es";
+import { liveChatEs } from "./features/liveChat/es";
 import { feedBuilderEs } from "./features/feedBuilder/es";
 import { clusterEs } from "./features/cluster/es";
 import { notificationsEs } from "./features/notifications/es";
@@ -15,11 +18,14 @@ import type { Locale } from "../types";
 export const es: Locale = {
   messages: {
     ...surfaceEs,
+    ...playerMenuEs,
     ...publicSharingEs,
+    ...invidiousEs,
     ...localChannelsEs,
     ...feedDayDividersEs,
     ...scheduledProgressEs,
     ...commentsLimitEs,
+    ...liveChatEs,
     ...feedBuilderEs,
     ...clusterEs,
     ...notificationsEs,
@@ -1289,6 +1295,7 @@ export const es: Locale = {
     loginWithPasskey: "Iniciar sesión con una clave de acceso",
     loginWithSso: "Iniciar sesión con SSO",
     loginInvalid: "Credenciales no válidas",
+    loginThrottled: "Demasiados intentos fallidos. Inténtalo de nuevo más tarde.",
     loginProxyMissing: "No se ha recibido ninguna cabecera de autenticación. Comprueba la configuración del proxy inverso.",
     loginError: "Error al iniciar sesión",
     logout: "Cerrar sesión",

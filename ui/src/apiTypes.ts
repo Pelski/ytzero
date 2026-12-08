@@ -403,6 +403,31 @@ export interface SearchResult {
   downloads_enabled: boolean;
   downloads_allowed: boolean;
 }
+export type LiveChatBadge = "owner" | "moderator" | "verified" | "member";
+export type LiveChatMessageKind = "message" | "paid" | "membership" | "system";
+export interface LiveChatMessage {
+  id: string;
+  kind: LiveChatMessageKind;
+  author: string;
+  authorChannelId: string | null;
+  authorAvatar: string | null;
+  badges: LiveChatBadge[];
+  text: string;
+  publishedAt: string | null;
+  amount: string | null;
+}
+export interface LiveChatResponse {
+  available: boolean;
+  messages: LiveChatMessage[];
+  removedMessageIds: string[];
+  removedAuthorIds: string[];
+  replacements: { targetId: string; message: LiveChatMessage }[];
+  /** Token for the next poll; null once the chat cannot be followed further. */
+  continuation: string | null;
+  reason: "unavailable" | "disabled" | "ended" | null;
+  /** Milliseconds to wait before the next poll. */
+  pollAfterMs: number;
+}
 export interface ChannelSearchResult {
   channelId: string;
   title: string;

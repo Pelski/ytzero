@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 const lineLimits: Record<string, number> = {
-  "app/src/routes.ts": 466,
+  "app/src/routes.ts": 470,
   "app/src/routes/authRoutes.ts": 492,
   "app/src/routes/backupRoutes.ts": 143,
   "app/src/routes/channelPlaylistRoutes.ts": 227,

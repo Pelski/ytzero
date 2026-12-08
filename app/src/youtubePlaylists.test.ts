@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { playlistContinuationBody, playlistContinuationToken, playlistVideoFromLockup } from "./youtube";
+import { parseChannelPlaylistsHtml, playlistContinuationBody, playlistContinuationToken, playlistVideoFromLockup } from "./youtube";
 
 describe("YouTube playlist view models", () => {
   test("parses current video lockups", () => {
@@ -33,5 +33,20 @@ describe("YouTube playlist view models", () => {
       context: { client: { clientName: "WEB", clientVersion: "1.0", hl: "fr", gl: "US" } },
       continuation: "next-page",
     });
+  });
+});
+
+describe("channel podcast lockups", () => {
+  test("lists podcast lockups next to ordinary playlists", () => {
+    const lockup = (id: string, type: string, title: string) => ({
+      contentId: id, contentType: type,
+      metadata: { lockupMetadataViewModel: { title: { content: title } } },
+    });
+    const html = `ytInitialData = ${JSON.stringify({ items: [
+      { lockupViewModel: lockup("PLplain", "LOCKUP_CONTENT_TYPE_PLAYLIST", "Plain") },
+      { lockupViewModel: lockup("PLpodcast", "LOCKUP_CONTENT_TYPE_PODCAST", "Podcast") },
+      { lockupViewModel: lockup("vid", "LOCKUP_CONTENT_TYPE_VIDEO", "Video") },
+    ] })};`;
+    expect(parseChannelPlaylistsHtml(html).map((playlist) => playlist.playlistId)).toEqual(["PLplain", "PLpodcast"]);
   });
 });

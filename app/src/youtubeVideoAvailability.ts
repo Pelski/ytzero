@@ -1,3 +1,6 @@
+import { youtubeFetch } from "./youtubeFetch";
+import { mentionsDeletedVideo } from "./youtubeLocaleText";
+
 export class PrivateVideoError extends Error {
   readonly code = "PRIVATE_VIDEO";
 
@@ -23,7 +26,7 @@ export function isPrivateVideoError(error: unknown): boolean {
 
 export function isDeletedVideoError(error: unknown): boolean {
   return error instanceof DeletedVideoError
-    || (error instanceof Error && /\b(?:video unavailable|video (?:has been|was) removed|removed by (?:the )?uploader|vidéo non disponible|video nicht verfügbar|film niedostępny)\b/i.test(error.message));
+    || (error instanceof Error && mentionsDeletedVideo(error.message));
 }
 
 /** Choose the most authoritative source's verdict: watch page, client, embed. */
@@ -45,7 +48,7 @@ export function videoOEmbedAvailabilityFromStatus(status: number): VideoOEmbedAv
 
 export async function fetchVideoOEmbedAvailability(
   videoId: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: (input: string, init?: RequestInit) => Promise<Response> = youtubeFetch,
 ): Promise<VideoOEmbedAvailability> {
   const watchUrl = `https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
   const response = await fetchImpl(

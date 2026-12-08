@@ -66,6 +66,7 @@ import {
   type ImportCommitPayload,
   type ImportCommitResult,
   type ImportManifest,
+  type LiveChatResponse,
   type MembersOnlyVisibility,
   type ManagedPublicShare,
   type NotificationCategory,
@@ -191,6 +192,11 @@ export const api = {
     }),
   cleanupUndo: () => http<{ restored: number }>("/cleanup/undo", { method: "POST", body: "{}" }),
   inProgress: () => sharedGet<{ videos: Video[] }>("in-progress", "/in-progress"),
+  liveChat: (videoId: string, continuation?: string | null) =>
+    http<LiveChatResponse>(`/videos/${encodeURIComponent(videoId)}/live-chat`, {
+      method: "POST",
+      body: JSON.stringify(continuation ? { continuation } : {}),
+    }),
   youtubeSearch: (q: string) => http<{ results: SearchResult[]; channels: ChannelSearchResult[]; restricted?: boolean }>(`/search/youtube?q=${encodeURIComponent(q)}`),
   searchSuggestions: (q: string, signal?: AbortSignal) =>
     http<SearchSuggestionsResponse>(`/search/suggest?q=${encodeURIComponent(q)}`, { signal }),
@@ -260,7 +266,7 @@ export const api = {
   videoDownload: (id: string) =>
     http<{ download: VideoDownload | null; progress: { percent: number; total_bytes: number | null; speed: string | null } | null }>(`/videos/${id}/download`),
   removeDownload: (id: string, profileId?: number) =>
-    http<{ ok: true }>(`/videos/${id}/download${profileId ? `?profile_id=${profileId}` : ""}`, { method: "DELETE" }),
+    http<{ ok: true; queue: { status: Video["status"]; bucket: Bucket | null } | null }>(`/videos/${id}/download${profileId ? `?profile_id=${profileId}` : ""}`, { method: "DELETE" }),
   pinDownload: (id: string, pinned: boolean, profileId?: number) =>
     http<{ ok: true; download: VideoDownload | null }>(`/videos/${id}/download/pin${profileId ? `?profile_id=${profileId}` : ""}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   streamUrl: (id: string) => `/api/videos/${id}/stream`,

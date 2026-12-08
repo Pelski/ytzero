@@ -266,6 +266,20 @@ control groups may carry the separate `public_sharing` capability as portable
 configuration; because the normal profile-role defaults omit it, an older
 archive with no such capability restores with public sharing denied.
 
+The Invidious-compatible API (`app/src/compat/invidious`) keeps two secret,
+machine-bound tables, neither of which is exposed through settings, diagnostics
+or any portable backup section. `invidious_compat_policy` holds the default-off
+administrator switch (overridden by `YTZERO_INVIDIOUS_COMPAT`, which is itself
+never exported) and the random key that signs media and caption links;
+`invidious_client_tokens` holds one row per client token with a profile id, a
+label, timestamps and the SHA-256 digest of the token. The token itself is
+returned once in the creation response and is never stored, logged or
+retrievable again; revoking deletes the row. Signed links expire on their own
+within three hours. An exact stopped-instance (or PostgreSQL) backup preserves
+both tables; a portable restore never recreates tokens, so apps must be given
+new ones. `invidiousBackup.test.ts` asserts that a full portable archive
+contains no token, digest, signing key or label.
+
 ### Portable configuration and organization
 
 - `settings`: only registered, non-secret global settings. Exclude Child Lock
@@ -716,6 +730,18 @@ archive with no such capability restores with public sharing denied.
   is excluded from portable and exact server-side backups; restoring a backup
   leaves it unchanged. While it is off no navigation key handler is installed.
 
+- The direct player's gear menu keeps three machine-bound player preferences in
+  browser `localStorage`: `ytzero.player.preferAv1` (prefer AV1 over H.264 where
+  a resolution has both; `1` = on, `0` or absent = off), `ytzero.player.stableVolume`
+  and `ytzero.player.voiceBoost` (Web Audio sound processing; `1` = on, `0` or absent =
+  off). They describe this browser's decoders and speakers, not the user, are
+  never written to profile settings or sent to the server, and are excluded from
+  portable and exact server-side backups; restoring a backup leaves them
+  unchanged. The chosen quality and audio track and the sleep timer are
+  transient per-page state and are never stored. A mute that the browser forced
+  to allow autoplay is not stored either: only the viewer's own mute is kept in
+  `localPlayerMuted`.
+
 - passwords and PIN hashes
 - environment-owned authentication overrides and the `YTZERO_AUTH_PASSWORD`
   secret; they are machine-bound runtime configuration and are never persisted,
@@ -773,6 +799,13 @@ language and display limit as portable configuration through its profile
 adapter. Fetched completions are a bounded, short-lived in-memory cache and
 are never included in backups. Enabling the plugin sends typed queries to
 YouTube; the core local-channel type-ahead never makes an external request.
+
+The opt-in live-chat plugin has no settings of its own: its enabled flag is the
+only portable state and travels with `instance.plugins`. Chat messages and the
+cached InnerTube credentials the server uses to read them are transient
+in-memory data; they are never stored or exported. Enabling the plugin makes the
+server request the chat of streams a profile watches from YouTube. Child
+profiles never receive chat.
 
 The TubeArchivist adapter exports only its harmless refresh interval and two-way
 watched-sync policy. Its server URL is machine-bound, its API token is a secret,

@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Volume2, VolumeX } from "lucide-react";
 import type { AvailableSubtitle, SponsorSegment, VideoChapter, VideoSubtitle } from "../api";
@@ -8,6 +8,10 @@ import { useI18n } from "../i18n";
 import SubtitlePicker from "./SubtitlePicker";
 import { downloadScreenshotCanvas, type PlayerScreenshotFormat } from "../playerScreenshot";
 import { enforceLocalPlayerVolume } from "../localPlayerVolume";
+import { createAudioEnhancer, readAudioEnhanceMode, writeAudioEnhanceMode, type AudioEnhancer, type AudioEnhanceMode } from "../playerAudioEnhance";
+import { activeAudioTrack, activeQuality, defaultQuality, type StreamChoice } from "../playerQuality";
+import { useSleepTimer } from "../playerSleepTimer";
+import { shouldUseNativeVideoHls } from "../videoHlsPolicy";
 import { isPlayerFullscreen, togglePlayerFullscreen } from "../playerFullscreen";
 import { suppressPlayerTooltips } from "../playerTooltips";
 import { stepPlaybackRate } from "../playbackSpeedStep";
@@ -21,6 +25,9 @@ import {
   type LocalPlayerTap,
 } from "../localPlayerTapGesture";
 import { useVideoHlsSource } from "./useVideoHlsSource";
+import { useDirectStreamChoice } from "./useDirectStreamChoice";
+import { useForcedAutoplayMute } from "./useForcedAutoplayMute";
+import PlayerSettingsMenu from "./PlayerSettingsMenu";
 import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
@@ -116,6 +123,9 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   exitStreamingLabel?: string;
   onDownload?: () => void;
   downloadLabel?: string;
+  /** Element to fullscreen instead of the player itself. A host that outlives the player lets
+   * fullscreen carry over when the page swaps this player for the next video's. */
+  fullscreenRef?: RefObject<HTMLElement | null>;
 }>(function LocalPlayer({
   src,
   compatibilitySrc,
@@ -156,6 +166,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   exitStreamingLabel,
   onDownload,
   downloadLabel,
+  fullscreenRef,
 }, ref) {
   const { t } = useI18n();
   const [incompatibleSource, setIncompatibleSource] = useState<{ src: string; position: number; playing: boolean } | null>(null);
@@ -173,6 +184,14 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const endedRef = useRef(false);
   const spaceHoldTimerRef = useRef<number | null>(null);
   const spaceHoldActiveRef = useRef(false);
+  const menuOpenRef = useRef(false);
+  const pointerOverControlsRef = useRef(false);
+  // Browsers fire mousemove for a still pointer when the cursor or the layout under
+  // it changes (for example when the controls hide); only real movement counts.
+  const lastMouseRef = useRef<{ x: number; y: number } | null>(null);
+  // True from a quality/audio switch until the new stream can play, so the time
+  // display does not flash 0:00 while the stream reloads at the same position.
+  const switchingRef = useRef(false);
 
   const [playing, setPlaying] = useState(false);
   const [buffering, setBuffering] = useState(true);
@@ -184,10 +203,45 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const raw = Number(localStorage.getItem(VOLUME_KEY));
     return Number.isFinite(raw) && raw >= 0 && raw <= 1 && localStorage.getItem(VOLUME_KEY) !== null ? raw : 1;
   });
+  const { forceMute, isViewerChoice } = useForcedAutoplayMute(videoRef, setMuted);
+  // The gear's Quality and Audio track only exist for direct HLS streams.
+  const directStream = hls && !live && Boolean(videoId);
+  const streamChoice = useDirectStreamChoice({
+    enabled: directStream,
+    mediaRef: videoRef,
+    src: playbackSrc,
+    startSeconds,
+    videoId,
+    onSwitch: () => { switchingRef.current = true; setBuffering(true); },
+  });
+  const { endsAt: sleepEndsAt, atEnd: sleepAtEnd, set: setSleep } = useSleepTimer(() => videoRef.current?.pause());
+
+  // Stable volume / Voice boost need the sound to be same-origin and not played by
+  // the browser's native HLS pipeline, which Web Audio cannot tap.
+  const audioEnhanceAvailable = useMemo(() => {
+    if (typeof AudioContext === "undefined" && !Reflect.has(window, "webkitAudioContext")) return false;
+    if (!playbackSrc.startsWith("/")) return false;
+    const nativeHls = hls && shouldUseNativeVideoHls(document.createElement("video").canPlayType("application/vnd.apple.mpegurl"), navigator.vendor);
+    return !nativeHls;
+  }, [hls, playbackSrc]);
+  const [enhanceMode, setEnhanceMode] = useState<AudioEnhanceMode>(() => readAudioEnhanceMode(localStorage));
+  const enhancerRef = useRef<AudioEnhancer | null>(null);
+  const [graphOwnsVolume, setGraphOwnsVolume] = useState(false);
+  // Once Web Audio carries the sound its volume stage owns the viewer's volume and
+  // the element stays at full level, so the two never fight over it.
+  const mediaVolume = graphOwnsVolume ? 1 : volume;
+  const changeEnhanceMode = useCallback((patch: Partial<AudioEnhanceMode>) => {
+    setEnhanceMode((current) => {
+      const next = { ...current, ...patch };
+      writeAudioEnhanceMode(localStorage, next);
+      return next;
+    });
+  }, []);
   const [controlsVisible, setControlsVisible] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
-  const [isFullscreen, setIsFullscreen] = useState(false);
+  // A player mounted while its fullscreen host is already fullscreen starts out fullscreen.
+  const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenRef?.current && fullscreenRef.current.ownerDocument.fullscreenElement === fullscreenRef.current));
 
   // ---------- subtitles ----------
   const trackRef = useRef<HTMLTrackElement>(null);
@@ -317,14 +371,30 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
 
   const showControls = useCallback(() => {
     setControlsVisible(true);
-    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
-    hideTimerRef.current = window.setTimeout(() => {
-      const v = videoRef.current;
-      // A control focused with the keyboard or a remote must stay visible while it has focus.
-      if (remoteNavigationOn() && document.activeElement?.closest(".lp-controls")) return;
-      if (v && !v.paused && !v.ended) setControlsVisible(false);
-    }, CONTROLS_HIDE_MS);
+    const arm = () => {
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = window.setTimeout(() => {
+        hideTimerRef.current = null;
+        const v = videoRef.current;
+        if (!v || v.paused || v.ended) return;
+        // An open menu, a hovered control bar, or a control focused with the keyboard
+        // or a remote keeps the controls up; check again later instead of giving up.
+        if (menuOpenRef.current || pointerOverControlsRef.current
+          || (remoteNavigationOn() && document.activeElement?.closest(".lp-controls"))) {
+          arm();
+          return;
+        }
+        setControlsVisible(false);
+      }, CONTROLS_HIDE_MS);
+    };
+    arm();
   }, []);
+  const onRootMouseMove = (event: ReactMouseEvent<HTMLDivElement>) => {
+    const last = lastMouseRef.current;
+    if (last && last.x === event.screenX && last.y === event.screenY) return;
+    lastMouseRef.current = { x: event.screenX, y: event.screenY };
+    showControls();
+  };
 
   useEffect(() => () => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -361,13 +431,12 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       const video = videoRef.current;
       if (!video) return;
       video.play().catch(() => {
-        video.muted = true;
-        setMuted(true);
+        forceMute(video);
         video.play().catch(() => {});
       });
     },
     destroy: () => videoRef.current?.pause(),
-  }), []);
+  }), [forceMute]);
 
   // Initial position, rate and volume once metadata is in.
   const onLoadedMetadata = () => {
@@ -377,7 +446,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const initialPosition = compatibility?.position ?? startSeconds;
     if (!hls && initialPosition > 0 && initialPosition < v.duration - 5) v.currentTime = initialPosition;
     v.playbackRate = playbackRate;
-    enforceLocalPlayerVolume(v, volume);
+    enforceLocalPlayerVolume(v, mediaVolume);
     v.muted = muted;
     setBuffering(false);
   };
@@ -386,27 +455,33 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   // via MSE after the element's autoplay attribute is evaluated, so playback
   // must be started explicitly once the manifest is parsed. If the browser
   // blocks autoplay-with-sound, retry muted (always allowed) so the stream
-  // actually plays — the viewer can unmute from the volume control.
+  // actually plays; the first click or key press gives the sound back. After a
+  // quality or audio switch the stream continues as it was: playing or paused.
   const tryStreamAutoplay = useCallback(() => {
-    if (!autoplay) return;
+    const resume = streamChoice.resumeRef.current;
+    if (resume ? !resume.playing : !autoplay) return;
     const v = videoRef.current;
     if (!v) return;
     v.play().catch(() => {
-      v.muted = true;
-      setMuted(true);
+      forceMute(v);
       v.play().catch(() => {});
     });
-  }, [autoplay]);
+  }, [autoplay, forceMute, streamChoice.resumeRef]);
 
   useVideoHlsSource({
     active: hls,
     durationSeconds,
     mediaRef: videoRef,
-    onFatalError: onError,
+    onFatalError: () => {
+      // A quality or audio track that fails to play falls back to the default stream first.
+      if (streamChoice.recoverFromFatal()) return;
+      onError?.();
+    },
     onReady: tryStreamAutoplay,
-    src: playbackSrc,
-    startSeconds,
+    src: streamChoice.playbackSrc,
+    startSeconds: streamChoice.startSeconds,
   });
+
 
   useEffect(() => {
     const v = videoRef.current;
@@ -415,10 +490,27 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
 
   useEffect(() => {
     const v = videoRef.current;
-    if (v) { enforceLocalPlayerVolume(v, volume); v.muted = muted; }
+    if (v) { enforceLocalPlayerVolume(v, mediaVolume); v.muted = muted; }
     localStorage.setItem(VOLUME_KEY, String(volume));
-    localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
-  }, [volume, muted]);
+    // A mute forced by the browser's autoplay rules is not the viewer's choice.
+    if (isViewerChoice(muted)) localStorage.setItem(MUTED_KEY, muted ? "1" : "0");
+  }, [volume, muted, mediaVolume, isViewerChoice]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || !audioEnhanceAvailable) return;
+    enhancerRef.current ??= createAudioEnhancer(video, { onGraphReady: () => setGraphOwnsVolume(true) });
+    enhancerRef.current.update(enhanceMode, volume);
+  }, [audioEnhanceAvailable, enhanceMode, volume]);
+  // The enhancer lives as long as its <video>: StrictMode's simulated unmount keeps the element
+  // in the document, and closing the context then would leave the element wired to a dead graph.
+  useEffect(() => () => {
+    window.setTimeout(() => {
+      if (videoRef.current?.isConnected) return;
+      enhancerRef.current?.destroy();
+      enhancerRef.current = null;
+    }, 0);
+  }, []);
 
   const togglePlay = useCallback(() => {
     if (transportLocked) {
@@ -444,10 +536,10 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   }, [showControls, transportLocked]);
 
   const toggleFullscreen = useCallback(() => {
-    const el = rootRef.current;
+    const el = fullscreenRef?.current ?? rootRef.current;
     if (!el) return;
     togglePlayerFullscreen(el);
-  }, []);
+  }, [fullscreenRef]);
 
   const clearPendingTouchTap = useCallback(() => {
     if (touchTapTimerRef.current !== null) window.clearTimeout(touchTapTimerRef.current);
@@ -585,7 +677,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     const bindings = resolveShortcutBindings(keyboardShortcuts);
     const matches = (action: Parameters<typeof shortcutActionMatches>[0], event: KeyboardEvent) => shortcutActionMatches(action, event, bindings);
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as Element).closest("input,textarea,select,[contenteditable]")) return;
+      if ((e.target as Element).closest("input,textarea,select,[contenteditable],.lp-settings-menu,.lp-settings-trigger")) return;
       const isTransportShortcut = (["temporaryBoost", "togglePlay", "seekBack10", "seekForward10", "previousFrame", "nextFrame", "speedDown", "speedUp", "seekPercent", "previousChapter", "nextChapter", "seekBack", "seekForward"] as const).some((action) => matches(action, e));
       if (transportLocked && isTransportShortcut) {
         e.preventDefault();
@@ -636,7 +728,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     };
     const onKeyUp = (e: KeyboardEvent) => {
       if (!matches("temporaryBoost", e)) return;
-      if ((e.target as Element).closest("input,textarea,select,[contenteditable]")) return;
+      if ((e.target as Element).closest("input,textarea,select,[contenteditable],.lp-settings-menu,.lp-settings-trigger")) return;
       e.preventDefault();
       if (transportLocked) return;
       if (spaceHoldTimerRef.current != null) {
@@ -783,8 +875,12 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
       onFocusCapture={() => { if (remoteNavigationOn()) showControls(); }}
       onBlurCapture={(event) => { if (remoteNavigationOn() && !event.currentTarget.contains(event.relatedTarget as Node | null)) showControls(); }}
       onDoubleClick={onVideoDoubleClick}
-      onMouseMove={showControls}
-      onMouseLeave={() => { if (playing) setControlsVisible(false); }}
+      onMouseMove={onRootMouseMove}
+      onMouseLeave={() => {
+        lastMouseRef.current = null;
+        pointerOverControlsRef.current = false;
+        if (playing && !menuOpenRef.current) setControlsVisible(false);
+      }}
     >
       <video
         ref={videoRef}
@@ -804,15 +900,16 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         onPause={() => { setPlaying(false); setControlsVisible(true); }}
         onWaiting={() => setBuffering(true)}
         onPlaying={() => setBuffering(false)}
-        onCanPlay={() => setBuffering(false)}
+        onCanPlay={() => { switchingRef.current = false; setBuffering(false); }}
         onTimeUpdate={(e) => {
           // The custom slider is the source of truth. In particular, preserve
           // it across Firefox seeks/media transitions near the end of a file.
-          enforceLocalPlayerVolume(e.currentTarget, volume);
+          enforceLocalPlayerVolume(e.currentTarget, mediaVolume);
+          if (switchingRef.current) return;
           setCurrentTime(e.currentTarget.currentTime);
           updateBuffered();
         }}
-        onVolumeChange={(e) => enforceLocalPlayerVolume(e.currentTarget, volume)}
+        onVolumeChange={(e) => enforceLocalPlayerVolume(e.currentTarget, mediaVolume)}
         onProgress={updateBuffered}
         onDurationChange={(e) => setDuration(Number.isFinite(e.currentTarget.duration) ? e.currentTarget.duration : 0)}
         onEnded={() => {
@@ -875,7 +972,11 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
         </button>
       )}
 
-      <div className={`lp-controls${controlsVisible || !playing ? " visible" : ""}`}>
+      <div
+        className={`lp-controls${controlsVisible || !playing ? " visible" : ""}`}
+        onPointerEnter={(event) => { if (event.pointerType === "mouse") pointerOverControlsRef.current = true; }}
+        onPointerLeave={() => { pointerOverControlsRef.current = false; }}
+      >
         <div
           ref={barRef}
           className={`lp-bar${transportLocked ? " lp-bar--locked" : ""}`}
@@ -935,7 +1036,7 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             </>
           )}
           {!live && onDownload && (
-            <button className="lp-btn" onClick={onDownload} aria-label={downloadLabel} disabled={transportLocked}>
+            <button className="lp-btn" onClick={() => onDownload()} aria-label={downloadLabel} disabled={transportLocked}>
               <ArrowDownToLine size={19} />
             </button>
           )}
@@ -952,6 +1053,27 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
             onRefresh={subtitleCatalog ? undefined : refreshSubtitles}
             onSelect={pickSubLang}
             onToggle={toggleSubtitles}
+          />
+          <PlayerSettingsMenu
+            quality={directStream ? {
+              loading: streamChoice.loading,
+              rows: streamChoice.rows,
+              active: activeQuality(streamChoice.options, streamChoice.choice),
+              auto: streamChoice.choice.quality === null,
+              autoQuality: defaultQuality(streamChoice.options),
+              preferAv1: streamChoice.preferAv1,
+              canChooseCodec: streamChoice.canChooseCodec,
+              onSelect: (quality) => streamChoice.choose({ quality: quality?.id ?? null }),
+              onPreferAv1: streamChoice.setPreferAv1,
+            } : undefined}
+            audio={directStream && streamChoice.options && streamChoice.options.audioTracks.length > 1 ? {
+              tracks: streamChoice.options.audioTracks,
+              selected: activeAudioTrack(streamChoice.options, streamChoice.choice),
+              onSelect: (track) => streamChoice.choose({ audio: track.default ? null : track.id }),
+            } : undefined}
+            enhance={audioEnhanceAvailable ? { mode: enhanceMode, onChange: changeEnhanceMode } : undefined}
+            sleep={{ endsAt: sleepEndsAt, atEnd: sleepAtEnd, onSet: setSleep }}
+            onOpenChange={(open) => { menuOpenRef.current = open; showControls(); }}
           />
           <button className="lp-btn" onClick={() => void takeScreenshot()} aria-label={`${t("playerScreenshot")} (S)`} disabled={buffering}>
             <Camera size={19} />

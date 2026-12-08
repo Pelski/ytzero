@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVideoPlayer, VideoView } from "expo-video";
-import { AppState, Modal, StyleSheet, Text, View } from "react-native";
+import { AppState, Modal, Platform, StyleSheet, Text, View } from "react-native";
 import { ApiError, type YtZeroApi } from "../api";
 import type { Translate } from "../i18n";
 import { PlaybackProgress, validPlaybackPosition, type PlaybackResult } from "../playback";
@@ -19,6 +19,7 @@ import { shortsNavigation, type PlaybackQueueContext } from "../playbackQueue";
 import { focusWhenReady, suspendBackgroundFocusRedirects } from "../focus";
 import { TvFocusScope } from "./TvFocusScope";
 import { useTvModalBack } from "../useTvModalBack";
+import { TvModalCanvas } from "./TvModalCanvas";
 
 type Props = {
   api: YtZeroApi; video: Video; startPosition: number; incognito: boolean; isChild: boolean; t: Translate;
@@ -38,6 +39,13 @@ function playbackFailure(error: unknown): Failure {
   return error instanceof ApiError ? error.status === 403 ? "playbackRestricted" : error.status === 401 ? "playbackSessionExpired"
     : [404, 409, 503].includes(error.status) ? "playbackUnavailable" : "playbackError" : "playbackError";
 }
+
+/**
+ * tvOS presents AVKit's own full-screen controller. On Android the native
+ * full-screen route is a separate activity outside the React Native modal, so
+ * the player stays in the modal's own VideoView instead.
+ */
+const nativeFullscreen = Platform.OS === "ios";
 
 /** One modal and one AVKit controller for the entire Shorts session. */
 export function TvNativePlayer(props: Props) {
@@ -153,7 +161,11 @@ export function TvNativePlayer(props: Props) {
 
   const exitPresentation = async () => {
     try {
-      if (session.current && await dismissPlayer(session.current.entry.player)) {
+      if (!nativeFullscreen) {
+        fullscreen.current = false;
+        setPresented(false);
+        if (!failure.current) void close();
+      } else if (session.current && await dismissPlayer(session.current.entry.player)) {
         fullscreen.current = false;
         setPresented(false);
         if (!failure.current) void close();
@@ -263,7 +275,7 @@ export function TvNativePlayer(props: Props) {
     void (async () => {
       if (!fullscreen.current) {
         fullscreen.current = true;
-        await view.current?.enterFullscreen();
+        if (nativeFullscreen) await view.current?.enterFullscreen();
         if (!current()) return;
         setPresented(true);
       }
@@ -299,6 +311,9 @@ export function TvNativePlayer(props: Props) {
       player.addListener("playToEnd", () => {
         const current = session.current;
         if (!current || current.entry !== active || current.finished || switching.current) return;
+        // An Android player with no media loaded yet reports an ended playlist
+        // right after opening; only an item that actually played can have ended.
+        if (!current.didPlay) return;
         current.completed = active.video.live_status !== "live";
         const next = latest.current.advanceOnEnd ? latest.current.nextVideo : null;
         if (next) void advance(next);
@@ -382,13 +397,13 @@ export function TvNativePlayer(props: Props) {
     <Modal visible animationType="none" onShow={() => { modalShown.current = true; setModalVisible(true); present(); }} onRequestClose={() => { if (fullscreen.current) void exitPresentation(); else void close(); }}>
       <TvFocusScope style={styles.screen}>
         <VideoView ref={view} player={active?.player ?? null} style={StyleSheet.absoluteFill} nativeControls contentFit="contain"
-          fullscreenOptions={{ enable: true }} allowsPictureInPicture={false}
+          fullscreenOptions={{ enable: nativeFullscreen }} allowsPictureInPicture={false}
           onFullscreenExit={() => {
             fullscreen.current = false;
             setPresented(false);
             if (!failure.current) void close();
           }} />
-        {!presented && !dismissing ? <View style={styles.panel}>
+        {!presented && !dismissing ? <TvModalCanvas><View style={styles.panel}>
           {!error ? <TvLoadingMark accessibilityLabel={t("preparingPlayback")} size={48} /> : null}
           <Text style={styles.eyebrow}>{error ? t("playbackErrorTitle") : t("preparingPlayback")}</Text>
           <Text accessibilityRole="header" numberOfLines={3} style={styles.title}>{currentVideo.title}</Text>
@@ -398,7 +413,7 @@ export function TvNativePlayer(props: Props) {
             <TvButton ref={detailsButton} deferPress label={t("videoDetails")} preferredFocus={!error || error === "playbackRestricted"} onFocus={() => setPanelFocused(true)} onPress={() => { showDetails.current = true; void close(); }} />
             {error && error !== "playbackRestricted" ? <TvButton ref={retryButton} label={t("tryAgain")} preferredFocus variant="primary" onPress={() => { switching.current = false; setAttempt((value) => value + 1); }} /> : null}
           </View>
-        </View> : null}
+        </View></TvModalCanvas> : null}
       </TvFocusScope>
     </Modal>
   );

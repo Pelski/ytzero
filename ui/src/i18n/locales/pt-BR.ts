@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfacePtBr } from "./features/surface/pt-BR";
+import { playerMenuPtBr } from "./features/playerMenu/pt-BR";
 import { publicSharingPtBr } from "./features/publicSharing/pt-BR";
+import { invidiousPtBr } from "./features/invidious/pt-BR";
 import { localChannelsPtBr } from "./features/localChannels/pt-BR";
 import { feedDayDividersPtBr } from "./features/feedDayDividers/pt-BR";
 import { scheduledProgressPtBr } from "./features/scheduledProgress/pt-BR";
 import { commentsLimitPtBr } from "./features/commentsLimit/pt-BR";
+import { liveChatPtBr } from "./features/liveChat/pt-BR";
 import { feedBuilderPtBr } from "./features/feedBuilder/pt-BR";
 import { clusterPtBr } from "./features/cluster/pt-BR";
 import { notificationsPtBr } from "./features/notifications/pt-BR";
@@ -15,11 +18,14 @@ import { remoteNavigationPtBr } from "./features/remoteNavigation/pt-BR";
 export const ptBR: Locale = {
   messages: {
     ...surfacePtBr,
+    ...playerMenuPtBr,
     ...publicSharingPtBr,
+    ...invidiousPtBr,
     ...localChannelsPtBr,
     ...feedDayDividersPtBr,
     ...scheduledProgressPtBr,
     ...commentsLimitPtBr,
+    ...liveChatPtBr,
     ...feedBuilderPtBr,
     ...clusterPtBr,
     ...notificationsPtBr,
@@ -1285,6 +1291,7 @@ export const ptBR: Locale = {
     "loginWithPasskey": "Iniciar sessão com a chave mestra",
     "loginWithSso": "Iniciar sessão com SSO",
     "loginInvalid": "Credenciais inválidas",
+    "loginThrottled": "Muitas tentativas malsucedidas. Tente novamente mais tarde.",
     "loginProxyMissing": "Nenhum cabeçalho de autenticação recebido. Verifique sua configuração de proxy reversa.",
     "loginError": "Falha ao iniciar sessão",
     "logout": "Sair",

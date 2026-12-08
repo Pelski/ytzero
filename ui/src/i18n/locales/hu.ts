@@ -1,10 +1,13 @@
 import { localeFormats } from "../localeFormats";
 import { surfaceHu } from "./features/surface/hu";
+import { playerMenuHu } from "./features/playerMenu/hu";
 import { publicSharingHu } from "./features/publicSharing/hu";
+import { invidiousHu } from "./features/invidious/hu";
 import { localChannelsHu } from "./features/localChannels/hu";
 import { feedDayDividersHu } from "./features/feedDayDividers/hu";
 import { scheduledProgressHu } from "./features/scheduledProgress/hu";
 import { commentsLimitHu } from "./features/commentsLimit/hu";
+import { liveChatHu } from "./features/liveChat/hu";
 import { feedBuilderHu } from "./features/feedBuilder/hu";
 import { clusterHu } from "./features/cluster/hu";
 import { notificationsHu } from "./features/notifications/hu";
@@ -18,11 +21,14 @@ import type { Locale } from "../types";
 export const hu: Locale = {
   messages: {
     ...surfaceHu,
+    ...playerMenuHu,
     ...publicSharingHu,
+    ...invidiousHu,
     ...localChannelsHu,
     ...feedDayDividersHu,
     ...scheduledProgressHu,
     ...commentsLimitHu,
+    ...liveChatHu,
     ...feedBuilderHu,
     ...clusterHu,
     ...notificationsHu,
@@ -1182,6 +1188,7 @@ export const hu: Locale = {
     loginWithPasskey: "Bejelentkezés passkeyjel",
     loginWithSso: "Bejelentkezés SSO-val",
     loginInvalid: "Érvénytelen hitelesítő adatok",
+    loginThrottled: "Túl sok sikertelen próbálkozás. Próbálja újra később.",
     loginProxyMissing: "Nem érkezett hitelesítési fejléc. Ellenőrizd a reverse proxy konfigurációját.",
     loginError: "A bejelentkezés sikertelen",
     // profile menu / logout

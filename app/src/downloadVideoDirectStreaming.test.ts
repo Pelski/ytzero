@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
-import { createDownloadVideoDirectStreaming } from "./downloadVideoDirectStreaming";
+import { createDownloadVideoDirectStreaming, parseSelection } from "./downloadVideoDirectStreaming";
 import { createDownloadVideoStreaming } from "./downloadVideoStreaming";
 
 function concat(...parts: Uint8Array<ArrayBufferLike>[]): Uint8Array<ArrayBuffer> {
@@ -148,6 +148,9 @@ function directDependencies(spawn: typeof Bun.spawn, fetchImpl: typeof fetch) {
     prioritizeDownload: async () => true,
     ytdlpStatus: async () => "2026.07.04",
     videoAvailable: async () => true,
+    // Fast, uncached failures; the retry and negative-cache tests opt back in.
+    indexRetryDelaysMs: [] as number[],
+    failedBuildCacheMs: 0,
     spawn,
     fetchImpl,
   };
@@ -488,5 +491,219 @@ describe("direct no-transcode video HLS", () => {
     expect(await streaming.getHlsPlaylist(1, "format-unavailable")).toContain("seg00000.ts");
     expect(transcodeProbes).toBe(2);
     streaming.resetHlsScratch();
+  });
+  test("yt-dlp printing null (age-restricted) yields no sources instead of throwing", async () => {
+    for (const output of ["null", "null\n", "[]", "42", '"text"']) {
+      expect(parseSelection(output, Date.now())).toBeNull();
+    }
+    const spawn = (() => fakeProcess("null\n")) as unknown as typeof Bun.spawn;
+    const fetchImpl = (async () => new Response(null, { status: 500 })) as unknown as typeof fetch;
+    const streaming = createDownloadVideoDirectStreaming(directDependencies(spawn, fetchImpl));
+    expect((await streaming.getDirectHlsPlaylist(1, "age-gated", "index.m3u8")).kind).toBe("unsupported");
+    streaming.resetDirectHlsSessions();
+  });
+
+  test("every lookup excludes the tv_samsung player client", async () => {
+    const media = mediaFixture([6_000, 6_000], [2_000, 2_000]);
+    const commands: string[][] = [];
+    const spawn = ((command: string[]) => {
+      commands.push(command);
+      return fakeProcess(selection(1));
+    }) as unknown as typeof Bun.spawn;
+    const fetchImpl = (async (_input, init) => rangedResponse(media.bytes, new Headers(init?.headers).get("range"))) as typeof fetch;
+    const streaming = createDownloadVideoDirectStreaming(directDependencies(spawn, fetchImpl));
+    expect((await streaming.getDirectHlsPlaylist(1, "samsung", "index.m3u8")).kind).toBe("playlist");
+    const flag = commands[0]!.indexOf("--extractor-args");
+    expect(commands[0]![flag + 1]).toBe("youtube:player_client=default,-tv_samsung");
+    streaming.resetDirectHlsSessions();
+  });
+
+  test("retries a 403 index read a bounded number of times before failing", async () => {
+    const video = mediaFixture([6_000, 6_000], [2_000, 2_000]);
+    const audio = mediaFixture([6_000, 6_000], [500, 500]);
+    let heldBack = 2;
+    let videoRefusals = 0;
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const isVideo = String(input).includes("/video-");
+      if (isVideo && (heldBack === Infinity || heldBack-- > 0)) {
+        videoRefusals++;
+        return new Response(null, { status: 403 });
+      }
+      return rangedResponse(isVideo ? video.bytes : audio.bytes, new Headers(init?.headers).get("range"));
+    }) as typeof fetch;
+    let resolutions = 0;
+    const spawn = (() => fakeProcess(selection(++resolutions))) as unknown as typeof Bun.spawn;
+    const streaming = createDownloadVideoDirectStreaming({ ...directDependencies(spawn, fetchImpl), indexRetryDelaysMs: [1, 1] });
+    expect((await streaming.getDirectHlsPlaylist(1, "held-back", "index.m3u8")).kind).toBe("playlist");
+    expect(videoRefusals).toBe(2);
+    expect(resolutions).toBe(1);
+    streaming.resetDirectHlsSessions();
+
+    heldBack = Infinity;
+    videoRefusals = 0;
+    const refused = createDownloadVideoDirectStreaming({ ...directDependencies(spawn, fetchImpl), indexRetryDelaysMs: [1, 1] });
+    expect((await refused.getDirectHlsPlaylist(1, "refused", "index.m3u8")).kind).toBe("failed");
+    // The first read plus one retry per configured delay, then it gives up.
+    expect(videoRefusals).toBe(3);
+    refused.resetDirectHlsSessions();
+  });
+
+  test("a build that failed at the index stage is remembered briefly per video and choice", async () => {
+    const video = mediaFixture([6_000, 6_000], [2_000, 2_000]);
+    const audio = mediaFixture([6_000, 6_000], [500, 500]);
+    let refuseOnly: string | null = "video-av1";
+    let resolutions = 0;
+    const metadata = (version: number) => {
+      const base = JSON.parse(selection(version));
+      base.formats = [{
+        format_id: "399", url: `https://r1.googlevideo.com/video-av1-v${version}?expire=9999999999`, ext: "mp4", protocol: "https",
+        vcodec: "av01.0.08M.08", acodec: "none", width: 1920, height: 1080, fps: 30, vbr: 2_000,
+      }];
+      return JSON.stringify(base);
+    };
+    const spawn = (() => fakeProcess(metadata(++resolutions))) as unknown as typeof Bun.spawn;
+    let fetches = 0;
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      fetches++;
+      if (refuseOnly && url.includes(refuseOnly)) return new Response(null, { status: 403 });
+      return rangedResponse(url.includes("/video-") ? video.bytes : audio.bytes, new Headers(init?.headers).get("range"));
+    }) as typeof fetch;
+    let clock = 1_000_000;
+    const streaming = createDownloadVideoDirectStreaming({
+      ...directDependencies(spawn, fetchImpl), failedBuildCacheMs: 5_000, now: () => clock,
+    });
+    expect((await streaming.getDirectHlsPlaylist(1, "negative", "index.m3u8", undefined, null, "1080-av01")).kind).toBe("failed");
+    const afterFailure = fetches;
+    // Within the window the same choice answers without touching upstream or yt-dlp again.
+    expect((await streaming.getDirectHlsPlaylist(1, "negative", "index.m3u8", undefined, null, "1080-av01")).kind).toBe("failed");
+    expect(fetches).toBe(afterFailure);
+    // The default stream of the same video is a different choice and is not blocked.
+    expect((await streaming.getDirectHlsPlaylist(1, "negative", "index.m3u8")).kind).toBe("playlist");
+    // After the window it tries again.
+    refuseOnly = null;
+    clock += 5_001;
+    expect((await streaming.getDirectHlsPlaylist(1, "negative", "index.m3u8", undefined, null, "1080-av01")).kind).toBe("playlist");
+    streaming.resetDirectHlsSessions();
+  });
+
+  test("a chosen quality and audio track get their own session; the default stream stays playable", async () => {
+    const video = mediaFixture([6_000, 6_000], [2_000, 2_000]);
+    const audio = mediaFixture([6_000, 6_000], [500, 500]);
+    const expires = 9_999_999_999;
+    const videoFormat = (id: string, codec: string, width: number, height: number, fps = 30) => ({
+      format_id: id, url: `https://r1.googlevideo.com/video-${id}?expire=${expires}`, ext: "mp4", protocol: "https",
+      vcodec: codec, acodec: "none", width, height, fps, vbr: 1_000 + height,
+    });
+    const audioFormat = (id: string, language: string, note: string, abr = 128) => ({
+      format_id: id, url: `https://r1.googlevideo.com/audio-${id}?expire=${expires}`, ext: "m4a", protocol: "https",
+      vcodec: "none", acodec: "mp4a.40.2", abr, audio_channels: 2, language, format_note: note,
+    });
+    const metadata = JSON.parse(selection(1));
+    metadata.formats = [
+      videoFormat("137", "avc1.640028", 1920, 1080, 60),
+      videoFormat("399", "av01.0.08M.08", 1920, 1080),
+      videoFormat("400", "av01.0.12M.08", 2560, 1440),
+      videoFormat("hdr", "av01.0.13M.10", 3840, 2160),
+      audioFormat("140-en", "en-US", "English (US) original (default), medium"),
+      audioFormat("140-de", "de-DE", "German (Germany), medium", 128),
+      audioFormat("140-de-drc", "de-DE", "German (Germany) DRC", 256),
+    ];
+    metadata.formats[3].dynamic_range = "HDR10";
+    metadata.requested_formats[1].language = "en-US";
+    metadata.requested_formats[1].format_note = "English (US) original (default), medium";
+    const requested: string[] = [];
+    let spawns = 0;
+    const spawn = (() => { spawns++; return fakeProcess(JSON.stringify(metadata)); }) as unknown as typeof Bun.spawn;
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      requested.push(url);
+      return rangedResponse(url.includes("/video-") ? video.bytes : audio.bytes, new Headers(init?.headers).get("range"));
+    }) as typeof fetch;
+    const streaming = createDownloadVideoDirectStreaming({ ...directDependencies(spawn, fetchImpl), resourcePath: "direct-hls" });
+
+    const options = await streaming.getDirectOptions(1, "choices");
+    if (options.kind !== "options") throw new Error("missing options");
+    expect(options.options.qualities.map((quality) => quality.id)).toEqual(["1440-av01", "1080-avc1", "1080-av01"]);
+    expect(options.options.defaultQuality).toBe("1080-avc1");
+    expect(options.options.audioTracks).toEqual([
+      { id: "en-US", original: true, default: true },
+      { id: "de-DE", original: false, default: false },
+    ]);
+
+    const generationOf = (playlist: string) => playlist.match(/[?&]v=([a-f0-9]+)/)![1]!;
+    const master = await streaming.getDirectHlsPlaylist(1, "choices", "index.m3u8");
+    const chosen = await streaming.getDirectHlsPlaylist(1, "choices", "index.m3u8", undefined, null, "1440-av01~de-DE");
+    if (master.kind !== "playlist" || chosen.kind !== "playlist") throw new Error("missing playlists");
+    // Child requests repeat the choice, so the two streams never share a generation or session.
+    expect(master.playlist).not.toContain("&q=");
+    expect(chosen.playlist).toContain("&q=1440-av01~de-DE");
+    expect(chosen.playlist).toContain("av01.0.12M.08");
+    expect(generationOf(chosen.playlist)).not.toBe(generationOf(master.playlist));
+    const range = `bytes=${video.references[0].offset}-${video.references[0].offset + 9}`;
+    requested.length = 0;
+    expect((await streaming.getDirectHlsResource(1, "choices", "video.mp4", range, undefined, generationOf(chosen.playlist), "1440-av01~de-DE")).kind).toBe("response");
+    expect((await streaming.getDirectHlsResource(1, "choices", "audio.mp4", range, undefined, generationOf(chosen.playlist), "1440-av01~de-DE")).kind).toBe("response");
+    expect(requested).toEqual([
+      `https://r1.googlevideo.com/video-400?expire=${expires}`,
+      `https://r1.googlevideo.com/audio-140-de?expire=${expires}`,
+    ]);
+    // The default stream's own generation is rejected for the chosen stream and still works for itself.
+    expect((await streaming.getDirectHlsResource(1, "choices", "video.mp4", range, undefined, generationOf(master.playlist), "1440-av01~de-DE")).kind).toBe("stale");
+    expect((await streaming.getDirectHlsResource(1, "choices", "video.mp4", range, undefined, generationOf(master.playlist))).kind).toBe("response");
+    // A format YouTube no longer lists is unsupported without poisoning the default stream.
+    expect((await streaming.getDirectHlsPlaylist(1, "choices", "index.m3u8", undefined, null, "2160-av01")).kind).toBe("unsupported");
+    expect((await streaming.getDirectHlsPlaylist(1, "choices", "index.m3u8")).kind).toBe("playlist");
+    // Invalidation drops every choice of the video: the chosen stream needs a fresh lookup.
+    streaming.invalidateDirectHlsSession("choices", 1);
+    expect(streaming.hasDirectHlsSession(1, "choices")).toBe(false);
+    const spawnsBefore = spawns;
+    const rebuilt = await streaming.getDirectHlsPlaylist(1, "choices", "index.m3u8", undefined, null, "1440-av01~de-DE");
+    if (rebuilt.kind !== "playlist") throw new Error("missing rebuilt playlist");
+    expect(spawns).toBe(spawnsBefore + 1);
+    streaming.resetDirectHlsSessions();
+  });
+  test("sibling sessions refreshing together share one resolution instead of aborting each other", async () => {
+    const video = mediaFixture([6_000, 6_000], [2_000, 2_000]);
+    const audio = mediaFixture([6_000, 6_000], [500, 500]);
+    let resolutions = 0;
+    const metadata = (version: number) => {
+      const base = JSON.parse(selection(version));
+      base.formats = [{
+        format_id: "399", url: `https://r1.googlevideo.com/video-av1-v${version}?expire=9999999999`, ext: "mp4", protocol: "https",
+        vcodec: "av01.0.08M.08", acodec: "none", width: 1920, height: 1080, fps: 30, vbr: 2_000,
+      }];
+      return JSON.stringify(base);
+    };
+    const spawn = (() => {
+      const version = ++resolutions;
+      const process = fakeProcess(metadata(version));
+      if (version === 1) return process;
+      // Later lookups are slow enough for both sessions' refreshes to overlap.
+      return { ...process, exited: new Promise<number>((done) => setTimeout(() => done(0), 20)) } as unknown as ReturnType<typeof Bun.spawn>;
+    }) as unknown as typeof Bun.spawn;
+    const fetchImpl = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const range = new Headers(init?.headers).get("range");
+      // The first lookup's URLs stop working once media is requested, as after a signed-URL expiry.
+      if (url.includes("-v1") && url.includes("/video-") && range && !range.startsWith("bytes=0-")) return new Response(null, { status: 403 });
+      return rangedResponse(url.includes("/video-") ? video.bytes : audio.bytes, range);
+    }) as typeof fetch;
+    const streaming = createDownloadVideoDirectStreaming(directDependencies(spawn, fetchImpl));
+    const generationOf = (playlist: string) => playlist.match(/[?&]v=([a-f0-9]+)/)![1]!;
+    const master = await streaming.getDirectHlsPlaylist(1, "siblings", "index.m3u8");
+    const chosen = await streaming.getDirectHlsPlaylist(1, "siblings", "index.m3u8", undefined, null, "1080-av01");
+    if (master.kind !== "playlist" || chosen.kind !== "playlist") throw new Error("missing playlists");
+    expect(resolutions).toBe(1);
+    const first = video.references[0];
+    const range = `bytes=${first.offset}-${first.offset + 9}`;
+    const [defaultResult, choiceResult] = await Promise.all([
+      streaming.getDirectHlsResource(1, "siblings", "video.mp4", range, undefined, generationOf(master.playlist)),
+      streaming.getDirectHlsResource(1, "siblings", "video.mp4", range, undefined, generationOf(chosen.playlist), "1080-av01"),
+    ]);
+    expect(defaultResult.kind).toBe("response");
+    expect(choiceResult.kind).toBe("response");
+    expect(resolutions).toBe(2);
+    streaming.resetDirectHlsSessions();
   });
 });

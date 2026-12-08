@@ -6,27 +6,6 @@
   max-width: 1750px;
   margin-inline: auto;
 }
-.watch-live-chat {
-  background: var(--surface);
-  border-radius: var(--radius);
-  margin-bottom: 20px;
-  overflow: hidden;
-}
-.watch-live-chat__header {
-  align-items: center;
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  padding: 8px 12px;
-}
-.watch-live-chat__header h2 { font-size: 16px; margin: 0; }
-.watch-live-chat iframe {
-  border: 0;
-  display: block;
-  height: min(65vh, 650px);
-  min-height: 360px;
-  width: 100%;
-}
 .watch-player-stage { min-width: 0; }
 @media (max-width: 1280px) {
   .watch-layout { grid-template-columns: 1fr; }
@@ -81,6 +60,8 @@
 .watch-player iframe { width: 100%; height: 100%; border: none; display: block; }
 .watch-player-yt { width: 100%; height: 100%; }
 .watch-player-yt:focus { outline: none; }
+/* Nothing to show until the embed has been created. */
+.watch-player-yt:empty { display: none; }
 @media (max-width: 640px) {
   /* Let the player use the mobile viewport gutter-to-gutter while the title,
      actions and description below retain the content padding. */

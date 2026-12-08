@@ -37,7 +37,7 @@ import ProfilesSettings, { ProfilePasswordSettings } from "../components/setting
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
 import { ChangelogNote, LogLine, SettingsLoadingState } from "../components/settings/SettingsSupport";
 
-type Tab = "channels" | "tags" | "playlists" | "display" | "notifications" | "plugins" | "sharing" | "advanced" | "profiles" | "auth" | "cluster";
+type Tab = "channels" | "tags" | "playlists" | "display" | "notifications" | "plugins" | "sharing" | "clients" | "advanced" | "profiles" | "auth" | "cluster";
 const TIME_ZONES = (() => {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
   const supported = intl.supportedValuesOf?.("timeZone") ?? [
@@ -55,6 +55,7 @@ const SETTINGS_AREAS: { id: Tab; primaryOnly?: boolean }[] = [
   { id: "notifications" },
   { id: "plugins" },
   { id: "sharing" },
+  { id: "clients" },
   { id: "advanced", primaryOnly: true },
   { id: "profiles" },
   { id: "auth", primaryOnly: true },
@@ -1170,6 +1171,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     const hasVisibleDisplaySection = tabItem.id !== "display" || DISPLAY_PERMISSION_AREAS.some(canManageArea);
     return (!tabItem.primaryOnly || isPrimary)
       && (tabItem.id !== "auth" || canManageAdministrators)
+      // The Invidious API serves a library without the limits applied to restricted profiles.
+      && (tabItem.id !== "clients" || !isChildProfile)
       && (tabItem.id !== "cluster" || clusterAvailable)
       && hasVisibleChannelSection
       && hasVisibleDisplaySection
@@ -1212,6 +1215,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       items: [
         ...(tabIsVisible("plugins") ? [{ value: "plugins", label: t("pluginsTab") }] : []),
         ...(tabIsVisible("sharing") ? [{ value: "sharing", label: t("publicSharingSettingsNav") }] : []),
+        ...(tabIsVisible("clients") ? [{ value: "clients", label: t("invidiousSettingsNav") }] : []),
         ...(tabIsVisible("profiles") ? [{ value: "profiles", label: t("profiles") }] : []),
         ...(tabIsVisible("auth") ? [{ value: "auth", label: t("authTab") }] : []),
       ],

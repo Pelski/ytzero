@@ -3,6 +3,18 @@ import { SUBTITLE_LANGUAGES } from "./subtitleLanguages";
 import { resolvePlaybackLanguage } from "../../shared/uiLanguages";
 
 export const ENHANCE_BRIDGE_VERSION = 1;
+/**
+ * Additive bridge revision, published as `bridge.revision` in the configuration and read
+ * back from extensions as `data-ytzero-enhance-bridge-revision` on `<html>` (absent means 1).
+ * `ENHANCE_BRIDGE_VERSION` changes only for breaking changes (older extensions reject any
+ * other version); a revision only adds behavior, so both sides keep supporting lower ones.
+ * - 1: original bridge.
+ * - 2: the watch page reuses one embed iframe across videos (`data-ytzero-video-id`) and
+ *   owns leaving fullscreen when a video ends.
+ */
+export const ENHANCE_BRIDGE_REVISION = 2;
+export const BRIDGE_REVISION_EMBED_FRAME_REUSE = 2;
+export const ENHANCE_EXTENSION_REVISION_ATTRIBUTE = "data-ytzero-enhance-bridge-revision";
 export const ENHANCE_CONFIGURATION_ELEMENT_ID = "ytzero-enhance-configuration";
 export const ENHANCE_CONFIGURATION_FORMAT = "ytzero.enhance-configuration";
 export const ENHANCE_EXTENSION_STATUS = {
@@ -19,6 +31,25 @@ export const ENHANCE_BRIDGE_EVENTS = {
   playerEvent: "ytzero:enhance:player-event",
   playerCommand: "ytzero:enhance:player-command",
 } as const;
+
+// Every extension bridge, old or new, announces itself with the ready event when it
+// boots; this module loads before the extension's idle-time content script runs.
+let enhanceBridgeAnnounced = false;
+if (typeof document !== "undefined") {
+  document.addEventListener(ENHANCE_BRIDGE_EVENTS.ready, () => { enhanceBridgeAnnounced = true; });
+}
+
+/**
+ * Bridge revision of the active enhancement extension: 0 when none is present, 1 for an
+ * extension that announces itself without publishing a revision (older builds).
+ */
+export function enhanceExtensionRevision(): number {
+  const published = Number(document.documentElement.getAttribute(ENHANCE_EXTENSION_REVISION_ATTRIBUTE));
+  if (Number.isSafeInteger(published) && published >= 1) return published;
+  const statusActive = document.getElementById(ENHANCE_EXTENSION_STATUS.elementId)
+    ?.getAttribute(ENHANCE_EXTENSION_STATUS.attribute) === ENHANCE_EXTENSION_STATUS.activeValue;
+  return enhanceBridgeAnnounced || statusActive ? 1 : 0;
+}
 
 export const ENHANCE_CONTENT_TYPES = ["default", "short", "livestream"] as const;
 export type EnhanceContentType = typeof ENHANCE_CONTENT_TYPES[number];
@@ -243,6 +274,7 @@ export function createEnhanceConfiguration(settings: Partial<AppSettings>) {
     },
     bridge: {
       version: ENHANCE_BRIDGE_VERSION,
+      revision: ENHANCE_BRIDGE_REVISION,
       detailEncoding: "json-string",
       events: ENHANCE_BRIDGE_EVENTS,
       extensionStatus: ENHANCE_EXTENSION_STATUS,

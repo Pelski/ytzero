@@ -72,7 +72,9 @@ export function createChannelSyncJobManager(dependencies: ChannelSyncJobDependen
   const latestByUser = new Map<number, ChannelSyncJob>();
   const activeByUser = new Map<number, ChannelSyncJob>();
   const activeRuns = new Set<Promise<void>>();
-  let sequence = 0;
+  // Revisions must keep rising across restarts: a client holding a pre-restart
+  // job would otherwise ignore every new snapshot and show "Syncing" forever.
+  let sequence = now().getTime();
 
   const changed = (job: ChannelSyncJob) => {
     job.revision++;

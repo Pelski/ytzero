@@ -4,9 +4,14 @@ import { shouldAutoDownloadVideo } from "./downloadContentPolicy";
 
 type EnqueueScheduledDownload = (userId: number, videoId: string) => Promise<boolean>;
 
+/** Whether the tick downloads this user's scheduled queue (downloads on and scheduled downloads on). */
+export async function scheduledDownloadsActive(userId: number): Promise<boolean> {
+  return await profileDownloadsEnabled(userId) && (await dlSettings(userId)).download_scheduled === 1;
+}
+
 export async function enqueueScheduledDownloadsForUser(userId: number, enqueue: EnqueueScheduledDownload): Promise<number> {
+  if (!await scheduledDownloadsActive(userId)) return 0;
   const settings = await dlSettings(userId);
-  if (!await profileDownloadsEnabled(userId) || settings.download_scheduled !== 1) return 0;
 
   // Completed live archives are opt-in; active and upcoming streams never
   // reach the queue. The 30-day window avoids crawling a forgotten backlog.
@@ -26,6 +31,8 @@ export async function enqueueScheduledDownloadsForUser(userId: number, enqueue: 
   let queued = 0;
   for (const row of rows) {
     if (!shouldAutoDownloadVideo(row.is_short, settings.download_shorts === 1)) continue;
+    // The user may have removed or dequeued it since the batch was selected.
+    if (!await database.prepare("SELECT 1 FROM user_videos WHERE user_id=? AND video_id=? AND status='queued'").get(row.user_id, row.video_id)) continue;
     if (await enqueue(row.user_id, row.video_id)) queued++;
   }
   return queued;

@@ -1,11 +1,14 @@
 import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceJa } from "./features/surface/ja";
+import { playerMenuJa } from "./features/playerMenu/ja";
 import { publicSharingJa } from "./features/publicSharing/ja";
+import { invidiousJa } from "./features/invidious/ja";
 import { localChannelsJa } from "./features/localChannels/ja";
 import { feedDayDividersJa } from "./features/feedDayDividers/ja";
 import { scheduledProgressJa } from "./features/scheduledProgress/ja";
 import { commentsLimitJa } from "./features/commentsLimit/ja";
+import { liveChatJa } from "./features/liveChat/ja";
 import { feedBuilderJa } from "./features/feedBuilder/ja";
 import { clusterJa } from "./features/cluster/ja";
 import { notificationsJa } from "./features/notifications/ja";
@@ -15,11 +18,14 @@ import { remoteNavigationJa } from "./features/remoteNavigation/ja";
 export const ja: Locale = {
   messages: {
     ...surfaceJa,
+    ...playerMenuJa,
     ...publicSharingJa,
+    ...invidiousJa,
     ...localChannelsJa,
     ...feedDayDividersJa,
     ...scheduledProgressJa,
     ...commentsLimitJa,
+    ...liveChatJa,
     ...feedBuilderJa,
     ...clusterJa,
     ...notificationsJa,
@@ -1285,6 +1291,7 @@ export const ja: Locale = {
     "loginWithPasskey": "パスキーでサインイン",
     "loginWithSso": "SSOでサインイン",
     "loginInvalid": "無効な資格情報",
+    "loginThrottled": "失敗した試行が多すぎます。後でもう一度お試しください。",
     "loginProxyMissing": "認証ヘッダは受け取りません。 逆プロキシの設定を確認してください。",
     "loginError": "サインイン失敗",
     "logout": "ログイン",

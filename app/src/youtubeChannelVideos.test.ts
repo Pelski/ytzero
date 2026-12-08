@@ -80,7 +80,7 @@ describe("YouTube channel video history", () => {
     expect(requests).toBe(2);
   });
 
-  test("rejects a repeated continuation instead of reporting a partial history as complete", async () => {
+  test("stops at a repeated continuation and keeps the collected history", async () => {
     const initial = {
       videoRenderer: videoRenderer("initial0005", "Initial"),
       continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: "repeated-page" } } },
@@ -95,7 +95,7 @@ describe("YouTube channel video history", () => {
       ? new Response(html)
       : new Response(JSON.stringify(repeated))) as unknown as typeof fetch;
 
-    await expect(fetchAllChannelVideos("UC_channel_repeated_page_test")).rejects.toThrow("continuation repeated");
+    expect((await fetchAllChannelVideos("UC_channel_repeated_page_test")).map((video) => video.videoId)).toEqual(["initial0005", "history0006"]);
     expect(requests).toBe(2);
   });
 
@@ -103,5 +103,31 @@ describe("YouTube channel video history", () => {
     globalThis.fetch = (async () => new Response("<html>unexpected layout</html>")) as unknown as typeof fetch;
 
     await expect(fetchAllChannelVideos("UC_channel_missing_data_test")).rejects.toThrow("channel videos data missing");
+  });
+
+  test("keeps collected history when a later page fails or pages never end", async () => {
+    const initial = {
+      videoRenderer: videoRenderer("keep00000001", "Initial"),
+      continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: "page-0" } } },
+    };
+    const html = `ytInitialData = ${JSON.stringify(initial)}; "INNERTUBE_API_KEY":"key","INNERTUBE_CONTEXT_CLIENT_VERSION":"1.0"`;
+
+    let failing = 0;
+    globalThis.fetch = (async () => ++failing === 1 ? new Response(html) : new Response("boom", { status: 500 })) as unknown as typeof fetch;
+    expect((await fetchAllChannelVideos("UC_channel_history_fail_test")).map((video) => video.videoId)).toEqual(["keep00000001"]);
+
+    let requests = 0;
+    globalThis.fetch = (async () => {
+      requests++;
+      if (requests === 1) return new Response(html);
+      const id = `endless${String(requests).padStart(4, "0")}`;
+      return new Response(JSON.stringify({
+        videoRenderer: videoRenderer(id, id),
+        continuationItemRenderer: { continuationEndpoint: { continuationCommand: { token: `page-${requests}` } } },
+      }));
+    }) as unknown as typeof fetch;
+    const videos = await fetchAllChannelVideos("UC_channel_history_endless_test");
+    expect(videos.length).toBeGreaterThan(40);
+    expect(videos[0].videoId).toBe("keep00000001");
   });
 });

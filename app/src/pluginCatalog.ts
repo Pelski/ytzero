@@ -236,6 +236,14 @@ export const PLUGINS: PluginManifest[] = [
     permissions: ["send:search-queries"],
   },
   {
+    id: "live-chat",
+    name: "Live chat",
+    version: "1.0.0",
+    description: "Reads a live stream's public chat through YT Zero and shows it beside the player.",
+    icon: "MessagesSquare",
+    permissions: ["send:live-chat-requests"],
+  },
+  {
     id: "social",
     name: "Social",
     version: "0.1.0",
@@ -271,6 +279,21 @@ export const PLUGIN_TEXT: Record<string, { name: LocalizedText; description: Loc
     description: { en: "Completes search queries through YouTube when enabled.", pl: "Po włączeniu uzupełnia wyszukiwania przez YouTube.", de: "Ergänzt Suchanfragen über YouTube, wenn aktiviert." },
     permissions: {
       "send:search-queries": { en: "sends what you type to YouTube to fetch completions", pl: "wysyła wpisywany tekst do YouTube, aby pobrać podpowiedzi", de: "sendet deine Eingabe für Suchvorschläge an YouTube" },
+    },
+  },
+  "live-chat": {
+    name: { en: "Live chat", pl: "Czat na żywo", de: "Live-Chat" },
+    description: {
+      en: "Reads a live stream's public chat through YT Zero and shows it beside the player.",
+      pl: "Odczytuje publiczny czat transmisji na żywo przez YT Zero i pokazuje go obok odtwarzacza.",
+      de: "Liest den öffentlichen Chat eines Livestreams über YT Zero und zeigt ihn neben dem Player an.",
+    },
+    permissions: {
+      "send:live-chat-requests": {
+        en: "asks YouTube for the chat of streams you watch; messages are never stored",
+        pl: "pobiera z YouTube czat oglądanych transmisji; wiadomości nie są nigdzie zapisywane",
+        de: "fragt bei YouTube den Chat der angesehenen Streams ab; Nachrichten werden nie gespeichert",
+      },
     },
   },
   discovery: {

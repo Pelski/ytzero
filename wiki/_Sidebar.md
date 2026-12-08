@@ -13,6 +13,7 @@
 - [Profiles](Profiles)
 - [Authentication](Authentication)
 - [Public Sharing](Public-Sharing)
+- [Third-Party Clients](Third-Party-Clients)
 - [Child Lock](Child-Lock)
 - [Browser Extensions](Browser-Extensions)
 - [YT-DLP Integration](YT-DLP-Integration)

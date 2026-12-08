@@ -3,6 +3,7 @@ import "./DownloadsPage.css";
 import { Link, useSearchParams } from "react-router-dom";
 import { AlertTriangle, Check, ChevronDown, Download, Folder, HardDrive, LoaderCircle, Pin, PinOff, RotateCw, Settings2, Sparkles, Square, Trash2 } from "lucide-react";
 import { api, type DownloadsResponse, type DownloadItem } from "../api";
+import { emit } from "../events";
 import { formatTimeAgo, useI18n, type I18nKey } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
 import { handleVideoThumbnailError, videoThumbnail } from "../img";
@@ -84,7 +85,7 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
 
   const remove = (item: DownloadItem) => {
     setData((prev) => prev ? { ...prev, downloads: prev.downloads.filter((d) => d.video_id !== item.video_id || d.user_id !== item.user_id) } : prev);
-    api.removeDownload(item.video_id, data?.scope === "all" ? item.user_id : undefined).then(load).catch(() => {});
+    api.removeDownload(item.video_id, data?.scope === "all" ? item.user_id : undefined).then(() => { emit("queue-changed"); load(); }).catch(() => {});
   };
 
   const togglePin = (item: DownloadItem) => {

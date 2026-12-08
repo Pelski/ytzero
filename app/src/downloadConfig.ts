@@ -53,11 +53,32 @@ export function ytdlpCommand(userId: number, args: string[], useCookies = false)
   return [YTDLP, ...ytdlpAttemptArgs(args, useCookies, useCookies && downloadCookiesConfigured(userId) ? downloadCookiesFile(userId) : null)];
 }
 
+/** Newer yt-dlp builds add a `tv_samsung` player client whose googlevideo URLs
+ * answer 403 until their `available_at`, seconds after yt-dlp exits, so direct
+ * playback stalled at start. Excluding it is a no-op on versions without that
+ * client: yt-dlp ignores an excluded client it never requests. Every lookup
+ * (direct, progressive, download) shares this exclusion. */
+export const YTDLP_PLAYER_CLIENT_ARGS = "youtube:player_client=default,-tv_samsung";
+
+/** yt-dlp keeps one argument set per extractor, so a second `youtube:` flag
+ * would replace (not extend) one the caller already passed, such as the
+ * comments sort and limit. Fold the player client into an existing value. */
+function withPlayerClientArgs(args: string[]): string[] {
+  const result = [...args];
+  const index = result.findIndex((arg, i) => arg === "--extractor-args" && /^youtube:/.test(result[i + 1] ?? ""));
+  if (index >= 0) {
+    result[index + 1] = `${result[index + 1]};${YTDLP_PLAYER_CLIENT_ARGS.slice("youtube:".length)}`;
+  } else {
+    result.push("--extractor-args", YTDLP_PLAYER_CLIENT_ARGS);
+  }
+  return result;
+}
+
 /** The bundled PO-token plugin is deliberately opt-in per anonymous command.
  * This keeps it out of cookie-backed attempts and native installs that did not
  * opt into the image-provided paths. */
 export function ytdlpAttemptArgs(args: string[], useCookies: boolean, cookieFile: string | null = null): string[] {
-  const result = [...args, ...denoRuntimeArgs(ytdlpJavascriptRuntime)];
+  const result = [...withPlayerClientArgs(args), ...denoRuntimeArgs(ytdlpJavascriptRuntime)];
   if (useCookies && cookieFile) result.push("--cookies", cookieFile);
   if (!useCookies) {
     const pluginDir = process.env.YTDLP_BGUTIL_PLUGIN_DIR;

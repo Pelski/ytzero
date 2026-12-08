@@ -1,8 +1,15 @@
 import { describe, expect, test } from "bun:test";
 import { classifyVideoCommentsError, createVideoCommentsFetcher, normalizeVideoComments, validYouTubeVideoId, videoCommentsExtractorArgs } from "./youtubeComments";
+import { ytdlpCommand } from "./downloadConfig";
 import { nextWatchCommentsLimit, normalizeWatchCommentsLimit } from "../../shared/watchComments";
 
 describe("YouTube comments", () => {
+  test("the shared player-client exclusion merges into the comments extractor args instead of replacing them", () => {
+    const command = ytdlpCommand(1, ["--write-comments", "--extractor-args", videoCommentsExtractorArgs("top", 100), "url"]);
+    const values = command.flatMap((arg, index) => command[index - 1] === "--extractor-args" ? [arg] : []).filter((arg) => arg.startsWith("youtube:"));
+    expect(values).toEqual(["youtube:comment_sort=top;max_comments=100,all,all,all,all;player_client=default,-tv_samsung"]);
+  });
+
   test("normalizes yt-dlp comment fields and drops unusable entries", () => {
     expect(normalizeVideoComments([
       {

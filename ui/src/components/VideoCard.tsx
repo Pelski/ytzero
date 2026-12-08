@@ -347,7 +347,9 @@ export function VideoCard({
   const cancelLocalDownload = (e: MouseEvent) => {
     e.stopPropagation();
     setDownloadStatus(null);
-    api.removeDownload(video.video_id).catch(() => setDownloadStatus(video.download_status ?? null));
+    api.removeDownload(video.video_id)
+      .then(() => emit("queue-changed"))
+      .catch(() => setDownloadStatus(video.download_status ?? null));
   };
 
   const bind = useDrag(

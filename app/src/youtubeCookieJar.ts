@@ -139,6 +139,17 @@ function serializeNetscapeCookie(cookie: NetscapeCookie): string {
   return `${prefix}${cookie.domain}\t${cookie.includeSubdomains ? "TRUE" : "FALSE"}\t${cookie.path}\t${cookie.secure ? "TRUE" : "FALSE"}\t${cookie.expires}\t${cookie.name}\t${cookie.value}`;
 }
 
+/** Max-Age cookies get a new expiry on nearly every response; rewriting the jar
+ * for a shift this small is churn, so only a real change counts. */
+const EXPIRY_DRIFT_SECONDS = 24 * 60 * 60;
+
+function onlyExpiryDrift(existing: NetscapeCookie | null, next: NetscapeCookie, nowSeconds: number): boolean {
+  if (!existing || existing.expires <= 0 || next.expires <= 0) return false;
+  if (existing.expires - nowSeconds < EXPIRY_DRIFT_SECONDS) return false;
+  if (Math.abs(existing.expires - next.expires) >= EXPIRY_DRIFT_SECONDS) return false;
+  return serializeNetscapeCookie({ ...existing, expires: next.expires }) === serializeNetscapeCookie(next);
+}
+
 /** Merge YouTube Set-Cookie values into a Netscape-format jar without touching
  * cookies belonging to other domains. The update count includes removals. */
 export function mergeYouTubeSetCookies(
@@ -183,7 +194,7 @@ export function mergeYouTubeSetCookies(
       indices.set(key, lines.length);
       lines.push(serialized);
       updates++;
-    } else if (lines[index] !== serialized) {
+    } else if (lines[index] !== serialized && !onlyExpiryDrift(parseNetscapeCookie(lines[index]), cookie, nowSeconds)) {
       lines[index] = serialized;
       updates++;
     }

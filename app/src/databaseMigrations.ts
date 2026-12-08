@@ -636,6 +636,31 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_videos_channel_visible ON videos(channel_id, is_private, is_unavailable, published_at)" },
     ],
   },
+  {
+    // Opt-in Invidious-compatible API. Instance-local security state: the
+    // administrator switch, the media-link signing key and hashed client tokens.
+    version: 123,
+    name: "invidious-compat-api",
+    schemaHashes: {
+      "app/src/schema.sql": "b2f82fccca47d83b0c2b676f16ddb91b0f867ccbe8edb623d47fa5f8a71a3e60",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+      "app/src/invidiousSchema.sql": "1517520947654fdd48b5458535a706ed2ad15f786ac00d4aba6d4ef89e6183df",
+    },
+    sqlite: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT (datetime('now')))" },
+      { kind: "sql", statement: "INSERT OR IGNORE INTO invidious_compat_policy(singleton,enabled) VALUES(1,0)" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT (datetime('now')), last_used_at TEXT)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
+    ],
+    postgres: [
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_compat_policy (singleton INTEGER PRIMARY KEY CHECK (singleton = 1), enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)), signing_secret TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'))" },
+      { kind: "sql", statement: "INSERT INTO invidious_compat_policy(singleton,enabled) VALUES(1,0) ON CONFLICT(singleton) DO NOTHING" },
+      { kind: "sql", statement: "CREATE TABLE IF NOT EXISTS invidious_client_tokens (id TEXT PRIMARY KEY, user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE, label TEXT NOT NULL DEFAULT '', token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT to_char(CURRENT_TIMESTAMP AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS'), last_used_at TEXT)" },
+      { kind: "sql", statement: "CREATE INDEX IF NOT EXISTS idx_invidious_client_tokens_user ON invidious_client_tokens(user_id, created_at DESC)" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {
