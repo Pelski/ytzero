@@ -1000,6 +1000,7 @@ export const ru: Locale = {
     "cinema": "Театральный театр",
     "youtubeReferrerErrorTitle": "Ваш браузер заблокировал идентификацию игрока YouTube",
     "youtubeReferrerErrorHint": "Проверьте его конфиденциальность или настройки реферера, а затем перезагрузите эту страницу.",
+    "youtubeReferrerErrorDocsLink": "Используете Cloudflare? Узнайте, как это исправить",
     "watchLater": "Смотреть позже",
     "addToPlaylist": "Добавить в Playlist",
     "sessionQueue": "Играть в очередь",

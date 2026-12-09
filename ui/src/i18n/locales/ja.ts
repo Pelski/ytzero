@@ -1000,6 +1000,7 @@ export const ja: Locale = {
     "cinema": "シアター",
     "youtubeReferrerErrorTitle": "あなたのブラウザは、YouTubeのプレーヤー識別をブロックしました",
     "youtubeReferrerErrorHint": "このページをリロードして、プライバシーまたはレファレンスの設定を確認してください。",
+    "youtubeReferrerErrorDocsLink": "Cloudflare を使用していますか？解決方法を見る",
     "watchLater": "後で見る",
     "addToPlaylist": "プレイリストに追加",
     "sessionQueue": "キューを再生する",

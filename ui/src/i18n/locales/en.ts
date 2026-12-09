@@ -912,6 +912,7 @@ export const en = {
     cinema: "Theater",
     youtubeReferrerErrorTitle: "Your browser blocked YouTube's player identification",
     youtubeReferrerErrorHint: "Check its privacy or referrer settings, then reload this page.",
+    youtubeReferrerErrorDocsLink: "Behind Cloudflare? See how to fix it",
     watchLater: "Watch later",
     addToPlaylist: "Add to playlist",
     sessionQueue: "Play queue",

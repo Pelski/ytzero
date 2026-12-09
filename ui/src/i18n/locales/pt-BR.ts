@@ -1000,6 +1000,7 @@ export const ptBR: Locale = {
     "cinema": "Teatro",
     "youtubeReferrerErrorTitle": "Seu navegador bloqueou a identificação do jogador do YouTube",
     "youtubeReferrerErrorHint": "Verifique suas configurações de privacidade ou referência e, em seguida, recarregue esta página.",
+    "youtubeReferrerErrorDocsLink": "Usa Cloudflare? Veja como corrigir",
     "watchLater": "Assista depois",
     "addToPlaylist": "Adicionar à lista de reprodução",
     "sessionQueue": "Reproduzir fila",

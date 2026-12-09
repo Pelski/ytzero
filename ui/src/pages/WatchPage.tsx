@@ -497,7 +497,10 @@ export default function WatchPage() {
         </div>
         <WatchTogetherJoinStatus controller={watchTogether} errorText={watchTogetherError} roomId={watchTogetherRoomId} />
         {playerKind === "youtube" && !audioActive && youtubeError === 153 && (
-          <Alert className="youtube-referrer-alert-layout" variant="warning" icon={<AlertTriangle />} title={t("youtubeReferrerErrorTitle")}>{t("youtubeReferrerErrorHint")}</Alert>
+          <Alert className="youtube-referrer-alert-layout" variant="warning" icon={<AlertTriangle />} title={t("youtubeReferrerErrorTitle")}>
+            {t("youtubeReferrerErrorHint")}{" "}
+            <a href="https://github.com/Pelski/ytzero/blob/main/docs/youtube-error-153-safari-cloudflare.md" target="_blank" rel="noopener noreferrer">{t("youtubeReferrerErrorDocsLink")}</a>
+          </Alert>
         )}
         {(video ?? pendingVideoInfo) && (
           <div className="watch-title-row">

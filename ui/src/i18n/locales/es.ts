@@ -1004,6 +1004,7 @@ export const es: Locale = {
     cinema: "Cine",
     youtubeReferrerErrorTitle: "Tu navegador ha bloqueado la identificación del reproductor de YouTube",
     youtubeReferrerErrorHint: "Comprueba sus ajustes de privacidad o de referencia y vuelve a cargar esta página.",
+    youtubeReferrerErrorDocsLink: "¿Usas Cloudflare? Mira cómo solucionarlo",
     watchLater: "Ver más tarde",
     addToPlaylist: "Añadir a lista",
     sessionQueue: "Cola de reproducción",

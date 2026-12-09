@@ -1000,6 +1000,7 @@ export const fr: Locale = {
     "cinema": "Cinéma",
     "youtubeReferrerErrorTitle": "Votre navigateur a bloqué l'identification du lecteur YouTube",
     "youtubeReferrerErrorHint": "Vérifiez ses paramètres de confidentialité ou de référent, puis rechargez cette page.",
+    "youtubeReferrerErrorDocsLink": "Derrière Cloudflare ? Voici comment corriger le problème",
     "watchLater": "À regarder plus tard",
     "addToPlaylist": "Ajouter à une playlist",
     "sessionQueue": "File de lecture",

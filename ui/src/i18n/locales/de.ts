@@ -912,6 +912,7 @@ export const de: Locale = {
     cinema: "Theater",
     youtubeReferrerErrorTitle: "Dein Browser blockiert die Identifizierung des YouTube-Players",
     youtubeReferrerErrorHint: "Prüfe die Datenschutz- oder Referer-Einstellungen und lade diese Seite neu.",
+    youtubeReferrerErrorDocsLink: "Hinter Cloudflare? So behebst du es",
     watchLater: "Später ansehen",
     addToPlaylist: "Zur Playlist hinzufügen",
     sessionQueue: "Wiedergabewarteschlange",

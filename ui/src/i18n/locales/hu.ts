@@ -910,6 +910,7 @@ export const hu: Locale = {
     cinema: "Mozi mód",
     youtubeReferrerErrorTitle: "A böngésződ blokkolta a YouTube lejátszó-azonosítását",
     youtubeReferrerErrorHint: "Ellenőrizd az adatvédelmi vagy hivatkozó (referrer) beállításait, majd töltsd újra ezt az oldalt.",
+    youtubeReferrerErrorDocsLink: "Cloudflare mögött? Így javíthatod",
     watchLater: "Megnézendő később",
     addToPlaylist: "Hozzáadás lejátszási listához",
     sessionQueue: "Lejátszási sor",

@@ -912,6 +912,7 @@ export const pl: Locale = {
     cinema: "Tryb kinowy",
     youtubeReferrerErrorTitle: "Przeglądarka blokuje identyfikację odtwarzacza YouTube",
     youtubeReferrerErrorHint: "Sprawdź ustawienia prywatności lub nagłówka Referer, a następnie odśwież stronę.",
+    youtubeReferrerErrorDocsLink: "Korzystasz z Cloudflare? Zobacz, jak to naprawić",
     watchLater: "Obejrzyj później",
     addToPlaylist: "Dodaj do playlisty",
     sessionQueue: "Kolejka odtwarzania",
