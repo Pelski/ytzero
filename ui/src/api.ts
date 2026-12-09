@@ -58,6 +58,7 @@ import {
   type DownloadRuleInput,
   type DownloadRulePreview,
   type DownloadSummary,
+  type RemovedDownload,
   type DownloadsResponse,
   type FilterRule,
   type FollowedPlaylist,
@@ -248,6 +249,10 @@ export const api = {
   removeDownloadCookies: () => http<DownloadCookieHealth>("/downloads/cookies", { method: "DELETE" }),
   downloads: (scope: "mine" | "all" = "mine") => http<DownloadsResponse>(`/downloads${scope === "all" ? "?scope=all" : ""}`),
   cancelDownloadQueue: () => http<{ ok: true; cancelled: number }>("/downloads/queue", { method: "DELETE" }),
+  removedDownloads: () => http<{ items: RemovedDownload[]; can_manage: boolean }>("/downloads/removed"),
+  forgetRemovedDownloads: (videoIds?: string[]) => http<{ forgotten: number }>("/downloads/removed/forget", { method: "POST", body: JSON.stringify({ video_ids: videoIds }) }),
+  previewDownloadRename: (template: string) => http<{ changes: number }>("/downloads/files/rename-preview", { method: "POST", body: JSON.stringify({ template }) }),
+  renameDownloadFiles: () => http<{ renamed: number; failed: number }>("/downloads/files/rename", { method: "POST", body: "{}" }),
   downloadSummary: () => sharedGet<DownloadSummary>("downloads-summary", "/downloads/summary"),
   downloadConfig: () => sharedGet<DownloadConfigResponse>("downloads-config", "/downloads/config"),
   updateDownloadConfig: (patch: { enabled?: boolean; settings?: Record<string, DownloadSettingValue> }) =>

@@ -98,5 +98,12 @@ export function createMobilePlayback(downloadsDir: string, ffmpeg = process.env.
     return operation;
   }
 
-  return { ensure };
+  /** Keep a derived presentation after its source file was renamed. */
+  function relocate(fromPath: string, toPath: string): void {
+    const from = cachePath(downloadsDir, fromPath);
+    if (!existsSync(from)) return;
+    try { renameSync(from, cachePath(downloadsDir, toPath)); } catch {}
+  }
+
+  return { ensure, relocate };
 }

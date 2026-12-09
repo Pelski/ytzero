@@ -560,6 +560,17 @@ export interface DownloadsResponse {
   downloads: DownloadItem[];
 }
 
+export interface RemovedDownload {
+  video_id: string;
+  finished_at: string | null;
+  title: string;
+  thumbnail: string;
+  duration: string | null;
+  is_short: number | null;
+  channel_id: string;
+  channel_title: string;
+}
+
 export interface DownloadSummary {
   enabled: boolean;
   queued: number;

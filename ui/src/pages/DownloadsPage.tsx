@@ -16,6 +16,7 @@ import { PlaylistIcon } from "../components/PlaylistIcon";
 import { subscribeServerEvent } from "../serverEvents";
 import DownloadAutomation from "../components/DownloadAutomation";
 import DownloadConfiguration from "../components/DownloadConfiguration";
+import RemovedDownloads from "../components/RemovedDownloads";
 import { DelayedSkeleton, SectionHeaderSkeleton } from "../components/LoadingState";
 
 const QUEUE_COLLAPSED_COUNT = 3;
@@ -317,7 +318,10 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
       {view === "automation" && <DownloadAutomation key="automation" shortsEnabled={shortsEnabled} />}
       {view === "configuration" && <DownloadConfiguration key="configuration" shortsEnabled={shortsEnabled} />}
       {view === "library" && (queueItems.length === 0 && doneItems.length === 0 ? (
-        <EmptyState art={<EmptyArt scene="noDownloads" />} title={t("downloadsEmptyTitle")} description={t("downloadsEmpty")} />
+        <>
+          <EmptyState art={<EmptyArt scene="noDownloads" />} title={t("downloadsEmptyTitle")} description={t("downloadsEmpty")} />
+          <RemovedDownloads shortsEnabled={shortsEnabled} />
+        </>
       ) : (
         <>
           {queueItems.length > 0 && (
@@ -372,6 +376,7 @@ export default function DownloadsPage({ shortsEnabled }: { shortsEnabled: boolea
               }) : <div className="dl-list">{displayedDoneItems.map((item) => renderRow(item))}</div>}
             </section>
           )}
+          <RemovedDownloads shortsEnabled={shortsEnabled} />
         </>
       ))}
     </>

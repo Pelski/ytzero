@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, FolderUp, Info, RotateCw, Trash2 } from "lucide-react";
 import { api, type DownloadConfigResponse, type DownloadCookieHealth, type DownloadSettingDef, type DownloadSettingValue } from "../api";
 import { useI18n } from "../i18n";
-import { Alert, Badge, Button, Chip, FileDropzone, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingsSection, Slider, Switch, Textarea } from "./ui";
+import { Alert, Badge, Button, Chip, Dialog, FileDropzone, Input, InputGroup, MultiSelectMenu, SelectMenu, SettingRow, SettingsSection, Slider, Switch, Textarea } from "./ui";
 import "./DownloadConfiguration.css";
 
 const SECTION_KEYS = {
@@ -23,6 +23,10 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
   const [pastedCookies, setPastedCookies] = useState("");
   const [updatingYtdlp, setUpdatingYtdlp] = useState(false);
   const [ytdlpNotice, setYtdlpNotice] = useState("");
+  const [templateDraft, setTemplateDraft] = useState<string | null>(null);
+  const [renamePrompt, setRenamePrompt] = useState<{ template: string; changes: number } | null>(null);
+  const [renaming, setRenaming] = useState(false);
+  const [renameNotice, setRenameNotice] = useState<{ variant: "success" | "warning"; text: string } | null>(null);
 
   const load = useCallback(() => api.downloadConfig().then((result) => {
     setConfig(result);
@@ -33,10 +37,38 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
   useEffect(() => { void load(); }, [load]);
 
   const defs = useMemo(() => new Map(config?.definitions.map((definition) => [definition.key, definition]) ?? []), [config]);
-  const update = async (key: string, value: DownloadSettingValue) => {
-    if (!config) return;
+  const update = async (key: string, value: DownloadSettingValue): Promise<boolean> => {
+    if (!config) return false;
     setConfig({ ...config, settings: { ...config.settings, [key]: value } });
-    try { setConfig(await api.updateDownloadConfig({ settings: { [key]: value } })); } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); load(); }
+    try { setConfig(await api.updateDownloadConfig({ settings: { [key]: value } })); return true; } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); load(); return false; }
+  };
+  // Existing files keep their names unless the administrator chooses to move
+  // them to the new template when saving it.
+  const commitTemplate = async (raw: string) => {
+    const next = raw.trim();
+    if (next === String(config?.settings.output_template ?? "")) { setTemplateDraft(null); return; }
+    setRenameNotice(null);
+    const changes = await api.previewDownloadRename(next).then((result) => result.changes).catch(() => 0);
+    if (changes > 0) { setRenamePrompt({ template: next, changes }); return; }
+    setTemplateDraft(null);
+    await update("output_template", next);
+  };
+  const closeRenamePrompt = () => { setRenamePrompt(null); setTemplateDraft(null); };
+  const confirmTemplate = async (rename: boolean) => {
+    if (!renamePrompt) return;
+    setRenaming(true);
+    try {
+      if (!await update("output_template", renamePrompt.template) || !rename) return;
+      const result = await api.renameDownloadFiles();
+      setRenameNotice(result.failed > 0
+        ? { variant: "warning", text: `${t("Renamed files: {count}.", { count: result.renamed })} ${t("Files that could not be renamed: {count}. A file with the target name may already exist.", { count: result.failed })}` }
+        : { variant: "success", text: t("Renamed files: {count}.", { count: result.renamed }) });
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : String(reason));
+    } finally {
+      setRenaming(false);
+      closeRenamePrompt();
+    }
   };
   const setEnabled = async (enabled: boolean) => {
     if (!config) return;
@@ -70,6 +102,7 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
       const selected = String(value).split(",").filter(Boolean);
       return <MultiSelectMenu values={selected} options={definition.options?.map((option) => ({ value: option.value, label: option.label })) ?? []} onChange={(next) => void update(definition.key, next.join(","))} label={definition.label} searchable floating summary={(items) => t("{p0} languages", { p0: items.length })} />;
     }
+    if (definition.key === "output_template") return <Input aria-label={definition.label} value={templateDraft ?? String(value)} onChange={(event) => setTemplateDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} onBlur={(event) => void commitTemplate(event.target.value)} />;
     if (definition.type === "text") return <Input aria-label={definition.label} defaultValue={String(value)} onBlur={(event) => event.target.value.trim() !== String(value) && void update(definition.key, event.target.value.trim())} />;
     if (definition.type === "time") return <Input aria-label={definition.label} type="time" value={String(value)} onChange={(event) => event.target.value && void update(definition.key, event.target.value)} />;
     if (definition.key === "max_storage_gb") return <InputGroup suffix="GB"><Input aria-label={definition.label} type="number" min={definition.min} max={definition.max} step={definition.step} value={Number(value)} onChange={(event) => void update(definition.key, Number(event.target.value))} /></InputGroup>;
@@ -141,6 +174,7 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
         <SettingRow label={t("Download window")} description={`${t("Instance timezone")}: ${config.time_zone}`}><div className="dl-schedule-times"><Input type="time" aria-label={t("Start time")} value={String(config.settings.download_schedule_start ?? "23:00")} onChange={(event) => event.target.value && void update("download_schedule_start", event.target.value)} /><span aria-hidden="true">–</span><Input type="time" aria-label={t("End time")} value={String(config.settings.download_schedule_end ?? "07:00")} onChange={(event) => event.target.value && void update("download_schedule_end", event.target.value)} /></div></SettingRow>
       </>}
     </SettingsSection>
+    {renameNotice && <Alert variant={renameNotice.variant}>{renameNotice.text}</Alert>}
     {section(t("Files and metadata"), t("Choose which additional data and files are saved alongside each video."), SECTION_KEYS.files)}
     {section(t("Storage and cleanup"), t("Automatic cleanup never removes pinned or protected files."), SECTION_KEYS.storage.filter((key) => Number(config.settings.keep_downloads) !== 1 || !["retention_days", "delete_watched", "delete_watched_hours"].includes(key)))}
     <SettingsSection title={t("YouTube access cookies")} description={t("Only needed for content your YouTube account can access, such as age-restricted or members-only videos.")}>
@@ -161,5 +195,20 @@ export default function DownloadConfiguration({ shortsEnabled }: { shortsEnabled
     </SettingsSection>
     {section(t("Experimental"), t("Features that may require additional tools or have compatibility limits."), SECTION_KEYS.advanced)}
     </fieldset>
+    <Dialog
+      open={renamePrompt !== null}
+      onOpenChange={(open) => { if (!open) closeRenamePrompt(); }}
+      title={t("Rename existing files?")}
+      closeLabel={t("close")}
+      busy={renaming}
+      dismissible={!renaming}
+      footer={<>
+        <Button disabled={renaming} onClick={closeRenamePrompt}>{t("Cancel")}</Button>
+        <Button disabled={renaming} onClick={() => void confirmTemplate(false)}>{t("Keep current names")}</Button>
+        <Button variant="primary" disabled={renaming} onClick={() => void confirmTemplate(true)}>{renaming ? t("Renaming…") : t("Rename files")}</Button>
+      </>}
+    >
+      <p>{t("Downloaded files named after the previous template: {count}. Rename them, together with their sidecar files, to match the new template?", { count: renamePrompt?.changes ?? 0 })}</p>
+    </Dialog>
   </div>;
 }

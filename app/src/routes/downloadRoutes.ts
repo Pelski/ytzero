@@ -6,7 +6,7 @@ import { database } from "../database";
 import { getUserSetting } from "../db";
 import { childLocalOnly, isChildUser } from "../childTime";
 import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
-import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, fetchSubtitleSidecars, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listSubtitleFiles, liveStreamEnabled, prioritizeDownload, removeDownload, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
+import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, fetchSubtitleSidecars, forgetRemovedDownloads, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listRemovedDownloads, listSubtitleFiles, liveStreamEnabled, previewDownloadRename, prioritizeDownload, removeDownload, renameDownloadsToTemplate, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
 import { createDownloadRule, deleteDownloadRule, DownloadRuleValidationError, listDownloadRules, previewDownloadRule, updateDownloadRule, type DownloadRuleInput } from "../downloadRules";
 import { availableSubtitlesForVideo, invalidateSubtitleAvailability, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
 import { subtitleLanguageLabel } from "../subtitleLanguages";
@@ -229,6 +229,37 @@ api.get("/downloads/summary", async (c) => {
 api.delete("/downloads/queue", async (c) => {
   if (await isChildUser(currentUserId(c))) return c.json({ error: "not allowed" }, 403);
   return c.json({ ok: true, cancelled: await cancelAllPendingDownloads(currentUserId(c)) });
+});
+
+// Existing files keep their names until the administrator renames them to the
+// saved output template.
+api.post("/downloads/files/rename-preview", async (c) => {
+  if (!isAdmin(c)) return c.json({ error: "administrator setting" }, 403);
+  const { template } = await c.req.json().catch(() => ({})) as { template?: unknown };
+  if (typeof template !== "string") return c.json({ error: "template required" }, 400);
+  return c.json(await previewDownloadRename(template));
+});
+
+api.post("/downloads/files/rename", async (c) => {
+  if (!isAdmin(c)) return c.json({ error: "administrator setting" }, 403);
+  try {
+    return c.json(await renameDownloadsToTemplate(String((await dlSettings()).output_template)));
+  } catch (error) {
+    return c.json({ error: error instanceof Error ? error.message : String(error) }, 409);
+  }
+});
+
+api.get("/downloads/removed", async (c) => {
+  const uid = currentUserId(c);
+  return c.json({ items: await listRemovedDownloads(uid), can_manage: !await isChildUser(uid) });
+});
+
+api.post("/downloads/removed/forget", async (c) => {
+  const uid = currentUserId(c);
+  if (await isChildUser(uid)) return c.json({ error: "not allowed" }, 403);
+  const { video_ids } = await c.req.json().catch(() => ({})) as { video_ids?: unknown };
+  if (video_ids !== undefined && (!Array.isArray(video_ids) || video_ids.some((id) => typeof id !== "string"))) return c.json({ error: "invalid video ids" }, 400);
+  return c.json({ forgotten: await forgetRemovedDownloads(uid, video_ids as string[] | undefined) });
 });
 
 api.post("/videos/:id/download", async (c) => {
