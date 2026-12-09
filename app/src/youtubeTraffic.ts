@@ -351,7 +351,8 @@ function restoreState(): PersistedState | null {
       buckets: Array.isArray(parsed.buckets) ? parsed.buckets : [],
       events: Array.isArray(parsed.events) ? parsed.events : [],
     };
-  } catch {
+  } catch (error) {
+    log.warn("youtube.traffic_restore_failed", { error: error instanceof Error ? error.message : String(error) });
     return null;
   }
 }
