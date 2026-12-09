@@ -159,21 +159,43 @@ for required in src public package.json bun.lock VERSION; do
     || die "Release asset ${TARBALL} is incomplete: missing ${required}."
 done
 
+# Server modules import ../../shared, so the install mirrors the repository
+# layout: ${APP_DIR}/app/src next to ${APP_DIR}/shared. Releases published
+# before the tarball shipped shared/ get it from the tagged source archive.
+if [[ ! -d "${TMP_DIR}/unpack/shared" ]]; then
+  msg "Fetching shared modules for ${VERSION}"
+  curl -fsSL "https://github.com/${REPO}/archive/refs/tags/${VERSION}.tar.gz" -o "${TMP_DIR}/source.tar.gz" \
+    || die "Could not download the ${VERSION} source archive."
+  mkdir -p "${TMP_DIR}/source"
+  tar -xzf "${TMP_DIR}/source.tar.gz" -C "${TMP_DIR}/source" --strip-components=1 --wildcards '*/shared/*' 2>/dev/null || true
+  if [[ -d "${TMP_DIR}/source/shared" ]]; then
+    mv "${TMP_DIR}/source/shared" "${TMP_DIR}/unpack/shared"
+  fi
+fi
+
 # ---------- install files ----------
 
 systemctl stop ytzero 2>/dev/null || true
 
 # Replaced wholesale so files dropped between releases do not linger. Everything
-# stateful lives in DATA_DIR and the env file, both untouched here.
-rm -rf "${APP_DIR}/src" "${APP_DIR}/public"
-cp -r "${TMP_DIR}/unpack/src" "${APP_DIR}/src"
-cp -r "${TMP_DIR}/unpack/public" "${APP_DIR}/public"
-cp "${TMP_DIR}/unpack/package.json" "${TMP_DIR}/unpack/bun.lock" "${TMP_DIR}/unpack/VERSION" "${APP_DIR}/"
+# stateful lives in DATA_DIR and the env file, both untouched here. The root-level
+# entries are the pre-shared layout, removed when an older install is updated.
+rm -rf "${APP_DIR}/app" "${APP_DIR}/shared" \
+  "${APP_DIR}/src" "${APP_DIR}/public" "${APP_DIR}/node_modules" \
+  "${APP_DIR}/package.json" "${APP_DIR}/bun.lock"
+mkdir -p "${APP_DIR}/app"
+cp -r "${TMP_DIR}/unpack/src" "${TMP_DIR}/unpack/public" "${APP_DIR}/app/"
+cp "${TMP_DIR}/unpack/package.json" "${TMP_DIR}/unpack/bun.lock" "${TMP_DIR}/unpack/VERSION" "${APP_DIR}/app/"
+if [[ -d "${TMP_DIR}/unpack/shared" ]]; then
+  cp -r "${TMP_DIR}/unpack/shared" "${APP_DIR}/shared"
+fi
+# Kept at the root: update tooling (community-scripts) reads ${APP_DIR}/VERSION.
+cp "${TMP_DIR}/unpack/VERSION" "${APP_DIR}/VERSION"
 
 msg "Installing dependencies"
 chown -R "${SERVICE_USER}:${SERVICE_USER}" "${APP_DIR}"
 runuser -u "${SERVICE_USER}" -- env HOME="${APP_DIR}" \
-  "${BUN_BIN}" install --cwd "${APP_DIR}" --production --frozen-lockfile >/dev/null
+  "${BUN_BIN}" install --cwd "${APP_DIR}/app" --production --frozen-lockfile >/dev/null
 
 # ---------- config ----------
 
@@ -240,7 +262,7 @@ Wants=network-online.target
 Type=simple
 User=${SERVICE_USER}
 Group=${SERVICE_USER}
-WorkingDirectory=${APP_DIR}
+WorkingDirectory=${APP_DIR}/app
 Environment=HOME=${APP_DIR}
 EnvironmentFile=${ENV_FILE}
 ExecStart=${BUN_BIN} src/index.ts

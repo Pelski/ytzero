@@ -149,6 +149,8 @@ jobs:
           cp app/package.json app/bun.lock "${stage}/"
           cp -r ui/dist/. "${stage}/public/"
           cp app/src/build-version.txt "${stage}/VERSION"
+          # Server modules import ../../shared; the installer places it beside app/.
+          cp -r shared "${stage}/shared"
 
           tar -czf "${archive}" "${stage}"
           sha256sum "${archive}" > "${archive}.sha256"
