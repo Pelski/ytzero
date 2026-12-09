@@ -6,9 +6,9 @@ import { castableOrigin, loadGoogleCast, type GoogleCastApi } from "../../google
 import { useI18n } from "../../i18n";
 import type { WatchPlayerHandle } from "../../playerHandle";
 import { flushProgressWrite, queueProgressWrite } from "../../progressWriteQueue";
+import { requestRemoteMediaSource } from "../../remoteMediaTicket";
 import { IconButton, Menu, MenuHeader, MenuItem, Popover } from "../ui";
 
-const PREPARE_TIMEOUT_MS = 90_000;
 const YOUTUBE_ID = /^[\w-]{11}$/;
 
 function castVideoId(customData: unknown): string | null {
@@ -97,16 +97,10 @@ export default function WatchCastControl({ videoId, title, channelTitle, live, p
       if (!cast.context.getCurrentSession()) await cast.context.requestSession();
       const session = cast.context.getCurrentSession();
       if (!session) return;
-      const deadline = Date.now() + PREPARE_TIMEOUT_MS;
-      let source = await api.castTicket(videoId);
-      while ("preparing" in source && Date.now() < deadline) {
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-        source = await api.castTicket(videoId);
-      }
-      if ("preparing" in source) throw new Error("media preparation timed out");
-      const media = cast.createMediaInfo(new URL(source.url, window.location.href).href, source.content_type === "hls" ? "application/x-mpegURL" : "video/mp4");
+      const source = await requestRemoteMediaSource(videoId);
+      const media = cast.createMediaInfo(source.url, source.contentType === "hls" ? "application/x-mpegURL" : "video/mp4");
       media.streamType = live ? cast.streamType.LIVE : cast.streamType.BUFFERED;
-      if (source.content_type === "hls") {
+      if (source.contentType === "hls") {
         media.hlsSegmentFormat = cast.hlsFmp4;
         media.hlsVideoSegmentFormat = cast.hlsFmp4;
       }

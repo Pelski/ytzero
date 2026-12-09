@@ -23,4 +23,7 @@ export const playerMenuFr: Record<keyof typeof playerMenuEn, string> = {
   castStop: "Arrêter la diffusion",
   castFailed: "La TV n’a pas pu lire cette vidéo.",
   castUnreachableAddress: "La TV ne peut pas joindre localhost. Ouvrez YT Zero via son adresse réseau pour caster.",
+  airPlayToDevice: "AirPlay vers une TV",
+  airPlayPlaying: "Lecture via AirPlay",
+  airPlayStop: "Arrêter ou changer AirPlay",
 };

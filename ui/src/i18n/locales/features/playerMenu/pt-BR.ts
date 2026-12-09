@@ -23,4 +23,7 @@ export const playerMenuPtBr: Record<keyof typeof playerMenuEn, string> = {
   castStop: "Parar transmissão",
   castFailed: "A TV não conseguiu reproduzir este vídeo.",
   castUnreachableAddress: "A TV não consegue acessar localhost. Abra o YT Zero pelo endereço de rede para transmitir.",
+  airPlayToDevice: "AirPlay para uma TV",
+  airPlayPlaying: "Reproduzindo via AirPlay",
+  airPlayStop: "Parar ou trocar AirPlay",
 };

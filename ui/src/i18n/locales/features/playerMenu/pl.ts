@@ -23,4 +23,7 @@ export const playerMenuPl: Record<keyof typeof playerMenuEn, string> = {
   castStop: "Zatrzymaj przesyłanie",
   castFailed: "Telewizor nie może odtworzyć tego filmu.",
   castUnreachableAddress: "Telewizor nie połączy się z localhost. Otwórz YT Zero przez jego adres w sieci, aby przesyłać.",
+  airPlayToDevice: "AirPlay na telewizor",
+  airPlayPlaying: "Odtwarzanie przez AirPlay",
+  airPlayStop: "Zatrzymaj lub zmień AirPlay",
 };

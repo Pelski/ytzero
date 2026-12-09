@@ -71,9 +71,12 @@ import { useProfileAudioMode } from "../audioModePreference";
 import { useAppliedVideoCardActionConfig } from "../videoCardActionConfig";
 const TranscriptDialog = lazy(() => import("../components/TranscriptDialog"));
 const AudioModePlayer = lazy(() => import("../components/AudioModePlayer"));
-// Google Cast exists only in Chromium on secure pages; elsewhere skip the chunk.
+// TV playback controls load only where the browser can use them: Google Cast
+// in Chromium on secure pages, AirPlay in Safari.
 const WatchCastControl = lazy(() => import("../components/watch/WatchCastControl"));
+const WatchAirPlayControl = lazy(() => import("../components/watch/WatchAirPlayControl"));
 const castSupported = window.isSecureContext && "chrome" in window;
+const airPlaySupported = "WebKitPlaybackTargetAvailabilityEvent" in window;
 
 export default function WatchPage() {
   const [transcriptOpen, setTranscriptOpen] = useState(false);
@@ -588,6 +591,9 @@ export default function WatchPage() {
                 playerRef={playerRef}
                 disabled={watchTogetherTransportLocked}
               />
+            </Suspense>}
+            {airPlaySupported && <Suspense fallback={null}>
+              <WatchAirPlayControl videoId={video.video_id} live={video.live_status === "live"} playerRef={playerRef} disabled={watchTogetherTransportLocked} />
             </Suspense>}
             <div className="watch-action-group watch-action-group--playback">
             <IconButton

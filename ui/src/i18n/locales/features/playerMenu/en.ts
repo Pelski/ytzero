@@ -21,4 +21,7 @@ export const playerMenuEn = {
   castStop: "Stop casting",
   castFailed: "The TV could not play this video.",
   castUnreachableAddress: "The TV cannot reach localhost. Open YT Zero through its network address to cast.",
+  airPlayToDevice: "AirPlay to a TV",
+  airPlayPlaying: "Playing over AirPlay",
+  airPlayStop: "Stop or switch AirPlay",
 };

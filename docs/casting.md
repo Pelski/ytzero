@@ -47,3 +47,11 @@ change), and expires after six hours. Stopping the cast from YT Zero revokes it
 immediately. Tickets live only in the server's memory and are never stored or
 included in backups. On instances without login, a ticket stops working as
 soon as login is enabled.
+
+## AirPlay
+
+In Safari (macOS, iPhone, iPad) the watch page shows an AirPlay button when an
+Apple TV or AirPlay-capable TV is available. It uses the same media tickets and
+sources as Google Cast, so the same address and reverse-proxy requirements
+apply; HTTPS is not required. Stopping AirPlay opens Safari's device picker,
+where you can switch playback back to this device.

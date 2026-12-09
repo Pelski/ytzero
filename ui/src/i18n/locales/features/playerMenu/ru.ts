@@ -23,4 +23,7 @@ export const playerMenuRu: Record<keyof typeof playerMenuEn, string> = {
   castStop: "Остановить трансляцию",
   castFailed: "Телевизор не смог воспроизвести это видео.",
   castUnreachableAddress: "Телевизор не может подключиться к localhost. Откройте YT Zero по сетевому адресу, чтобы транслировать.",
+  airPlayToDevice: "AirPlay на телевизор",
+  airPlayPlaying: "Воспроизведение через AirPlay",
+  airPlayStop: "Остановить или сменить AirPlay",
 };

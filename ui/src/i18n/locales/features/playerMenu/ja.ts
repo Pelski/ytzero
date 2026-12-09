@@ -23,4 +23,7 @@ export const playerMenuJa: Record<keyof typeof playerMenuEn, string> = {
   castStop: "キャストを停止",
   castFailed: "テレビでこの動画を再生できませんでした。",
   castUnreachableAddress: "テレビは localhost に接続できません。キャストするには、ネットワークアドレスで YT Zero を開いてください。",
+  airPlayToDevice: "テレビに AirPlay",
+  airPlayPlaying: "AirPlay で再生中",
+  airPlayStop: "AirPlay を停止または切り替え",
 };
