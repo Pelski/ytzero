@@ -72,11 +72,13 @@ import { useAppliedVideoCardActionConfig } from "../videoCardActionConfig";
 const TranscriptDialog = lazy(() => import("../components/TranscriptDialog"));
 const AudioModePlayer = lazy(() => import("../components/AudioModePlayer"));
 // TV playback controls load only where the browser can use them: Google Cast
-// in Chromium on secure pages, AirPlay in Safari.
+// in Chromium on secure pages, AirPlay in Safari. Hidden until device testing
+// is finished; the server-side media tickets stay available.
+const TV_PLAYBACK_ENABLED = false;
 const WatchCastControl = lazy(() => import("../components/watch/WatchCastControl"));
 const WatchAirPlayControl = lazy(() => import("../components/watch/WatchAirPlayControl"));
-const castSupported = window.isSecureContext && "chrome" in window;
-const airPlaySupported = "WebKitPlaybackTargetAvailabilityEvent" in window;
+const castSupported = TV_PLAYBACK_ENABLED && window.isSecureContext && "chrome" in window;
+const airPlaySupported = TV_PLAYBACK_ENABLED && "WebKitPlaybackTargetAvailabilityEvent" in window;
 
 export default function WatchPage() {
   const [transcriptOpen, setTranscriptOpen] = useState(false);

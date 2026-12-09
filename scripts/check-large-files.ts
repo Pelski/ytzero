@@ -41,7 +41,7 @@ const lineLimits: Record<string, number> = {
   "ui/src/pages/SettingsPage.tsx": 1343,
   "ui/src/pages/useSettingsPageController.tsx": 1602,
   "ui/src/components/settings/SettingsDisplayView.tsx": 772,
-  "ui/src/pages/WatchPage.tsx": 1060,
+  "ui/src/pages/WatchPage.tsx": 1062,
   "ui/src/pages/useWatchPageController.tsx": 1657,
   "ui/src/pages/WatchPage.css": 1020,
   "ui/src/components/LocalPlayer.css": 330,
