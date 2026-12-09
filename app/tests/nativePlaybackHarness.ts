@@ -115,5 +115,43 @@ assert.equal(playlist.headers.get("content-length"), null);
 const text = await playlist.text();
 assert.equal(text.split("media_ticket=").length - 1, 3);
 assert.ok(!text.includes(otherSession));
-console.log("RESULT native playback authorization, byte seeking, profile isolation, revocation, child policy and HLS passed");
+assert.equal(playlist.headers.get("access-control-allow-origin"), "*");
+
+// Web casting: the browser's cookie session is exchanged for a capability a
+// Cast receiver on another origin can use without cookies.
+await database.prepare("UPDATE videos SET is_short=0 WHERE video_id='native-test'").run();
+const castSession = await createSession(1, "account");
+const castRequest = (method: string, cookie: string | null, body?: unknown) => app.request("http://localhost/api/videos/native-test/cast-ticket", {
+  method,
+  headers: { "Content-Type": "application/json", ...(cookie ? { Cookie: `ytzero_session=${cookie}` } : {}) },
+  ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+});
+assert.equal((await castRequest("POST", null)).status, 401);
+const castIssued = await castRequest("POST", castSession);
+assert.equal(castIssued.status, 200);
+const cast = await castIssued.json() as { ticket: string; url: string; content_type: string };
+assert.equal(cast.content_type, "progressive");
+const castMedia = `http://localhost${cast.url.replace("compat=1", "compat=0")}`;
+const preflight = await app.request(castMedia, { method: "OPTIONS", headers: { Origin: "https://receiver.example", "Access-Control-Request-Headers": "range" } });
+assert.equal(preflight.status, 204);
+assert.equal(preflight.headers.get("access-control-allow-origin"), "*");
+assert.match(preflight.headers.get("access-control-allow-headers") ?? "", /Range/);
+const castRange = await app.request(castMedia, { headers: { Range: "bytes=0-3", Origin: "https://receiver.example" } });
+assert.equal(castRange.status, 206);
+assert.equal(castRange.headers.get("access-control-allow-origin"), "*");
+assert.match(castRange.headers.get("access-control-expose-headers") ?? "", /Content-Range/);
+assert.equal((await app.request(`http://localhost/api/feed?media_ticket=${cast.ticket}`, { method: "OPTIONS" })).status, 401);
+await castRequest("DELETE", castSession, { ticket: cast.ticket });
+assert.equal((await app.request(castMedia)).status, 401);
+const loggedOut = await (await castRequest("POST", castSession)).json() as { url: string };
+await destroySession(castSession);
+assert.equal((await app.request(`http://localhost${loggedOut.url}`)).status, 401);
+
+// Without login there is no session to bind; enabling login revokes the capability.
+await setSetting("auth_method", "none");
+const openTicket = await (await castRequest("POST", null)).json() as { url: string };
+assert.equal((await app.request(`http://localhost${openTicket.url.replace("compat=1", "compat=0")}`, { headers: { Range: "bytes=0-1" } })).status, 206);
+await setSetting("auth_method", "shared");
+assert.equal((await app.request(`http://localhost${openTicket.url}`)).status, 401);
+console.log("RESULT native playback authorization, byte seeking, profile isolation, revocation, child policy, HLS and casting passed");
 process.exit(0);

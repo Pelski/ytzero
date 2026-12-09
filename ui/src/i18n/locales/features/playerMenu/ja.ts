@@ -16,4 +16,11 @@ export const playerMenuJa: Record<keyof typeof playerMenuEn, string> = {
   playerSleepEndOfVideo: "動画の終了時",
   playerStableVolume: "音量の安定化",
   playerVoiceBoost: "音声強調",
+  castToDevice: "テレビにキャスト",
+  castCastingTo: "{device} にキャスト中",
+  castPause: "テレビで一時停止",
+  castResume: "テレビで再開",
+  castStop: "キャストを停止",
+  castFailed: "テレビでこの動画を再生できませんでした。",
+  castUnreachableAddress: "テレビは localhost に接続できません。キャストするには、ネットワークアドレスで YT Zero を開いてください。",
 };

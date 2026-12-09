@@ -16,4 +16,11 @@ export const playerMenuFr: Record<keyof typeof playerMenuEn, string> = {
   playerSleepEndOfVideo: "Fin de la vidéo",
   playerStableVolume: "Volume stable",
   playerVoiceBoost: "Amplification de la voix",
+  castToDevice: "Caster sur une TV",
+  castCastingTo: "Diffusion sur {device}",
+  castPause: "Mettre en pause sur la TV",
+  castResume: "Reprendre sur la TV",
+  castStop: "Arrêter la diffusion",
+  castFailed: "La TV n’a pas pu lire cette vidéo.",
+  castUnreachableAddress: "La TV ne peut pas joindre localhost. Ouvrez YT Zero via son adresse réseau pour caster.",
 };

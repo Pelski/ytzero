@@ -1,6 +1,6 @@
 import type { Context, Next } from "hono";
 import { existsSync, statSync } from "node:fs";
-import { validateSession } from "./auth";
+import { authMethod, validateSession } from "./auth";
 import { childStatus, type ChildStatus } from "./childTime";
 import { database } from "./database";
 import { ensureMobilePlayback, getDownload, ytdlpStatus } from "./downloader";
@@ -74,18 +74,38 @@ export async function nativePlaybackSource(userId: number, videoId: string): Pro
   return { kind: "direct-hls" };
 }
 
+// A Cast receiver (another origin) reads manifests and segments through MSE.
+// The ticket in the URL is the whole capability, so any origin may read it.
+function allowMediaCors(c: Context) {
+  c.header("Access-Control-Allow-Origin", "*");
+  c.header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  c.header("Access-Control-Allow-Headers", "Range, Content-Type");
+  c.header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type");
+}
+
 /** Called in place of ordinary auth only when a media capability is present. */
 export async function serveMediaTicket(c: Context, next: Next): Promise<Response | void> {
   c.header("Cache-Control", "private, no-store");
   c.header("Referrer-Policy", "no-referrer");
+  allowMediaCors(c);
   const token = c.req.query("media_ticket") ?? "";
   const ticket = mediaTickets.read(token);
   const url = new URL(c.req.url);
-  if (!ticket || !ticketAllowsPath(ticket, url.pathname, c.req.method)) return c.json({ error: "invalid media ticket" }, 401);
-  const session = await validateSession(ticket.sessionToken);
-  if (!session || session.user_id !== ticket.userId) {
-    mediaTickets.revoke(token);
-    return c.json({ error: "expired media session" }, 401);
+  const preflight = c.req.method === "OPTIONS";
+  if (!ticket || !ticketAllowsPath(ticket, url.pathname, preflight ? "GET" : c.req.method)) return c.json({ error: "invalid media ticket" }, 401);
+  if (preflight) return c.body(null, 204);
+  if (ticket.sessionToken === null) {
+    // Issued without a login; invalid as soon as the instance requires one.
+    if (!["none", "proxy_header"].includes(authMethod())) {
+      mediaTickets.revoke(token);
+      return c.json({ error: "expired media session" }, 401);
+    }
+  } else {
+    const session = await validateSession(ticket.sessionToken);
+    if (!session || (session.user_id !== ticket.userId && !(ticket.allowProfileSwitch && session.scope === "account"))) {
+      mediaTickets.revoke(token);
+      return c.json({ error: "expired media session" }, 401);
+    }
   }
   const access = await nativePlaybackAccess(ticket.userId, ticket.videoId);
   if ("error" in access) return c.json({ error: access.error }, access.status);
@@ -108,4 +128,5 @@ export async function serveMediaTicket(c: Context, next: Next): Promise<Response
   }
   c.header("Cache-Control", "private, no-store");
   c.header("Referrer-Policy", "no-referrer");
+  allowMediaCors(c);
 }

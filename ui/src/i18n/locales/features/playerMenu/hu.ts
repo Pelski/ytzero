@@ -16,4 +16,11 @@ export const playerMenuHu: Record<keyof typeof playerMenuEn, string> = {
   playerSleepEndOfVideo: "A videó végén",
   playerStableVolume: "Állandó hangerő",
   playerVoiceBoost: "Hangerősítés",
+  castToDevice: "Átküldés tévére",
+  castCastingTo: "Átküldés ide: {device}",
+  castPause: "Szüneteltetés a tévén",
+  castResume: "Folytatás a tévén",
+  castStop: "Átküldés leállítása",
+  castFailed: "A tévé nem tudta lejátszani ezt a videót.",
+  castUnreachableAddress: "A tévé nem éri el a localhost címet. Az átküldéshez nyisd meg a YT Zerót a hálózati címén.",
 };

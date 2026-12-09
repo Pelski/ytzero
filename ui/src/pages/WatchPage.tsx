@@ -60,6 +60,7 @@ import WatchChapterPanel from "../components/watch/WatchChapterPanel";
 import WatchVideoDescription from "../components/watch/WatchVideoDescription";
 import WatchPlaylistPanel from "../components/watch/WatchPlaylistPanel";
 import WatchPlayerModeToggle from "../components/watch/WatchPlayerModeToggle";
+import WatchCastControl from "../components/watch/WatchCastControl";
 import WatchRestrictedPlayer from "../components/watch/WatchRestrictedPlayer";
 import WatchLiveChat, { type WatchLiveChatPlacement } from "../components/watch/WatchLiveChat";
 import { useMediaQuery } from "../useMediaQuery";
@@ -576,6 +577,14 @@ export default function WatchPage() {
               <span className="btn-label">{t("like")}</span>
             </Button>
             <WatchPlayerModeToggle placement="actions" active={audioActive} available={audioModeAvailable} audioLabel={t("playerAudioMode")} videoLabel={t("playerAudioModeExit")} onToggle={(active) => { capturePlaybackPosition(); setAudioMode(active); }} />
+            <WatchCastControl
+              videoId={video.video_id}
+              title={video.title}
+              channelTitle={video.channel_title}
+              live={video.live_status === "live"}
+              playerRef={playerRef}
+              disabled={watchTogetherTransportLocked}
+            />
             <div className="watch-action-group watch-action-group--playback">
             <IconButton
               className="watch-action-desktop watch-action-medium"

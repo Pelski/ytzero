@@ -4,25 +4,30 @@ export type NativeMediaKind = "file" | "hls" | "direct" | "direct-hls" | "live-h
 export type MediaTicket = {
   userId: number;
   videoId: string;
-  sessionToken: string;
+  /** NULL only for instances without login (auth_method none or proxy_header). */
+  sessionToken: string | null;
   kind: NativeMediaKind;
+  /** An account-scoped web session may switch profiles; the ticket keeps that scope. */
+  allowProfileSwitch?: boolean;
   expiresAt: number;
 };
 
 export const MEDIA_TICKET_TTL_MS = 15 * 60_000;
+/** A Cast receiver keeps fetching ranges/segments without the sender tab. */
+export const CAST_TICKET_TTL_MS = 6 * 60 * 60_000;
 
 /** Process-local capabilities, never database/settings/backup data. */
 export class MediaTicketStore {
   private readonly tickets = new Map<string, MediaTicket>();
   constructor(private readonly now = Date.now, private readonly capacity = 4096) {}
 
-  issue(input: Omit<MediaTicket, "expiresAt">): string {
+  issue(input: Omit<MediaTicket, "expiresAt">, ttlMs = MEDIA_TICKET_TTL_MS): string {
     for (const [key, ticket] of this.tickets) {
       if (ticket.expiresAt <= this.now()) this.tickets.delete(key);
     }
     while (this.tickets.size >= this.capacity) this.tickets.delete(this.tickets.keys().next().value!);
     const token = randomBytes(32).toString("base64url");
-    this.tickets.set(token, { ...input, expiresAt: this.now() + MEDIA_TICKET_TTL_MS });
+    this.tickets.set(token, { ...input, expiresAt: this.now() + ttlMs });
     return token;
   }
 

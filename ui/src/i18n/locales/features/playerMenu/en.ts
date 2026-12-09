@@ -14,4 +14,11 @@ export const playerMenuEn = {
   playerSleepEndOfVideo: "End of video",
   playerStableVolume: "Stable volume",
   playerVoiceBoost: "Voice boost",
+  castToDevice: "Cast to a TV",
+  castCastingTo: "Casting to {device}",
+  castPause: "Pause on the TV",
+  castResume: "Resume on the TV",
+  castStop: "Stop casting",
+  castFailed: "The TV could not play this video.",
+  castUnreachableAddress: "The TV cannot reach localhost. Open YT Zero through its network address to cast.",
 };

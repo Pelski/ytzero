@@ -16,4 +16,11 @@ export const playerMenuRu: Record<keyof typeof playerMenuEn, string> = {
   playerSleepEndOfVideo: "Конец видео",
   playerStableVolume: "Стабильная громкость",
   playerVoiceBoost: "Усиление голоса",
+  castToDevice: "Транслировать на телевизор",
+  castCastingTo: "Трансляция на {device}",
+  castPause: "Пауза на телевизоре",
+  castResume: "Продолжить на телевизоре",
+  castStop: "Остановить трансляцию",
+  castFailed: "Телевизор не смог воспроизвести это видео.",
+  castUnreachableAddress: "Телевизор не может подключиться к localhost. Откройте YT Zero по сетевому адресу, чтобы транслировать.",
 };
