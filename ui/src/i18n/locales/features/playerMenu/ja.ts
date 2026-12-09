@@ -26,4 +26,5 @@ export const playerMenuJa: Record<keyof typeof playerMenuEn, string> = {
   airPlayToDevice: "テレビに AirPlay",
   airPlayPlaying: "AirPlay で再生中",
   airPlayStop: "AirPlay を停止または切り替え",
+  castPreparing: "テレビ用に動画を準備しています…",
 };

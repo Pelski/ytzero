@@ -26,4 +26,5 @@ export const playerMenuEs: Record<keyof typeof playerMenuEn, string> = {
   airPlayToDevice: "AirPlay a una TV",
   airPlayPlaying: "Reproduciendo con AirPlay",
   airPlayStop: "Detener o cambiar AirPlay",
+  castPreparing: "Preparando el vídeo para la TV…",
 };

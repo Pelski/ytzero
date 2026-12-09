@@ -1,6 +1,8 @@
 import { api } from "./api";
 
-const PREPARE_TIMEOUT_MS = 90_000;
+// Converting a long AV1 download to H.264 for a TV can take several minutes.
+const PREPARE_TIMEOUT_MS = 20 * 60_000;
+const PREPARE_POLL_MS = 3000;
 
 export interface RemoteMediaSource {
   ticket: string;
@@ -11,13 +13,16 @@ export interface RemoteMediaSource {
 
 /**
  * Exchange the browser session for a media ticket a Cast or AirPlay receiver
- * can use. Waits while the server converts an incompatible download.
+ * can use. Waits while the server converts an incompatible download and
+ * reports that wait through `onPreparing`.
  */
-export async function requestRemoteMediaSource(videoId: string): Promise<RemoteMediaSource> {
+export async function requestRemoteMediaSource(videoId: string, options: { onPreparing?: () => void; signal?: AbortSignal } = {}): Promise<RemoteMediaSource> {
   const deadline = Date.now() + PREPARE_TIMEOUT_MS;
   let source = await api.castTicket(videoId);
   while ("preparing" in source && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 2000));
+    options.onPreparing?.();
+    await new Promise((resolve) => setTimeout(resolve, PREPARE_POLL_MS));
+    options.signal?.throwIfAborted();
     source = await api.castTicket(videoId);
   }
   if ("preparing" in source) throw new Error("media preparation timed out");

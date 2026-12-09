@@ -26,4 +26,5 @@ export const playerMenuHu: Record<keyof typeof playerMenuEn, string> = {
   airPlayToDevice: "AirPlay tévére",
   airPlayPlaying: "Lejátszás AirPlayen",
   airPlayStop: "AirPlay leállítása vagy váltása",
+  castPreparing: "A videó előkészítése a tévéhez…",
 };

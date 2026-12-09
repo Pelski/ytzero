@@ -24,4 +24,5 @@ export const playerMenuEn = {
   airPlayToDevice: "AirPlay to a TV",
   airPlayPlaying: "Playing over AirPlay",
   airPlayStop: "Stop or switch AirPlay",
+  castPreparing: "Preparing the video for the TV…",
 };

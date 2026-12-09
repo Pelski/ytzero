@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
-import { Airplay, Pause, Play, Square } from "lucide-react";
+import { Airplay, LoaderCircle, Pause, Play, RotateCw, Square } from "lucide-react";
 import { api } from "../../api";
 import { emitToast } from "../../events";
 import { useI18n } from "../../i18n";
@@ -30,6 +30,8 @@ export default function WatchAirPlayControl({ videoId, live, playerRef, disabled
   const videoRef = useRef<AirPlayVideo | null>(null);
   const [available, setAvailable] = useState(false);
   const [source, setSource] = useState<RemoteMediaSource | null>(null);
+  const [status, setStatus] = useState<"loading" | "preparing" | "ready" | "failed">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [wireless, setWireless] = useState(false);
   const [paused, setPaused] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -73,19 +75,21 @@ export default function WatchAirPlayControl({ videoId, live, playerRef, disabled
   // Prepare the ticket once a receiver exists; revoke it when leaving the video.
   useEffect(() => {
     if (!available) return;
-    let active = true;
+    const controller = new AbortController();
     let issued: RemoteMediaSource | null = null;
-    void requestRemoteMediaSource(videoId).then((next) => {
+    setStatus("loading");
+    void requestRemoteMediaSource(videoId, { signal: controller.signal, onPreparing: () => setStatus("preparing") }).then((next) => {
       issued = next;
-      if (active) setSource(next);
-      else void api.revokeCastTicket(videoId, next.ticket).catch(() => {});
-    }).catch(() => {});
+      if (controller.signal.aborted) return void api.revokeCastTicket(videoId, next.ticket).catch(() => {});
+      setSource(next);
+      setStatus("ready");
+    }).catch(() => { if (!controller.signal.aborted) setStatus("failed"); });
     return () => {
-      active = false;
+      controller.abort();
       setSource(null);
       if (issued) void api.revokeCastTicket(videoId, issued.ticket).catch(() => {});
     };
-  }, [available, videoId]);
+  }, [attempt, available, videoId]);
 
   const start = () => {
     const video = videoRef.current;
@@ -109,7 +113,11 @@ export default function WatchAirPlayControl({ videoId, live, playerRef, disabled
   if (!wireless) {
     return <>
       {element}
-      <IconButton label={t("airPlayToDevice")} disabled={disabled || !source} onClick={start}><Airplay size={15} /></IconButton>
+      {status === "failed"
+        ? <IconButton label={t("castFailed")} disabled={disabled} onClick={() => setAttempt((value) => value + 1)}><RotateCw size={15} /></IconButton>
+        : <IconButton label={status === "preparing" ? t("castPreparing") : t("airPlayToDevice")} disabled={disabled || status !== "ready"} onClick={start}>
+          {status === "preparing" ? <LoaderCircle className="spin" size={15} /> : <Airplay size={15} />}
+        </IconButton>}
     </>;
   }
   return <>

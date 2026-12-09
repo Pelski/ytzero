@@ -26,4 +26,5 @@ export const playerMenuRu: Record<keyof typeof playerMenuEn, string> = {
   airPlayToDevice: "AirPlay на телевизор",
   airPlayPlaying: "Воспроизведение через AirPlay",
   airPlayStop: "Остановить или сменить AirPlay",
+  castPreparing: "Подготовка видео для телевизора…",
 };

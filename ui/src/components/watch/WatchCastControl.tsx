@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
-import { Cast, Pause, Play, Square } from "lucide-react";
+import { Cast, LoaderCircle, Pause, Play, Square } from "lucide-react";
 import { api } from "../../api";
 import { emitToast } from "../../events";
 import { castableOrigin, loadGoogleCast, type GoogleCastApi } from "../../googleCast";
@@ -33,6 +33,7 @@ export default function WatchCastControl({ videoId, title, channelTitle, live, p
   const [castState, setCastState] = useState("");
   const [remote, setRemote] = useState<{ videoId: string | null; paused: boolean }>({ videoId: null, paused: true });
   const [busy, setBusy] = useState(false);
+  const [preparing, setPreparing] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const ticketRef = useRef<{ videoId: string; ticket: string } | null>(null);
   const lastRemoteTime = useRef<number | null>(null);
@@ -97,7 +98,7 @@ export default function WatchCastControl({ videoId, title, channelTitle, live, p
       if (!cast.context.getCurrentSession()) await cast.context.requestSession();
       const session = cast.context.getCurrentSession();
       if (!session) return;
-      const source = await requestRemoteMediaSource(videoId);
+      const source = await requestRemoteMediaSource(videoId, { onPreparing: () => setPreparing(true) });
       const media = cast.createMediaInfo(source.url, source.contentType === "hls" ? "application/x-mpegURL" : "video/mp4");
       media.streamType = live ? cast.streamType.LIVE : cast.streamType.BUFFERED;
       if (source.contentType === "hls") {
@@ -116,6 +117,7 @@ export default function WatchCastControl({ videoId, title, channelTitle, live, p
       if (error !== "cancel") emitToast(t("castFailed"), "danger");
     } finally {
       setBusy(false);
+      setPreparing(false);
     }
   };
 
@@ -129,11 +131,11 @@ export default function WatchCastControl({ videoId, title, channelTitle, live, p
 
   if (!castingThis) {
     return <IconButton
-      label={t("castToDevice")}
+      label={preparing ? t("castPreparing") : t("castToDevice")}
       disabled={disabled || busy}
       onClick={() => void startCasting()}
     >
-      <Cast size={15} />
+      {preparing ? <LoaderCircle className="spin" size={15} /> : <Cast size={15} />}
     </IconButton>;
   }
 
