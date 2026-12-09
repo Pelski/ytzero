@@ -55,6 +55,7 @@ import BookmarkEditor from "../components/BookmarkEditor";
 import PublicShareControl from "../components/PublicShareControl";
 import SocialShareDialog from "../components/social/SocialShareDialog";
 import { getWatchTogetherLabels, WatchTogetherJoinStatus, WatchTogetherPanelSlot } from "../components/social/WatchTogetherWatchUi";
+import YoutubeReferrerAlert from "../components/watch/YoutubeReferrerAlert";
 import WatchChapterPanel from "../components/watch/WatchChapterPanel";
 import WatchVideoDescription from "../components/watch/WatchVideoDescription";
 import WatchPlaylistPanel from "../components/watch/WatchPlaylistPanel";
@@ -496,12 +497,7 @@ export default function WatchPage() {
           {liveChatShown && liveChatPlacement !== "aside" && <WatchLiveChat key={liveChatPlacement} videoId={video.video_id} liveStatus={video.live_status} placement={liveChatPlacement} />}
         </div>
         <WatchTogetherJoinStatus controller={watchTogether} errorText={watchTogetherError} roomId={watchTogetherRoomId} />
-        {playerKind === "youtube" && !audioActive && youtubeError === 153 && (
-          <Alert className="youtube-referrer-alert-layout" variant="warning" icon={<AlertTriangle />} title={t("youtubeReferrerErrorTitle")}>
-            {t("youtubeReferrerErrorHint")}{" "}
-            <a href="https://github.com/Pelski/ytzero/blob/main/docs/youtube-error-153-safari-cloudflare.md" target="_blank" rel="noopener noreferrer">{t("youtubeReferrerErrorDocsLink")}</a>
-          </Alert>
-        )}
+        {playerKind === "youtube" && !audioActive && youtubeError === 153 && <YoutubeReferrerAlert />}
         {(video ?? pendingVideoInfo) && (
           <div className="watch-title-row">
             <h1 className="watch-title">{video?.title ?? pendingVideoInfo?.title}</h1>
