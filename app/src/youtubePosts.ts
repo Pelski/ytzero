@@ -1,4 +1,5 @@
 import { isYouTubeRateLimitError } from "./youtubeRateLimit";
+import { youtubeFetch } from "./youtubeFetch";
 import { parsePublishedTimeText, relativePublishedAt } from "./youtube";
 import { resolveYouTubeLanguage, youtubeRequestHeaders, type ResolvedYouTubeLanguage } from "./youtubeRequestLanguage";
 import { readYouTubeResponseWithCookies } from "./youtubeCookieJar";
@@ -161,7 +162,7 @@ function innertubeConfig(html: string): { apiKey: string; clientVersion: string 
 
 async function fetchContinuation(token: string, config: { apiKey: string; clientVersion: string }, language: ResolvedYouTubeLanguage): Promise<any> {
   const url = `https://www.youtube.com/youtubei/v1/browse?prettyPrint=false&key=${encodeURIComponent(config.apiKey)}`;
-  const response = await fetch(url, {
+  const response = await youtubeFetch(url, {
     method: "POST",
     headers: { ...requestHeaders(language), "Content-Type": "application/json", Origin: "https://www.youtube.com" },
     body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: config.clientVersion, hl: language.hl, gl: "US" } }, continuation: token }),
@@ -171,7 +172,7 @@ async function fetchContinuation(token: string, config: { apiKey: string; client
 
 async function fetchFresh(channelId: string, language: ResolvedYouTubeLanguage): Promise<PostsCacheEntry> {
   const url = `https://www.youtube.com/channel/${encodeURIComponent(channelId)}/posts?hl=${encodeURIComponent(language.hl)}`;
-  const response = await fetch(url, { headers: requestHeaders(language) });
+  const response = await youtubeFetch(url, { headers: requestHeaders(language) });
   const html = await readYouTubeResponseWithCookies(response, "posts fetch failed", language.userId, url);
   const data = extractInitialData(html);
   const posts = parseChannelPosts(data);

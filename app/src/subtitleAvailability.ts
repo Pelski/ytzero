@@ -1,3 +1,4 @@
+import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
 import { downloadCookiesConfigured, ytdlpCommand } from "./downloadConfig";
 import { log } from "./logger";
 import { subtitleLanguageLabel } from "./subtitleLanguages";
@@ -154,6 +155,7 @@ async function fetchMetadata(userId: number, videoId: string): Promise<SubtitleM
   let proc: ReturnType<typeof Bun.spawn> | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
+    await youtubeTraffic.acquire();
     const spawned = Bun.spawn(ytdlpCommand(userId, [
       "--ignore-config", "--no-playlist", "--no-warnings", "--skip-download",
       "--print", "%(subtitles)j",
@@ -170,6 +172,7 @@ async function fetchMetadata(userId: number, videoId: string): Promise<SubtitleM
       new Response(spawned.stderr as ReadableStream<Uint8Array>).text(),
       spawned.exited,
     ]);
+    recordYtdlpRun(exitCode, stderr);
     clearTimeout(timer);
     timer = null;
     if (timedOut || exitCode !== 0) throw new Error(timedOut ? "subtitle metadata timed out" : stderr.trim().slice(-500) || `yt-dlp exited with ${exitCode}`);

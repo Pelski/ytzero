@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { downloadCookiesConfigured, ytdlpCommand } from "./downloadConfig";
 import { log } from "./logger";
 import { TranscriptCache } from "./transcriptCache";
+import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
 
 export type TranscriptFailure = "not_found" | "timeout" | "ytdlp_missing" | "rate_limited" | "unavailable";
 
@@ -78,6 +79,7 @@ async function fetchTranscriptFresh(userId: number, videoId: string, language: s
       "-o", join(directory, "transcript.%(ext)s"),
       `https://www.youtube.com/watch?v=${videoId}`,
     ];
+    await youtubeTraffic.acquire();
     const proc = Bun.spawn(ytdlpCommand(userId, args, true), { stdout: "ignore", stderr: "pipe" });
     const timer = setTimeout(() => {
       timedOut = true;
@@ -85,6 +87,7 @@ async function fetchTranscriptFresh(userId: number, videoId: string, language: s
     }, 60_000);
     const errorText = await new Response(proc.stderr as ReadableStream<Uint8Array>).text().catch(() => "");
     const exitCode = await proc.exited;
+    recordYtdlpRun(exitCode, errorText);
     clearTimeout(timer);
     if (timedOut) {
       log.warn("transcript.fetch_failed", { userId, videoId, language, cookiesConfigured, reason: "timeout", ms: Date.now() - startedAt });

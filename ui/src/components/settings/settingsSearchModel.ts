@@ -61,6 +61,7 @@ const CATALOG: CatalogEntry[] = [
   { view: "profiles", label: "profilePermissionsTitle", description: "profilePermissionsHint" },
   { view: "auth", label: "authTab" },
   { view: "advanced", label: "automaticUpdateChecks", description: "automaticUpdateChecksHint" },
+  { view: "advanced:youtube", label: "youtubeTrafficNav", description: "youtubeTrafficIntro" },
   { view: "advanced:dangerous", label: "backupRestore", description: "backupRestoreHint" },
   { view: "advanced:dangerous", label: "assignChannelsTitle", description: "assignChannelsHint" },
 ];

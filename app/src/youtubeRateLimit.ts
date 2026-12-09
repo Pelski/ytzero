@@ -1,4 +1,5 @@
 import { log } from "./logger";
+import { markYouTubeResponseRefused } from "./youtubeTraffic";
 
 const REFUSAL_DELAYS_MS = [90_000, 3 * 60_000, 6 * 60_000, 12 * 60_000, 24 * 60_000, 30 * 60_000];
 
@@ -84,7 +85,10 @@ export function isYouTubeBotChallenge(body: string): boolean {
 export async function readYouTubeResponse(response: Response, failure: string, observe?: (body: string) => void): Promise<string> {
   const body = await response.text();
   observe?.(body);
-  if (isYouTubeBotChallenge(body)) throw new Error("YouTube bot challenge: confirm you're not a bot");
+  if (isYouTubeBotChallenge(body)) {
+    markYouTubeResponseRefused(response);
+    throw new Error("YouTube bot challenge: confirm you're not a bot");
+  }
   if (!response.ok) throw new Error(`${failure} (${response.status})`);
   return body;
 }

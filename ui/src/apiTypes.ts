@@ -646,6 +646,25 @@ export interface YtdlpConfig {
   update_channel: "stable" | "nightly";
   update_interval_days: 0 | 1 | 3 | 7 | 30;
 }
+export type YouTubeTrafficKind = "rss" | "page" | "api" | "shorts" | "oembed" | "ytdlp";
+export interface YouTubeTrafficTotals { requests: number; interactive: number; background: number; ok: number; refused: number; errors: number }
+export interface YouTubeTrafficSnapshot {
+  now: number;
+  ratePerMinute: number;
+  limits: { min: number; initial: number; max: number };
+  ceiling: { perMinute: number; at: number; expiresAt: number } | null;
+  observedPerMinute: number;
+  backgroundWaiting: number;
+  paused: { retryAt: number } | null;
+  lastRefusalAt: number | null;
+  bucketMs: number;
+  lastHour: YouTubeTrafficTotals;
+  lastDay: YouTubeTrafficTotals;
+  byKind: Record<YouTubeTrafficKind, { requests: number; ok: number; refused: number; errors: number }>;
+  buckets: Array<{ start: number; interactive: number; background: number; ok: number; refused: number; errors: number; waitMs: number; rate: number }>;
+  events: Array<{ at: number; type: "reduced" | "raised"; kind: YouTubeTrafficKind | null; priority: "interactive" | "background" | null; observedPerMinute: number; rateBefore: number; rateAfter: number }>;
+}
+
 export interface YtdlpUpdateResult {
   channel: "stable" | "nightly";
   previous_version: string | null;

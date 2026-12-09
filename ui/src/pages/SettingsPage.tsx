@@ -57,6 +57,7 @@ const TubeArchivistSettings = lazy(() => import("../components/settings/TubeArch
   .then((module) => ({ default: module.TubeArchivistSettings })));
 const NotificationSettings = lazy(() => import("../components/settings/NotificationSettings"));
 const InvidiousClientSettings = lazy(() => import("../components/settings/InvidiousClientSettings"));
+const YouTubeTrafficSettings = lazy(() => import("../components/settings/YouTubeTrafficSettings"));
 const TIME_ZONES = (() => {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: "timeZone") => string[] };
   const supported = intl.supportedValuesOf?.("timeZone") ?? [
@@ -1173,6 +1174,8 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
           })()}
             </>
           )}
+
+          {advancedSubTab === "youtube" && <Suspense fallback={null}><YouTubeTrafficSettings /></Suspense>}
 
           {advancedSubTab === "logs" && (
             <>

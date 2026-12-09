@@ -2,6 +2,7 @@ import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfacePtBr } from "./features/surface/pt-BR";
 import { playerMenuPtBr } from "./features/playerMenu/pt-BR";
+import { youtubeTrafficPtBr } from "./features/youtubeTraffic/pt-BR";
 import { publicSharingPtBr } from "./features/publicSharing/pt-BR";
 import { invidiousPtBr } from "./features/invidious/pt-BR";
 import { localChannelsPtBr } from "./features/localChannels/pt-BR";
@@ -19,6 +20,7 @@ export const ptBR: Locale = {
   messages: {
     ...surfacePtBr,
     ...playerMenuPtBr,
+    ...youtubeTrafficPtBr,
     ...publicSharingPtBr,
     ...invidiousPtBr,
     ...localChannelsPtBr,

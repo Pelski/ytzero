@@ -2,6 +2,7 @@ import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceJa } from "./features/surface/ja";
 import { playerMenuJa } from "./features/playerMenu/ja";
+import { youtubeTrafficJa } from "./features/youtubeTraffic/ja";
 import { publicSharingJa } from "./features/publicSharing/ja";
 import { invidiousJa } from "./features/invidious/ja";
 import { localChannelsJa } from "./features/localChannels/ja";
@@ -19,6 +20,7 @@ export const ja: Locale = {
   messages: {
     ...surfaceJa,
     ...playerMenuJa,
+    ...youtubeTrafficJa,
     ...publicSharingJa,
     ...invidiousJa,
     ...localChannelsJa,

@@ -1,0 +1,19 @@
+.yt-traffic { display: flex; flex-direction: column; gap: 16px; }
+.yt-traffic-actions { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.yt-traffic-summary { color: var(--text-2); font-size: 13px; text-align: right; }
+
+.yt-traffic-chart { margin: 0; }
+.yt-traffic-chart svg { background: var(--surface-2); border-radius: 8px; display: block; height: 160px; width: 100%; }
+.yt-traffic-bar--ok { fill: var(--accent); }
+.yt-traffic-bar--refused { fill: #f25b67; }
+.yt-traffic-bar--errors { fill: #f2a33a; }
+.yt-traffic-budget { fill: none; stroke: var(--text-2); stroke-dasharray: 4 3; stroke-width: 1.5; }
+.yt-traffic-axis { color: var(--text-3); display: flex; font-size: 11px; justify-content: space-between; margin-top: 6px; }
+
+.yt-traffic-legend { color: var(--text-2); display: flex; flex-wrap: wrap; font-size: 12px; gap: 14px; margin-top: 10px; }
+.yt-traffic-legend span { align-items: center; display: inline-flex; gap: 6px; }
+.yt-traffic-swatch { border-radius: 2px; display: inline-block; height: 10px; width: 10px; }
+.yt-traffic-swatch--ok { background: var(--accent); }
+.yt-traffic-swatch--refused { background: #f25b67; }
+.yt-traffic-swatch--errors { background: #f2a33a; }
+.yt-traffic-swatch--budget { border-top: 2px dashed var(--text-2); border-radius: 0; height: 0; }

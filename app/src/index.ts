@@ -6,6 +6,7 @@ import { database, databaseConfig } from "./database";
 import { startSQLiteMaintenance } from "./sqliteMaintenance";
 import { startScheduler } from "./refreshScheduler";
 import { startDownloader } from "./downloader";
+import { runAsBackgroundYouTubeTraffic } from "./youtubeTraffic";
 import { log } from "./logger";
 import { COMMIT, VERSION } from "./version";
 import { createAppIconPng, createAppIconSvg } from "./app-icon";
@@ -113,8 +114,10 @@ const mode = deploymentMode(databaseConfig.engine);
 await startClusterHeartbeat();
 await startAppEventRelay({ cleanup: mode.backgroundTasks });
 if (mode.backgroundTasks) {
-  startScheduler();
-  await startDownloader();
+  // Timers created here inherit the context: every scheduled YouTube request
+  // is paced by the adaptive budget, leaving headroom for interactive use.
+  runAsBackgroundYouTubeTraffic(startScheduler);
+  await runAsBackgroundYouTubeTraffic(startDownloader);
   scheduleTubeArchivistSync(true);
   void flushTubeArchivistWatched();
 } else {

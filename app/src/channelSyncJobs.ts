@@ -1,5 +1,6 @@
 import { normalizeChannelSyncMode, type ChannelSyncMode } from "../../shared/channelSyncModes";
 import { isYouTubeRateLimitError } from "./youtubeRateLimit";
+import { runAsBackgroundYouTubeTraffic } from "./youtubeTraffic";
 
 export type ChannelSyncJobStatus = "running" | "completed" | "halted";
 export type ChannelSyncItemStatus = "pending" | "running" | "completed" | "failed" | "skipped";
@@ -217,7 +218,8 @@ export function createChannelSyncJobManager(dependencies: ChannelSyncJobDependen
       dependencies.publishBusy?.();
       let activeRun!: Promise<void>;
       activeRun = Promise.resolve()
-        .then(() => run(job))
+        // A batch can span hundreds of channels: pace it like scheduled work.
+        .then(() => runAsBackgroundYouTubeTraffic(() => run(job)))
         .finally(() => {
           if (activeByUser.get(userId)?.id === job.id) activeByUser.delete(userId);
           activeRuns.delete(activeRun);

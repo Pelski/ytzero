@@ -233,6 +233,19 @@ settings catalogue, diagnostics payload, or persistent file. Restarting the
 server requires a new ticket; multi-worker deployments must keep the ticket and
 media requests on the issuing worker, as with the existing in-memory HLS jobs.
 
+Cast and AirPlay receivers use the same `MediaTicketStore`. A web session
+exchanges itself for a ticket that lives six hours, because the TV keeps
+fetching ranges and segments without the browser. It is still bound to that
+session (or, on instances without login, revoked once login is enabled) and is
+never persisted or exported.
+
+The adaptive YouTube request budget (`youtube_traffic_state` in `settings`) is
+machine-bound, rebuildable runtime state. It holds the learned
+requests-per-minute rate, the last refused rate, 24 hours of five-minute
+request counters and the latest budget adjustments for this server's egress
+address. It is not in the portable settings allowlist, is never exported, and a
+missing or discarded value restarts learning from the default budget.
+
 The native player's resume position and duration reuse the portable personal
 state in `profile.video-state`; completion reuses the existing watched/history
 adapters. There is no new serialized shape or backup version. Incognito playback

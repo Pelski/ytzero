@@ -2,6 +2,7 @@ import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceDe } from "./features/surface/de";
 import { playerMenuDe } from "./features/playerMenu/de";
+import { youtubeTrafficDe } from "./features/youtubeTraffic/de";
 import { publicSharingDe } from "./features/publicSharing/de";
 import { invidiousDe } from "./features/invidious/de";
 import { localChannelsDe } from "./features/localChannels/de";
@@ -21,6 +22,7 @@ export const de: Locale = {
   messages: {
     ...surfaceDe,
     ...playerMenuDe,
+    ...youtubeTrafficDe,
     ...publicSharingDe,
     ...invidiousDe,
     ...localChannelsDe,

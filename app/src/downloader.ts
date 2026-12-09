@@ -31,6 +31,7 @@ import {
   type DlSettings,
 } from "./downloadConfig";
 import { ytdlpSelfUpdate } from "./ytdlpUpdater";
+import { recordYtdlpRun } from "./youtubeTraffic";
 import { DOWNLOAD_MANIFEST_SUFFIX, recoverDownloadsFromDisk, writeDownloadManifest } from "./downloadRecovery";
 import { downloadScheduleAllowsNow } from "./downloadSchedule";
 import { backgroundTasksEnabled } from "./deploymentMode";
@@ -235,6 +236,7 @@ export async function fetchSubtitleSidecars(userId: number, videoId: string, lan
       if (stderrTail.length > 4) stderrTail.shift();
     }).catch(() => {});
     const code = await proc.exited;
+    recordYtdlpRun(code, stderrTail.join("\n"));
     clearTimeout(timer);
     if (code !== 0) {
       log.warn("downloads.subtitles_skipped", {
@@ -1191,6 +1193,7 @@ async function runDownload(userId: number, videoId: string, s: DlSettings) {
       clearInterval(ownershipTimer);
     }
     stderrTail = attemptStderr;
+    if (!job.cancelled && !job.preempted) recordYtdlpRun(code, stderrTail.join("\n"));
 
     if (!useCookies && code !== 0) anonymousRefused ||= isAnonymousAddressRefusal(stderrTail.at(-1) ?? "");
     if (code === 0) recordDownloadAttempt(userId, useCookies, true, anonymousRefused);

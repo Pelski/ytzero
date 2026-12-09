@@ -202,6 +202,16 @@ describe("portable backup classification and restore", () => {
     expect(archiveText).not.toContain('"short_check_attempts"');
   });
 
+  test("excludes the machine-bound YouTube traffic budget", async () => {
+    const sentinel = "YOUTUBE_TRAFFIC_STATE_SENTINEL";
+    db.prepare("INSERT INTO settings(key,value) VALUES('youtube_traffic_state',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value")
+      .run(JSON.stringify({ rate: 7, ceiling: null, lastRefusalAt: null, buckets: [], events: [{ kind: sentinel }] }));
+    const zip = await backup.createPortableBackup({ preset: "full" });
+    const archiveText = [...backup.readPortableZip(zip).values()].map((bytes) => decoder.decode(bytes)).join("\n");
+    expect(archiveText).not.toContain(sentinel);
+    expect(archiveText).not.toContain("youtube_traffic_state");
+  });
+
   test("registry contains no secret section", async () => {
     expect(backup.BACKUP_SECTIONS.some((section) => section.sensitivity === "secret")).toBe(false);
     expect((await backup.backupOptions()).exclusions.join(" ")).toContain("passkeys");

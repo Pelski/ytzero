@@ -1,3 +1,4 @@
+import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
 import { AudioSourceCache, audioSourceKey } from "./audioSourceCache";
 import { defaultAudioDiagnostic, type AudioDiagnostic } from "./audioDiagnostics";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt, redactYtdlpDiagnostic } from "./downloadStrategy";
@@ -72,6 +73,7 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
     ];
     if (signal.aborted) return { source: null, anonymousRefused: false };
 
+    await youtubeTraffic.acquire();
     let process: ReturnType<typeof Bun.spawn>;
     try {
       process = spawn([YTDLP, ...ytdlpAttemptArgs(args, useCookies, useCookies ? downloadCookiesFile(userId) : null)], { stdout: "pipe", stderr: "pipe" });
@@ -91,6 +93,7 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
         new Response(process.stderr as ReadableStream<Uint8Array>).text(),
         process.exited,
       ]);
+      recordYtdlpRun(exitCode, stderr);
       if (signal.aborted) return { source: null, anonymousRefused: false };
       if (timedOut) {
         reportFailure("timeout");

@@ -2,6 +2,7 @@ import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceRu } from "./features/surface/ru";
 import { playerMenuRu } from "./features/playerMenu/ru";
+import { youtubeTrafficRu } from "./features/youtubeTraffic/ru";
 import { publicSharingRu } from "./features/publicSharing/ru";
 import { invidiousRu } from "./features/invidious/ru";
 import { localChannelsRu } from "./features/localChannels/ru";
@@ -19,6 +20,7 @@ export const ru: Locale = {
   messages: {
     ...surfaceRu,
     ...playerMenuRu,
+    ...youtubeTrafficRu,
     ...publicSharingRu,
     ...invidiousRu,
     ...localChannelsRu,

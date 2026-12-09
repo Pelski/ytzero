@@ -1,5 +1,6 @@
 import { XMLParser } from "fast-xml-parser";
 import { youtubeFetch } from "./youtubeFetch";
+import { trackYouTubeCall } from "./youtubeTraffic";
 import { parsePublishedTimeText, type PublishedAgo } from "./youtubeLocaleText";
 import { createRequire } from "module";
 import { decodeHtmlEntities } from "./htmlEntities";
@@ -324,7 +325,7 @@ export async function fetchChannelAbout(channelId: string): Promise<ChannelAbout
   const cached = aboutCache.get(channelId);
   if (cached && Date.now() - cached.at < ABOUT_TTL) return cached.data;
 
-  const data = await _yt.getChannel({ channelId });
+  const data = await trackYouTubeCall("api", () => _yt.getChannel({ channelId }), isYouTubeRefusalError);
 
   const meta = deepCollect(data, "channelMetadataRenderer")[0] ?? {};
   const avatar: string = meta.avatar?.thumbnails?.at(-1)?.url ?? "";
@@ -1071,7 +1072,7 @@ export function titleFromWatchInitialData(data: unknown): string | null {
 }
 
 async function fetchVideoInfoFromInnerTube(videoId: string): Promise<VideoInfo> {
-  const data = await _yt.player({ videoId });
+  const data = await trackYouTubeCall("api", () => _yt.player({ videoId }), isYouTubeRefusalError);
   return videoInfoFromPlayerResponse(videoId, data);
 }
 
@@ -1218,7 +1219,7 @@ export async function fetchVideoChapters(videoId: string, userId?: number): Prom
 export async function classifyIsShort(
   videoId: string,
   title: string,
-  fetchImpl: typeof fetch = fetch,
+  fetchImpl: typeof fetch = youtubeFetch as typeof fetch,
   duration?: string | null,
 ): Promise<boolean | null> {
   const local = inferIsShortFromMetadata(title, duration);

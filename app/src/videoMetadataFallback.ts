@@ -4,6 +4,7 @@ import { log } from "./logger";
 import { redactYtdlpDiagnostic } from "./downloadStrategy";
 import { DeletedVideoError, isDeletedVideoError, isPrivateVideoError, PrivateVideoError } from "./youtubeVideoAvailability";
 import type { VideoInfo } from "./youtube";
+import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
 
 const METADATA_TIMEOUT_MS = 45_000;
 
@@ -34,6 +35,7 @@ export interface MetadataCookieFallbackDependencies {
 }
 
 async function runMetadataCommand(command: string[]) {
+  await youtubeTraffic.acquire();
   const proc = Bun.spawn(command, { stdout: "pipe", stderr: "pipe" });
   let timedOut = false;
   const timer = setTimeout(() => {
@@ -46,6 +48,7 @@ async function runMetadataCommand(command: string[]) {
       new Response(proc.stderr as ReadableStream<Uint8Array>).text(),
       proc.exited,
     ]);
+    recordYtdlpRun(exitCode, stderr);
     return { stdout, stderr, exitCode, timedOut };
   } finally {
     clearTimeout(timer);

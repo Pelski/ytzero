@@ -8,6 +8,7 @@ import { COMMIT, VERSION } from "../version";
 import { refreshAll } from "../refresher";
 import { currentClusterStatus } from "../clusterRuntime";
 import { databaseConfig } from "../database";
+import { youtubeTraffic } from "../youtubeTraffic";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
@@ -24,6 +25,11 @@ export function registerSystemRoutes(
 api.get("/config", (c) => {
   return c.json({ app_url: process.env.APP_URL ?? "" });
 });
+
+// How the adaptive YouTube budget behaves on this instance (one egress address).
+api.get("/youtube/traffic", (c) => isAdmin(c)
+  ? c.json(youtubeTraffic.snapshot())
+  : c.json({ error: "admin only" }, 403));
 
 api.get("/events", (c) => {
   c.header("X-Accel-Buffering", "no");

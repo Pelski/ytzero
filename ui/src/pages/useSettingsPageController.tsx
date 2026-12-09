@@ -105,7 +105,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const channelSubTab: "list" | "playlists" | "filters" = section === "filters" || section === "playlists" ? section : "list";
   const tagSubTab: "list" | "rules" = section === "rules" ? "rules" : "list";
   const displaySubTab: "appearance" | "feed" | "navigation" | "playback" | "subtitles" | "screenshots" | "privacy" = section === "feed" || section === "navigation" || section === "playback" || section === "subtitles" || section === "screenshots" || section === "privacy" ? section : section === "sponsorblock" ? "privacy" : "appearance";
-  const advancedSubTab: "external" | "logs" | "changelog" | "dangerous" = section === "external" || section === "logs" || section === "dangerous" ? section : "changelog";
+  const advancedSubTab: "external" | "logs" | "youtube" | "changelog" | "dangerous" = section === "external" || section === "logs" || section === "youtube" || section === "dangerous" ? section : "changelog";
   const setSettingsRoute = (nextTab: Tab, nextSection?: string) => {
     const next = new URLSearchParams();
     next.set("tab", nextTab);
@@ -116,7 +116,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const setChannelSubTab = (nextSection: "list" | "playlists" | "filters") => setSettingsRoute("channels", nextSection === "list" ? undefined : nextSection);
   const setTagSubTab = (nextSection: "list" | "rules") => setSettingsRoute("tags", nextSection === "list" ? undefined : nextSection);
   const setDisplaySubTab = (nextSection: "appearance" | "feed" | "navigation" | "playback" | "subtitles" | "screenshots" | "privacy") => setSettingsRoute("display", nextSection === "appearance" ? undefined : nextSection);
-  const setAdvancedSubTab = (nextSection: "external" | "logs" | "changelog" | "dangerous") => setSettingsRoute("advanced", nextSection === "changelog" ? undefined : nextSection);
+  const setAdvancedSubTab = (nextSection: "external" | "logs" | "youtube" | "changelog" | "dangerous") => setSettingsRoute("advanced", nextSection === "changelog" ? undefined : nextSection);
   const [channels, setChannels] = useState<Channel[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [rules, setRules] = useState<Rule[]>([]);
@@ -1326,6 +1326,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       items: tabIsVisible("advanced") ? [
         { value: "advanced", label: t("changelog") },
         { value: "advanced:logs", label: t("logs") },
+        { value: "advanced:youtube", label: t("youtubeTrafficNav") },
         { value: "advanced:external", label: t("navExternal"), count: externalVideos.length },
         { value: "advanced:dangerous", label: t("dangerous") },
         ...(tabIsVisible("cluster") ? [{ value: "cluster", label: t("clusterTab") }] : []),

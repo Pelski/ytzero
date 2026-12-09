@@ -2,6 +2,7 @@ import type { Locale } from "../types";
 import { localeFormats } from "../localeFormats";
 import { surfaceFr } from "./features/surface/fr";
 import { playerMenuFr } from "./features/playerMenu/fr";
+import { youtubeTrafficFr } from "./features/youtubeTraffic/fr";
 import { publicSharingFr } from "./features/publicSharing/fr";
 import { invidiousFr } from "./features/invidious/fr";
 import { localChannelsFr } from "./features/localChannels/fr";
@@ -19,6 +20,7 @@ export const fr: Locale = {
   messages: {
     ...surfaceFr,
     ...playerMenuFr,
+    ...youtubeTrafficFr,
     ...publicSharingFr,
     ...invidiousFr,
     ...localChannelsFr,

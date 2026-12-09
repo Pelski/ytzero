@@ -110,6 +110,7 @@ import {
   type VideoSubtitle,
   type YtdlpConfig,
   type YtdlpUpdateResult,
+  type YouTubeTrafficSnapshot,
 } from "./apiTypes";
 import type { ChannelPost } from "./channelPostTypes";
 export * from "./apiTypes";
@@ -303,6 +304,7 @@ export const api = {
   removeExternal: (id: string) => http<{ deleted: number }>(`/external/${id}`, { method: "DELETE" }),
   logs: (limit = 300) => http<AppLogs>(`/logs?limit=${limit}`),
   logsStream: (limit = 300) => new EventSource(`/api/logs/stream?limit=${limit}`),
+  youtubeTraffic: () => http<YouTubeTrafficSnapshot>("/youtube/traffic"),
   version: () => http<AppVersion>("/version"),
   changelog: async (version?: string) => {
     const suffix = version ? `?version=${encodeURIComponent(version)}` : "";

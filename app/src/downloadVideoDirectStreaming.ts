@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { recordYtdlpRun, youtubeTraffic } from "./youtubeTraffic";
 import { database } from "./database";
 import { downloadCookieAttempts, isAnonymousAddressRefusal, recordDownloadAttempt } from "./downloadStrategy";
 import { preferDubbedAudio, preferredAudioLanguage } from "./audioLanguage";
@@ -381,6 +382,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
       "--skip-download", "--dump-single-json",
     ];
     if (signal.aborted) return { kind: "failed" };
+    await youtubeTraffic.acquire();
     let process: ReturnType<typeof Bun.spawn>;
     try {
       process = spawn([YTDLP, ...ytdlpAttemptArgs(args, useCookies, useCookies ? downloadCookiesFile(userId) : null)], { stdout: "pipe", stderr: "pipe" });
@@ -395,6 +397,7 @@ export function createDownloadVideoDirectStreaming(dependencies: DownloadVideoDi
         new Response(process.stderr as ReadableStream<Uint8Array>).text(),
         process.exited,
       ]);
+      recordYtdlpRun(exitCode, stderr);
       if (signal.aborted) return { kind: "failed" };
       if (exitCode !== 0) {
         log.warn("downloads.direct_stream_source_attempt_failed", {

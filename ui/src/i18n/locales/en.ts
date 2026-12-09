@@ -1,6 +1,7 @@
 import { localeFormats } from "../localeFormats";
 import { surfaceEn } from "./features/surface/en";
 import { playerMenuEn } from "./features/playerMenu/en";
+import { youtubeTrafficEn } from "./features/youtubeTraffic/en";
 import { publicSharingEn } from "./features/publicSharing/en";
 import { invidiousEn } from "./features/invidious/en";
 import { localChannelsEn } from "./features/localChannels/en";
@@ -21,6 +22,7 @@ export const en = {
   messages: {
     ...surfaceEn,
     ...playerMenuEn,
+    ...youtubeTrafficEn,
     ...publicSharingEn,
     ...invidiousEn,
     ...localChannelsEn,
