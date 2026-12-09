@@ -11,7 +11,6 @@
 .yt-traffic-stat--budget { --yt-traffic-stat-color: var(--accent); }
 .yt-traffic-stat--observed { --yt-traffic-stat-color: #55c8f2; }
 .yt-traffic-stat--refused { --yt-traffic-stat-color: #f25b67; }
-.yt-traffic-auto-refresh { color: var(--text-3); font-size: 11px; margin-top: 10px; }
 
 .yt-traffic-chart { margin: 0; }
 .yt-traffic-chart__header { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; margin-bottom: 10px; }
@@ -66,3 +65,5 @@
   .yt-traffic-overview .ui-button { width: 100%; }
   .yt-traffic-kinds__row { grid-template-columns: minmax(0, 1fr) repeat(3, 52px); }
 }
+.yt-traffic-event-rate { align-items: baseline; display: inline-flex; font-variant-numeric: tabular-nums; gap: 6px; }
+.yt-traffic-event-rate > span { color: var(--text-3); }

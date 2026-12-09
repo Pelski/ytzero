@@ -63,27 +63,27 @@ export default function YouTubeTrafficSettings() {
       : { variant: "success" as const, icon: <CheckCircle2 size={14} />, label: t("youtubeTrafficStatusRunning") };
 
   return <>
-    <SettingsSection title={t("youtubeTrafficNav")} description={t("youtubeTrafficIntro")} className="yt-traffic-dashboard">
+    <SettingsSection title={t("youtubeTrafficNav")} className="yt-traffic-dashboard">
       <div className="yt-traffic-overview">
-        <Badge variant={status.variant} className="yt-traffic-overview__status">{status.icon}{status.label}</Badge>
+        <Badge
+          variant={status.variant}
+          className="yt-traffic-overview__status"
+          title={snapshot.ceiling ? t("youtubeTrafficThresholdHint", { rate: number.format(snapshot.ceiling.perMinute), time: time.format(snapshot.ceiling.expiresAt) }) : undefined}
+        >{status.icon}{status.label}</Badge>
         <Button size="sm" onClick={() => void load(true)} disabled={refreshing} leadingIcon={refreshing ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />}>
           {t("refresh")}
         </Button>
       </div>
       {error && <Alert variant="warning">{error}</Alert>}
-      {snapshot.ceiling && <Alert variant="warning" icon={<AlertTriangle size={17} />}>
-        {t("youtubeTrafficThresholdHint", { rate: number.format(snapshot.ceiling.perMinute), time: time.format(snapshot.ceiling.expiresAt) })}
-      </Alert>}
       <div className="yt-traffic-stats">
         <Stat tone="budget" icon={<Gauge />} value={perMinute(snapshot.ratePerMinute)} label={t("youtubeTrafficBudget")} hint={t("youtubeTrafficBudgetHint")} />
         <Stat tone="observed" icon={<Activity />} value={perMinute(snapshot.observedPerMinute)} label={t("youtubeTrafficObserved")} hint={t("youtubeTrafficObservedHint")} />
         <Stat tone={snapshot.lastDay.refused > 0 ? "refused" : "neutral"} icon={<ShieldAlert />} value={number.format(snapshot.lastDay.refused)} label={t("youtubeTrafficRefusedDay")} />
         <Stat tone="neutral" icon={<Hourglass />} value={number.format(snapshot.backgroundWaiting)} label={t("youtubeTrafficWaiting")} />
       </div>
-      <div className="yt-traffic-auto-refresh">{t("youtubeTrafficAutoRefresh")}</div>
     </SettingsSection>
 
-    <SettingsSection title={t("youtubeTrafficChartTitle")} description={t("youtubeTrafficChartDescription")}>
+    <SettingsSection title={t("youtubeTrafficChartTitle")}>
       {snapshot.lastDay.requests === 0
         ? <EmptyState compact icon={<Activity />} title={t("youtubeTrafficEmpty")} />
         : <TrafficChart snapshot={snapshot} t={t} time={time} />}
@@ -112,13 +112,12 @@ export default function YouTubeTrafficSettings() {
               const lowered = event.type === "reduced";
               return <ListRow
                 key={`${event.at}-${event.type}`}
-                media={<span className={`yt-traffic-event-icon yt-traffic-event-icon--${lowered ? "down" : "up"}`}>{lowered ? <TrendingDown /> : <TrendingUp />}</span>}
-                title={lowered
+                aria-label={lowered
                   ? t("youtubeTrafficEventLowered", { before: event.rateBefore, after: event.rateAfter })
                   : t("youtubeTrafficEventRaised", { before: event.rateBefore, after: event.rateAfter })}
-                description={lowered
-                  ? t("youtubeTrafficEventLoweredDetail", { kind: event.kind ? t(KIND_LABELS[event.kind]) : "", observed: number.format(event.observedPerMinute) })
-                  : t("youtubeTrafficEventRaisedDetail", { observed: number.format(event.observedPerMinute) })}
+                media={<span className={`yt-traffic-event-icon yt-traffic-event-icon--${lowered ? "down" : "up"}`}>{lowered ? <TrendingDown /> : <TrendingUp />}</span>}
+                title={<span className="yt-traffic-event-rate">{event.rateBefore}<span aria-hidden="true">→</span>{perMinute(event.rateAfter)}</span>}
+                description={lowered && event.kind ? t(KIND_LABELS[event.kind]) : undefined}
                 meta={<time dateTime={new Date(event.at).toISOString()} title={new Date(event.at).toLocaleString(locale)}>{formatTimeAgo(new Date(event.at).toISOString(), language)}</time>}
               />;
             }}
