@@ -404,6 +404,12 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
       log.info("video.added", { source: "rss", channelId, videoId: v.videoId, title: v.title, publishedAt: v.publishedAt });
     }
   }
+  // The feed's /shorts/ link is authoritative and costs no extra request, so
+  // settle it before any YouTube call below can be refused.
+  const markRssShort = database.prepare("UPDATE videos SET is_short = 1, short_check_next_attempt_at = NULL WHERE video_id = ? AND COALESCE(is_short, 0) = 0");
+  for (const v of feed.videos) {
+    if (v.isShort && (await markRssShort.run(v.videoId)).changes > 0) log.info("video.short_checked", { videoId: v.videoId, isShort: true, source: "rss" });
+  }
   // RSS carries the uploader's title. Only a newly arriving upload warrants
   // an extra channel-page request to display YouTube's translated card title.
   if (added > 0) {
@@ -532,6 +538,14 @@ const completeShortCheck = database.prepare(`
   WHERE video_id = ? AND is_short IS NULL
 `);
 
+// A refused check never reached YouTube for this video: restore its schedule
+// instead of letting an address-wide refusal push it back by hours.
+const releaseShortCheck = database.prepare(`
+  UPDATE videos
+  SET short_check_attempts = ?, short_check_next_attempt_at = ?
+  WHERE video_id = ? AND is_short IS NULL
+`);
+
 async function resolveStoredShort(candidate: StoredShortCandidate, force = false): Promise<{ attempted: boolean; resolved: boolean }> {
   const local = inferIsShortFromMetadata(candidate.title, candidate.duration);
   if (local !== null) {
@@ -547,7 +561,15 @@ async function resolveStoredShort(candidate: StoredShortCandidate, force = false
   const reservation = await reserveShortCheck.run(retryInterval, candidate.video_id, force ? 1 : 0);
   if (reservation.changes === 0) return { attempted: false, resolved: false };
 
-  const short = await classifyIsShort(candidate.video_id, candidate.title);
+  let short: boolean | null;
+  try {
+    short = await classifyIsShort(candidate.video_id, candidate.title);
+  } catch (error) {
+    if (isYouTubeRefusalError(error)) {
+      await releaseShortCheck.run(Number(candidate.short_check_attempts ?? 0), candidate.short_check_next_attempt_at, candidate.video_id);
+    }
+    throw error;
+  }
   const resolved = short !== null && (await completeShortCheck.run(short ? 1 : 0, candidate.video_id)).changes > 0;
   log.info("video.short_checked", {
     videoId: candidate.video_id,

@@ -29,6 +29,8 @@ export interface FeedVideo {
   likes: number | null;
   channelId?: string;
   channelTitle?: string;
+  /** RSS links Shorts as /shorts/<id>; true only for that positive signal. */
+  isShort?: boolean;
 }
 
 export interface ChannelFeed {
@@ -51,6 +53,7 @@ export async function fetchChannelFeed(channelId: string, userId?: number): Prom
     const community = e["media:group"]?.["media:community"];
     const views = Number(community?.["media:statistics"]?.["@_views"]);
     const likes = Number(community?.["media:starRating"]?.["@_count"]);
+    const links = asArray<any>(e.link).map((link) => String(link?.["@_href"] ?? ""));
     return {
       videoId: e["yt:videoId"] ?? "",
       title: decodeHtmlEntities(String(e.title ?? "")),
@@ -63,6 +66,7 @@ export async function fetchChannelFeed(channelId: string, userId?: number): Prom
       likes: Number.isFinite(likes) ? likes : null,
       channelId,
       channelTitle: decodeHtmlEntities(String(feed.title ?? "")),
+      isShort: links.some((href) => /^https:\/\/www\.youtube\.com\/shorts\//.test(href)),
     };
   });
   return {

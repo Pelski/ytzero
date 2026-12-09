@@ -39,12 +39,19 @@ describe("Shorts backfill", () => {
     expect(result.afterResolved).toEqual({ is_short: 0, short_check_attempts: 2, short_check_next_attempt_at: null });
   });
 
-  test("atomically claims a request, respects a supplied limit, and records refusal", () => {
+  test("atomically claims a request, respects a supplied limit, and does not burn attempts on refusal", () => {
     expect(result.concurrent).toEqual({ short_check_attempts: 1 });
     expect(result.concurrentFetches).toBe(1);
     expect(result.limitFetches).toBe(1);
     expect(result.limited.map((row: any) => row.short_check_attempts).sort()).toEqual([0, 1]);
-    expect(result.refused.short_check_attempts).toBe(1);
+    expect(result.refused.short_check_attempts).toBe(0);
     expect(result.refused.short_check_attempted_at).toBeTruthy();
+    expect(result.refused.short_check_next_attempt_at).toBeNull();
+    expect(result.gated).toEqual({ short_check_attempts: 0, short_check_next_attempt_at: null });
+    expect(result.refusedFetches).toBe(1);
+  });
+
+  test("RSS /shorts/ links classify Shorts without a request", () => {
+    expect(result.rssShorts).toEqual({ "rss-short": true, "rss-regular": false });
   });
 });

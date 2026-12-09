@@ -5,12 +5,18 @@ let fetches = 0;
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
   if (url.includes("/shorts/")) fetches++;
+  if (url.includes("/feeds/videos.xml")) return new Response(`<?xml version="1.0"?><feed xmlns:yt="http://www.youtube.com/xml/schemas/2015"><title>Feed</title>
+    <entry><yt:videoId>rss-short</yt:videoId><title>A</title><link rel="alternate" href="https://www.youtube.com/shorts/rss-short"/><published>2026-01-01T00:00:00+00:00</published></entry>
+    <entry><yt:videoId>rss-regular</yt:videoId><title>B</title><link rel="alternate" href="https://www.youtube.com/watch?v=rss-regular"/><published>2026-01-01T00:00:00+00:00</published></entry>
+  </feed>`, { status: 200 });
   if (mode === "refused") return new Response(null, { status: 429 });
   if (mode === "regular") return new Response(null, { status: 303, headers: { location: "/watch?v=test" } });
   return new Response(null, { status: 500 });
 }) as typeof fetch;
 
 const { backfillShorts } = await import("../src/refresher");
+const { fetchChannelFeed } = await import("../src/youtube");
+const rssShorts = Object.fromEntries((await fetchChannelFeed("UCshortsRetry")).videos.map((video) => [video.videoId, video.isShort]));
 
 db.prepare("INSERT INTO channels(channel_id,title) VALUES('UCshortsRetry','Shorts retry')").run();
 const insert = db.prepare(`
@@ -47,9 +53,14 @@ const limited = db.prepare("SELECT video_id,short_check_attempts FROM videos WHE
 const limitFetches = fetches - beforeLimit;
 
 insert.run("refused-video", "Refused", "0:43");
+insert.run("gated-video", "Gated", "0:43");
 mode = "refused";
+const beforeRefused = fetches;
 await backfillShorts(["refused-video"]);
-const refused = db.prepare("SELECT short_check_attempts,short_check_attempted_at FROM videos WHERE video_id='refused-video'").get();
+await backfillShorts(["gated-video"]);
+const refusedFetches = fetches - beforeRefused;
+const refused = db.prepare("SELECT short_check_attempts,short_check_attempted_at,short_check_next_attempt_at FROM videos WHERE video_id='refused-video'").get();
+const gated = db.prepare("SELECT short_check_attempts,short_check_next_attempt_at FROM videos WHERE video_id='gated-video'").get();
 
 console.log("RESULT " + JSON.stringify({
   afterFirst,
@@ -62,5 +73,8 @@ console.log("RESULT " + JSON.stringify({
   limited,
   limitFetches,
   refused,
+  refusedFetches,
+  gated,
+  rssShorts,
 }));
 db.close();
