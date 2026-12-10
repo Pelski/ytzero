@@ -28,11 +28,11 @@ const channelSyncJobs = createChannelSyncJobManager({
   delayMs: positiveNumber(process.env.CHANNEL_SYNC_BATCH_DELAY_MS, 5_000),
 });
 
-export function startChannelSyncJob(userId: number, targets: readonly ChannelSyncJobTarget[], syncChannel: SyncChannel) {
+export function startChannelSyncJob(userId: number, targets: readonly ChannelSyncJobTarget[], syncChannel: SyncChannel, options: { interactive?: boolean } = {}) {
   const previousImplementation = syncChannelImplementations.get(userId);
   syncChannelImplementations.set(userId, syncChannel);
   try {
-    return channelSyncJobs.start(userId, targets);
+    return channelSyncJobs.start(userId, targets, options);
   } catch (error) {
     if (previousImplementation) syncChannelImplementations.set(userId, previousImplementation);
     else syncChannelImplementations.delete(userId);

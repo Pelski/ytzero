@@ -116,7 +116,7 @@ export function registerSingleChannelSyncRoute(api: Api, currentUserId: (context
     try {
       const channel = await database.prepare("SELECT COALESCE(custom_title, title, channel_id) AS title FROM channels WHERE channel_id = ?").get(channelId) as { title: string } | null;
       const uid = currentUserId(c);
-      const job = startChannelSyncJob(uid, [{ channelId, title: channel?.title || channelId, mode: request.mode }], syncChannelByMode(uid));
+      const job = startChannelSyncJob(uid, [{ channelId, title: channel?.title || channelId, mode: request.mode }], syncChannelByMode(uid), { interactive: !request.automatic });
       log.info("channel.sync_job_started", { jobId: job.id, userId: uid, channels: 1, mode: request.mode, automatic: request.automatic });
       return c.json({ job }, 202);
     } catch (error) {

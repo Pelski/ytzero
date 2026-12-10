@@ -175,7 +175,8 @@ export class YouTubeTrafficGovernor {
           this.tokens -= BACKGROUND_COST;
           break;
         }
-        await Bun.sleep(Math.max(50, Math.ceil(((BACKGROUND_COST - this.tokens) / this.rate) * MINUTE_MS)));
+        // Waiting background work must not keep the process alive on its own.
+        await new Promise((resolve) => setTimeout(resolve, Math.max(50, Math.ceil(((BACKGROUND_COST - this.tokens) / this.rate) * MINUTE_MS))).unref());
       }
     } finally {
       this.waiting--;
@@ -363,7 +364,8 @@ function restoreState(): PersistedState | null {
 
 export const youtubeTraffic = new YouTubeTrafficGovernor(
   Date.now,
-  (state) => { void setSetting(STATE_KEY, JSON.stringify(state)).catch((error) => log.warn("youtube.traffic_persist_failed", { error: error instanceof Error ? error.message : String(error) })); },
+  // SQLite writes throw synchronously (e.g. a database closed at shutdown); route both paths to the warning.
+  (state) => { Promise.resolve().then(() => setSetting(STATE_KEY, JSON.stringify(state))).catch((error) => log.warn("youtube.traffic_persist_failed", { error: error instanceof Error ? error.message : String(error) })); },
   restoreState,
 );
 
