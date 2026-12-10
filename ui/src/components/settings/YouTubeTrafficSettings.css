@@ -1,5 +1,3 @@
-.yt-traffic-dashboard { background: radial-gradient(circle at 90% -35%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%), var(--card-bg); }
-.yt-traffic-overview { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
 .yt-traffic-overview__badges { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
 .yt-traffic-overview__status { gap: 6px; }
 .yt-traffic-block { border-top: 1px solid var(--surface-3); margin-top: 20px; padding-top: 16px; }
@@ -65,8 +63,6 @@
 }
 @media (max-width: 560px) {
   .yt-traffic-stats { grid-template-columns: 1fr; }
-  .yt-traffic-overview { align-items: stretch; flex-direction: column; }
-  .yt-traffic-overview .ui-button { width: 100%; }
   .yt-traffic-kinds__row { grid-template-columns: minmax(0, 1fr) repeat(3, 52px); }
 }
 .yt-traffic-event-rate { align-items: baseline; display: inline-flex; font-variant-numeric: tabular-nums; gap: 6px; }

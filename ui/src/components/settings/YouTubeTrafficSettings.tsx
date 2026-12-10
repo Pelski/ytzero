@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import { Activity, AlertTriangle, CheckCircle2, CircleAlert, Gauge, LoaderCircle, PauseCircle, RefreshCw, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { api, type YouTubeTrafficKind, type YouTubeTrafficSnapshot } from "../../api";
 import { formatTimeAgo, useI18n, type I18nKey } from "../../i18n";
-import { Alert, Badge, Button, EmptyState, FormActions, ListRow, RevealList, SectionHeader, SettingsSection, SettingsSectionSkeleton, Text } from "../ui";
+import { Alert, Badge, Button, EmptyState, Inline, ListRow, RevealList, SectionHeader, SettingsSkeletonBar, Text } from "../ui";
 import "./YouTubeTrafficSettings.css";
 
 const REFRESH_MS = 15_000;
@@ -47,12 +47,18 @@ export default function YouTubeTrafficSettings() {
   const time = useMemo(() => new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" }), [locale]);
   const number = useMemo(() => new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }), [locale]);
 
+  const refreshButton = <Button onClick={() => void load(true)} disabled={refreshing} leadingIcon={refreshing ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />}>
+    {t("refresh")}
+  </Button>;
+
   if (!snapshot) {
-    if (!error) return <SettingsSectionSkeleton title rows={3} />;
-    return <SettingsSection title={t("youtubeTrafficNav")} description={t("youtubeTrafficIntro")}>
-      <Alert variant="danger">{error}</Alert>
-      <FormActions><Button onClick={() => void load(true)} leadingIcon={<RefreshCw size={16} />}>{t("refresh")}</Button></FormActions>
-    </SettingsSection>;
+    if (!error) return <div className="yt-traffic" aria-busy="true">
+      <div className="yt-traffic-stats">{[0, 1, 2, 3].map((index) => <SettingsSkeletonBar key={index} height={58} />)}</div>
+      <SettingsSkeletonBar height={168} />
+    </div>;
+    return <div className="yt-traffic">
+      <Inline justify="between" align="start" className="settings-advanced-head"><Alert variant="danger">{error}</Alert>{refreshButton}</Inline>
+    </div>;
   }
 
   const perMinute = (value: number) => t("youtubeTrafficPerMinute", { count: number.format(value) });
@@ -62,20 +68,18 @@ export default function YouTubeTrafficSettings() {
       ? { variant: "warning" as const, icon: <AlertTriangle size={14} />, label: t("youtubeTrafficStatusLimited") }
       : { variant: "success" as const, icon: <CheckCircle2 size={14} />, label: t("youtubeTrafficStatusRunning") };
 
-  return <SettingsSection title={t("youtubeTrafficNav")} className="yt-traffic-dashboard">
-      <div className="yt-traffic-overview">
+  return <div className="yt-traffic">
+      <Inline justify="between" align="center" className="settings-advanced-head">
         <div className="yt-traffic-overview__badges">
-        <Badge
-          variant={status.variant}
-          className="yt-traffic-overview__status"
-          title={snapshot.ceiling ? t("youtubeTrafficThresholdHint", { rate: number.format(snapshot.ceiling.perMinute), time: time.format(snapshot.ceiling.expiresAt) }) : undefined}
-        >{status.icon}{status.label}</Badge>
-        {snapshot.backgroundWaiting > 0 && <Badge variant="neutral">{t("youtubeTrafficWaiting")}: {number.format(snapshot.backgroundWaiting)}</Badge>}
+          <Badge
+            variant={status.variant}
+            className="yt-traffic-overview__status"
+            title={snapshot.ceiling ? t("youtubeTrafficThresholdHint", { rate: number.format(snapshot.ceiling.perMinute), time: time.format(snapshot.ceiling.expiresAt) }) : undefined}
+          >{status.icon}{status.label}</Badge>
+          {snapshot.backgroundWaiting > 0 && <Badge variant="neutral">{t("youtubeTrafficWaiting")}: {number.format(snapshot.backgroundWaiting)}</Badge>}
         </div>
-        <Button size="sm" onClick={() => void load(true)} disabled={refreshing} leadingIcon={refreshing ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />}>
-          {t("refresh")}
-        </Button>
-      </div>
+        {refreshButton}
+      </Inline>
       {error && <Alert variant="warning">{error}</Alert>}
       <div className="yt-traffic-stats">
         <Stat tone="budget" icon={<Gauge />} value={perMinute(snapshot.ratePerMinute)} label={t("youtubeTrafficBudget")} hint={t("youtubeTrafficBudgetHint")} />
@@ -127,7 +131,7 @@ export default function YouTubeTrafficSettings() {
               }}
             />}
       </div>
-    </SettingsSection>;
+    </div>;
 }
 
 function Stat({ tone, icon, value, label, hint }: { tone: "budget" | "observed" | "refused" | "errors" | "neutral"; icon: ReactNode; value: string; label: string; hint?: string }) {
