@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Gauge, Hourglass, LoaderCircle, PauseCircle, RefreshCw, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
+import { Activity, AlertTriangle, CheckCircle2, CircleAlert, Gauge, LoaderCircle, PauseCircle, RefreshCw, ShieldAlert, TrendingDown, TrendingUp } from "lucide-react";
 import { api, type YouTubeTrafficKind, type YouTubeTrafficSnapshot } from "../../api";
 import { formatTimeAgo, useI18n, type I18nKey } from "../../i18n";
-import { Alert, Badge, Button, EmptyState, FormActions, ListRow, RevealList, SettingsSection, SettingsSectionSkeleton } from "../ui";
+import { Alert, Badge, Button, EmptyState, FormActions, ListRow, RevealList, SectionHeader, SettingsSection, SettingsSectionSkeleton, Text } from "../ui";
 import "./YouTubeTrafficSettings.css";
 
 const REFRESH_MS = 15_000;
@@ -62,14 +62,16 @@ export default function YouTubeTrafficSettings() {
       ? { variant: "warning" as const, icon: <AlertTriangle size={14} />, label: t("youtubeTrafficStatusLimited") }
       : { variant: "success" as const, icon: <CheckCircle2 size={14} />, label: t("youtubeTrafficStatusRunning") };
 
-  return <>
-    <SettingsSection title={t("youtubeTrafficNav")} className="yt-traffic-dashboard">
+  return <SettingsSection title={t("youtubeTrafficNav")} className="yt-traffic-dashboard">
       <div className="yt-traffic-overview">
+        <div className="yt-traffic-overview__badges">
         <Badge
           variant={status.variant}
           className="yt-traffic-overview__status"
           title={snapshot.ceiling ? t("youtubeTrafficThresholdHint", { rate: number.format(snapshot.ceiling.perMinute), time: time.format(snapshot.ceiling.expiresAt) }) : undefined}
         >{status.icon}{status.label}</Badge>
+        {snapshot.backgroundWaiting > 0 && <Badge variant="neutral">{t("youtubeTrafficWaiting")}: {number.format(snapshot.backgroundWaiting)}</Badge>}
+        </div>
         <Button size="sm" onClick={() => void load(true)} disabled={refreshing} leadingIcon={refreshing ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />}>
           {t("refresh")}
         </Button>
@@ -78,55 +80,57 @@ export default function YouTubeTrafficSettings() {
       <div className="yt-traffic-stats">
         <Stat tone="budget" icon={<Gauge />} value={perMinute(snapshot.ratePerMinute)} label={t("youtubeTrafficBudget")} hint={t("youtubeTrafficBudgetHint")} />
         <Stat tone="observed" icon={<Activity />} value={perMinute(snapshot.observedPerMinute)} label={t("youtubeTrafficObserved")} hint={t("youtubeTrafficObservedHint")} />
-        <Stat tone={snapshot.lastDay.refused > 0 ? "refused" : "neutral"} icon={<ShieldAlert />} value={number.format(snapshot.lastDay.refused)} label={t("youtubeTrafficRefusedDay")} />
-        <Stat tone="neutral" icon={<Hourglass />} value={number.format(snapshot.backgroundWaiting)} label={t("youtubeTrafficWaiting")} />
+        <Stat tone={snapshot.lastDay.refused > 0 ? "refused" : "neutral"} icon={<ShieldAlert />} value={number.format(snapshot.lastDay.refused)} label={t("youtubeTrafficRefusedDay")} hint={t("youtubeTrafficRefusedHint")} />
+        <Stat tone={snapshot.lastDay.errors > 0 ? "errors" : "neutral"} icon={<CircleAlert />} value={number.format(snapshot.lastDay.errors)} label={t("youtubeTrafficErrorsDay")} hint={t("youtubeTrafficErrorsHint")} />
       </div>
-    </SettingsSection>
 
-    <SettingsSection title={t("youtubeTrafficChartTitle")}>
-      {snapshot.lastDay.requests === 0
-        ? <EmptyState compact icon={<Activity />} title={t("youtubeTrafficEmpty")} />
-        : <TrafficChart snapshot={snapshot} t={t} time={time} />}
-      <div className="yt-traffic-totals">
-        <Total label={t("youtubeTrafficLastHour")} value={number.format(snapshot.lastHour.requests)} />
-        <Total label={t("youtubeTrafficLastDay")} value={number.format(snapshot.lastDay.requests)} />
-        <Total label={t("youtubeTrafficInteractive")} value={number.format(snapshot.lastDay.interactive)} />
-        <Total label={t("youtubeTrafficBackground")} value={number.format(snapshot.lastDay.background)} />
+      <div className="yt-traffic-block">
+        <SectionHeader level={3} variant="uppercase" title={t("youtubeTrafficChartTitle")} />
+        {snapshot.lastDay.requests === 0
+          ? <EmptyState compact icon={<Activity />} title={t("youtubeTrafficEmpty")} />
+          : <TrafficChart snapshot={snapshot} t={t} time={time} />}
+        <div className="yt-traffic-totals">
+          <Total label={t("youtubeTrafficLastHour")} value={number.format(snapshot.lastHour.requests)} />
+          <Total label={t("youtubeTrafficLastDay")} value={number.format(snapshot.lastDay.requests)} />
+          <Total label={t("youtubeTrafficInteractive")} value={number.format(snapshot.lastDay.interactive)} />
+          <Total label={t("youtubeTrafficBackground")} value={number.format(snapshot.lastDay.background)} />
+        </div>
       </div>
-    </SettingsSection>
 
-    <SettingsSection title={t("youtubeTrafficByKind")}>
-      <KindTable snapshot={snapshot} t={t} number={number} />
-    </SettingsSection>
+      <div className="yt-traffic-block">
+        <SectionHeader level={3} variant="uppercase" title={t("youtubeTrafficByKind")} />
+        <KindTable snapshot={snapshot} t={t} number={number} />
+      </div>
 
-    <SettingsSection title={t("youtubeTrafficEvents")}>
-      {snapshot.events.length === 0
-        ? <EmptyState compact icon={<Activity />} title={t("youtubeTrafficNoEvents")} />
-        : <RevealList
-            listClassName="ui-list ui-list--divided"
-            items={snapshot.events}
-            previewCount={5}
-            showMore={t("showMore")}
-            showLess={t("showLess")}
-            renderRow={(event) => {
-              const lowered = event.type === "reduced";
-              return <ListRow
-                key={`${event.at}-${event.type}`}
-                aria-label={lowered
-                  ? t("youtubeTrafficEventLowered", { before: event.rateBefore, after: event.rateAfter })
-                  : t("youtubeTrafficEventRaised", { before: event.rateBefore, after: event.rateAfter })}
-                media={<span className={`yt-traffic-event-icon yt-traffic-event-icon--${lowered ? "down" : "up"}`}>{lowered ? <TrendingDown /> : <TrendingUp />}</span>}
-                title={<span className="yt-traffic-event-rate">{event.rateBefore}<span aria-hidden="true">→</span>{perMinute(event.rateAfter)}</span>}
-                description={lowered && event.kind ? t(KIND_LABELS[event.kind]) : undefined}
-                meta={<time dateTime={new Date(event.at).toISOString()} title={new Date(event.at).toLocaleString(locale)}>{formatTimeAgo(new Date(event.at).toISOString(), language)}</time>}
-              />;
-            }}
-          />}
-    </SettingsSection>
-  </>;
+      <div className="yt-traffic-block">
+        <SectionHeader level={3} variant="uppercase" title={t("youtubeTrafficEvents")} />
+        {snapshot.events.length === 0
+          ? <Text tone="muted" size="sm">{t("youtubeTrafficNoEvents")}</Text>
+          : <RevealList
+              listClassName="ui-list ui-list--divided"
+              items={snapshot.events}
+              previewCount={5}
+              showMore={t("showMore")}
+              showLess={t("showLess")}
+              renderRow={(event) => {
+                const lowered = event.type === "reduced";
+                return <ListRow
+                  key={`${event.at}-${event.type}`}
+                  aria-label={lowered
+                    ? t("youtubeTrafficEventLowered", { before: event.rateBefore, after: event.rateAfter })
+                    : t("youtubeTrafficEventRaised", { before: event.rateBefore, after: event.rateAfter })}
+                  media={<span className={`yt-traffic-event-icon yt-traffic-event-icon--${lowered ? "down" : "up"}`}>{lowered ? <TrendingDown /> : <TrendingUp />}</span>}
+                  title={<span className="yt-traffic-event-rate">{event.rateBefore}<span aria-hidden="true">→</span>{perMinute(event.rateAfter)}</span>}
+                  description={lowered && event.kind ? t(KIND_LABELS[event.kind]) : undefined}
+                  meta={<time dateTime={new Date(event.at).toISOString()} title={new Date(event.at).toLocaleString(locale)}>{formatTimeAgo(new Date(event.at).toISOString(), language)}</time>}
+                />;
+              }}
+            />}
+      </div>
+    </SettingsSection>;
 }
 
-function Stat({ tone, icon, value, label, hint }: { tone: "budget" | "observed" | "refused" | "neutral"; icon: ReactNode; value: string; label: string; hint?: string }) {
+function Stat({ tone, icon, value, label, hint }: { tone: "budget" | "observed" | "refused" | "errors" | "neutral"; icon: ReactNode; value: string; label: string; hint?: string }) {
   return <div className={`yt-traffic-stat yt-traffic-stat--${tone}`} title={hint}>
     <div className="yt-traffic-stat__icon">{icon}</div>
     <strong>{value}</strong>
@@ -145,8 +149,8 @@ function KindTable({ snapshot, t, number }: { snapshot: YouTubeTrafficSnapshot; 
     <div className="yt-traffic-kinds__row yt-traffic-kinds__head" role="row">
       <span role="columnheader">{t("youtubeTrafficKindColumn")}</span>
       <span role="columnheader">{t("youtubeTrafficRequests")}</span>
-      <span role="columnheader">{t("youtubeTrafficRefused")}</span>
-      <span role="columnheader">{t("youtubeTrafficErrors")}</span>
+      <span role="columnheader" title={t("youtubeTrafficRefusedHint")}>{t("youtubeTrafficRefused")}</span>
+      <span role="columnheader" title={t("youtubeTrafficErrorsHint")}>{t("youtubeTrafficErrors")}</span>
     </div>
     {kinds.map((kind) => {
       const totals = snapshot.byKind[kind];

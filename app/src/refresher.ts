@@ -1,5 +1,5 @@
 import { database } from "./database";
-import { classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideos, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isPrivateVideoError } from "./youtube";
+import { classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideos, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isDeletedVideoError, isPrivateVideoError } from "./youtube";
 import { MetadataCookieFallbackBudget } from "./videoMetadataFallback";
 import { applyAutoTags } from "./autotags";
 import { applyPlaylistRulesToVideo } from "./userPlaylists";
@@ -1329,6 +1329,18 @@ export async function backfillImportedVideos(limit = 15) {
         log.info("video.marked_private", { videoId, source: "import" });
         continue;
       }
+      if (isDeletedVideoError(e)) {
+        // Deleted videos never come back; retrying spends several requests each time.
+        importRetry.delete(videoId);
+        await database.prepare("UPDATE videos SET is_unavailable = 1, is_short = NULL WHERE video_id = ?").run(videoId);
+        await database.prepare(`
+          UPDATE downloads SET status = 'deleted', error = NULL, priority = 0,
+            finished_at = datetime('now')
+          WHERE video_id = ? AND status != 'done'
+        `).run(videoId);
+        log.info("video.marked_unavailable", { videoId, source: "import" });
+        continue;
+      }
       const attempts = (importRetry.get(videoId)?.attempts ?? 0) + 1;
       const delayMs = Math.min(IMPORT_RETRY_BASE_MS * 2 ** (attempts - 1), IMPORT_RETRY_MAX_MS);
       importRetry.set(videoId, { attempts, nextAt: Date.now() + delayMs });
@@ -1423,10 +1435,28 @@ export async function refreshAll(options: { force?: boolean; manualOnly?: boolea
 let liveRefreshing = false;
 export const liveStatusRefreshIsRunning = () => liveRefreshing;
 
+// Every check costs two page requests, so only channels with something live or
+// upcoming are checked on every run. New streams on other channels also show up
+// in their RSS feeds; these slower passes only catch what the feed misses.
+const LIVE_CHECK_INTERVAL_MS = [0, 30 * 60_000, 3 * 60 * 60_000] as const;
+const liveCheckedAt = new Map<string, number>();
+
+/** Whether a channel of this priority is due; unseen channels get a random phase so a restart does not check everyone at once. */
+function liveCheckDue(channelId: string, priority: number, now: number): boolean {
+  const interval = LIVE_CHECK_INTERVAL_MS[priority] ?? LIVE_CHECK_INTERVAL_MS[2];
+  if (interval === 0) return true;
+  let checkedAt = liveCheckedAt.get(channelId);
+  if (checkedAt === undefined) {
+    checkedAt = now - Math.random() * interval;
+    liveCheckedAt.set(channelId, checkedAt);
+  }
+  return now - checkedAt >= interval;
+}
+
 /**
- * Check live status for all followed channels. Runs on a short interval
- * independent of the full feed refresh. Channels currently live or upcoming
- * are checked first so a stream that just started surfaces quickly.
+ * Check live status of followed channels. Runs on a short interval independent
+ * of the full feed refresh: channels currently live or upcoming every run, the
+ * ones that streamed before and everyone else on slower rotations.
  */
 export async function refreshAllLiveStatuses(): Promise<void> {
   if (maintenanceActive()) {
@@ -1462,13 +1492,15 @@ export async function refreshAllLiveStatuses(): Promise<void> {
         AND c.channel_id NOT LIKE 'local:%'
       ORDER BY priority ASC, c.channel_id ASC
     `).all() as { channel_id: string; priority: number }[];
+    const due = channels.filter((channel) => liveCheckDue(channel.channel_id, channel.priority, startedAt));
 
-    log.info("live.refresh_start", { channels: channels.length });
+    log.info("live.refresh_start", { channels: channels.length, due: due.length });
     let errors = 0;
     let changed = false;
-    for (const { channel_id } of channels) {
+    for (const { channel_id } of due) {
       try {
         if (await refreshLiveStatus(channel_id, { notify: false })) changed = true;
+        liveCheckedAt.set(channel_id, Date.now());
       } catch (e) {
         errors++;
         log.error("live.refresh_failed", { channelId: channel_id, error: e instanceof Error ? e.message : String(e) });

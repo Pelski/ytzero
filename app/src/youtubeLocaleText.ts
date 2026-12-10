@@ -138,7 +138,7 @@ const DELETED_VIDEO_PHRASES: readonly string[] = [
   // en
   "video unavailable", "video has been removed", "video was removed", "removed by the uploader", "removed by uploader",
   // pl
-  "film niedostępny",
+  "film niedostępny", "film jest niedostępny", "film został usunięty",
   // de
   "video nicht verfügbar",
   // fr

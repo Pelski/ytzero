@@ -1,6 +1,9 @@
 .yt-traffic-dashboard { background: radial-gradient(circle at 90% -35%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 42%), var(--card-bg); }
 .yt-traffic-overview { align-items: center; display: flex; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
+.yt-traffic-overview__badges { align-items: center; display: flex; flex-wrap: wrap; gap: 8px; }
 .yt-traffic-overview__status { gap: 6px; }
+.yt-traffic-block { border-top: 1px solid var(--surface-3); margin-top: 20px; padding-top: 16px; }
+.yt-traffic-block > .ui-section-header { margin-bottom: 10px; }
 
 .yt-traffic-stats { display: grid; gap: 12px; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 2px; }
 .yt-traffic-stat { --yt-traffic-stat-color: var(--text-2); align-items: center; background: color-mix(in srgb, var(--card-inset) 84%, transparent); border-radius: 12px; display: grid; gap: 1px 11px; grid-template-columns: 30px minmax(0, 1fr); grid-template-rows: auto auto; min-width: 0; padding: 12px; }
@@ -11,6 +14,7 @@
 .yt-traffic-stat--budget { --yt-traffic-stat-color: var(--accent); }
 .yt-traffic-stat--observed { --yt-traffic-stat-color: #55c8f2; }
 .yt-traffic-stat--refused { --yt-traffic-stat-color: #f25b67; }
+.yt-traffic-stat--errors { --yt-traffic-stat-color: #f2a33a; }
 
 .yt-traffic-chart { margin: 0; }
 .yt-traffic-chart__header { align-items: center; display: flex; flex-wrap: wrap; gap: 8px 16px; justify-content: space-between; margin-bottom: 10px; }
@@ -31,7 +35,7 @@
 .yt-traffic-swatch--errors { background: #f2a33a; }
 .yt-traffic-swatch--budget { border-radius: 0; border-top: 2px dashed color-mix(in srgb, var(--text) 55%, transparent); height: 0; width: 12px; }
 
-.yt-traffic-totals { border-block: 1px solid var(--surface-3); display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 14px; padding: 10px 0; }
+.yt-traffic-totals { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
 .yt-traffic-totals > div { border-left: 1px solid var(--surface-3); display: flex; flex-direction: column; min-width: 0; padding: 0 12px; }
 .yt-traffic-totals > div:first-child { border-left: 0; padding-left: 0; }
 .yt-traffic-totals span { color: var(--text-3); font-size: 9.5px; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }

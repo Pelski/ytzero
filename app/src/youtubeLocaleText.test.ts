@@ -95,6 +95,7 @@ describe("mentionsDeletedVideo", () => {
   test.each([
     "Video unavailable", "Film niedostępny", "Video nicht verfügbar", "Vidéo non disponible",
     "Vídeo no disponible", "Vídeo indisponível", "Видео недоступно", "動画は利用できません", "A videó nem érhető el",
+    "ERROR: Ten film jest niedostępny",
   ])("%s", (message) => {
     expect(mentionsDeletedVideo(message)).toBe(true);
   });

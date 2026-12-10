@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { YouTubeRefusalError, youtubeRefusalGate } from "./youtubeRateLimit";
-import { YOUTUBE_TRAFFIC_LIMITS, YouTubeTrafficGovernor, runAsBackgroundYouTubeTraffic, currentYouTubeTrafficPriority, youtubeTrafficKindForUrl } from "./youtubeTraffic";
+import { BACKGROUND_BUDGET_SHARE, YOUTUBE_TRAFFIC_LIMITS, YouTubeTrafficGovernor, runAsBackgroundYouTubeTraffic, currentYouTubeTrafficPriority, youtubeTrafficKindForUrl } from "./youtubeTraffic";
 
 const MINUTE = 60_000;
 
@@ -80,6 +80,16 @@ describe("adaptive YouTube traffic governor", () => {
     youtubeRefusalGate.refused(new Error("429"));
     await expect(governor.acquire("background")).rejects.toBeInstanceOf(YouTubeRefusalError);
     await governor.acquire("interactive");
+  });
+
+  test("background work leaves part of the budget for interactive requests", async () => {
+    const time = clock();
+    const governor = new YouTubeTrafficGovernor(time.now);
+    // A full bucket holds ten seconds of the 30/min budget: 5 requests.
+    const settled = async (promise: Promise<void>) => Promise.race([promise.then(() => true), Bun.sleep(30).then(() => false)]);
+    let immediate = 0;
+    while (immediate < 10 && await settled(governor.acquire("background"))) immediate++;
+    expect(immediate).toBe(Math.floor(5 * BACKGROUND_BUDGET_SHARE));
   });
 
   test("restores the learned budget and history on first use", () => {

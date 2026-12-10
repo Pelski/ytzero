@@ -27,6 +27,9 @@ const OBSERVATION_MS = 5 * MINUTE_MS;
 export const YOUTUBE_TRAFFIC_LIMITS = { min: 4, initial: 30, max: 240 } as const;
 const DECREASE_FACTOR = 0.5;
 const CEILING_MARGIN = 0.8;
+/** Background work may use this share of the budget; the rest stays free for requests users trigger. */
+export const BACKGROUND_BUDGET_SHARE = 0.8;
+const BACKGROUND_COST = 1 / BACKGROUND_BUDGET_SHARE;
 const CEILING_TTL_MS = 6 * 60 * MINUTE_MS;
 const DECREASE_COOLDOWN_MS = MINUTE_MS;
 const INCREASE_QUIET_MS = 2 * MINUTE_MS;
@@ -140,7 +143,7 @@ export class YouTubeTrafficGovernor {
 
   private capacity(): number {
     // At most ten seconds of budget at once: bursts are what YouTube punishes.
-    return Math.max(1, this.rate / 6);
+    return Math.max(BACKGROUND_COST, this.rate / 6);
   }
 
   private refill() {
@@ -151,8 +154,9 @@ export class YouTubeTrafficGovernor {
   }
 
   /**
-   * Take one request from the budget. Background callers wait for it and fail
-   * fast while YouTube refuses this address; interactive callers never wait.
+   * Take one request from the budget. Background callers pay more per request,
+   * so they never use the share kept for interactive work; they wait for it and
+   * fail fast while YouTube refuses this address. Interactive callers never wait.
    */
   async acquire(priority: YouTubeTrafficPriority = currentYouTubeTrafficPriority()): Promise<void> {
     if (priority === "interactive") {
@@ -167,11 +171,11 @@ export class YouTubeTrafficGovernor {
         const retryAt = youtubeRefusalGate.nextRetryAt();
         if (retryAt > this.now()) throw new YouTubeRefusalError(retryAt);
         this.refill();
-        if (this.tokens >= 1) {
-          this.tokens -= 1;
+        if (this.tokens >= BACKGROUND_COST) {
+          this.tokens -= BACKGROUND_COST;
           break;
         }
-        await Bun.sleep(Math.max(50, Math.ceil(((1 - this.tokens) / this.rate) * MINUTE_MS)));
+        await Bun.sleep(Math.max(50, Math.ceil(((BACKGROUND_COST - this.tokens) / this.rate) * MINUTE_MS)));
       }
     } finally {
       this.waiting--;
