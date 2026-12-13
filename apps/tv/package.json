@@ -22,7 +22,7 @@
     "expo-secure-store": "~57.0.3",
     "expo-system-ui": "~57.0.3",
     "expo-video": "~57.0.3",
-    "react": "19.2.3",
+    "react": "19.3.1",
     "react-native": "npm:react-native-tvos@0.86.2-0",
     "react-native-qrcode-svg": "^6.3.21",
     "react-native-svg": "15.15.5"
@@ -31,7 +31,7 @@
     "@react-native-tvos/config-tv": "^0.1.6",
     "@resvg/resvg-js": "^2.6.2",
     "@types/bun": "^1.4.2",
-    "@types/react": "~19.2.2",
+    "@types/react": "~19.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
     "typescript": "~6.0.3"
   },
