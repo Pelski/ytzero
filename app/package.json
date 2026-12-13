@@ -12,6 +12,7 @@
     "start": "bun src/index.ts"
   },
   "dependencies": {
+    "@hono/bun": "^1.0.1",
     "@resvg/resvg-js": "^2.6.2",
     "@simplewebauthn/server": "^13.3.2",
     "bonjour-service": "^1.4.4",
