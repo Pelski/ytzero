@@ -10,7 +10,7 @@ type ApiContext = Context<ApiEnvironment>;
 export function registerTranscriptRoutes(api: Hono<ApiEnvironment>, currentUserId: (context: ApiContext) => number): void {
   api.post("/videos/:id/transcript", async (c) => {
     const videoId = c.req.param("id");
-    const body = await c.req.json().catch(() => ({})) as { language?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { language?: unknown };
     const language = typeof body.language === "string" ? body.language : "";
     if (!validYouTubeVideoId(videoId) || !SUBTITLE_LANGUAGE_CODES.has(language)) {
       return c.json({ error: "invalid transcript request" }, 400);

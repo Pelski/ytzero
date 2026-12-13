@@ -13,9 +13,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@formatjs/intl-getcanonicallocales": "^3.2.11",
+    "@formatjs/intl-getcanonicallocales": "^4.0.0",
     "@formatjs/intl-locale": "^5.3.10",
-    "@formatjs/intl-pluralrules": "^6.3.13",
+    "@formatjs/intl-pluralrules": "^7.0.0",
     "expo": "~57.0.20",
     "expo-build-properties": "~57.0.17",
     "expo-glass-effect": "~57.0.2",
@@ -33,7 +33,7 @@
     "@types/bun": "^1.4.2",
     "@types/react": "~19.3.0",
     "babel-plugin-react-compiler": "^1.0.0",
-    "typescript": "~6.0.3"
+    "typescript": "~7.0.0"
   },
   "patchedDependencies": {
     "expo-secure-store@57.0.3": "patches/expo-secure-store@57.0.3.patch"

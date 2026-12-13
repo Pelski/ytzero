@@ -56,7 +56,7 @@ api.get("/social/reactions/recent", async (c) => {
 
 api.put("/social/reactions/skin-tone", async (c) => {
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     return c.json({ skinTone: await setSocialEmojiSkinTone(currentUserId(c), body.skinTone) });
   } catch (error) {
     return socialFailure(c, error);
@@ -86,7 +86,7 @@ api.get("/social/posts/:id", async (c) => {
 
 api.post("/social/posts", async (c) => {
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     return c.json({ post: await createSocialPost(currentUserId(c), body, isAdmin(c)) }, 201);
   } catch (error) {
     return socialFailure(c, error);
@@ -95,7 +95,7 @@ api.post("/social/posts", async (c) => {
 
 api.patch("/social/posts/:id", async (c) => {
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     return c.json({ post: await updateSocialPost(currentUserId(c), c.req.param("id"), body.body, isAdmin(c)) });
   } catch (error) {
     return socialFailure(c, error);
@@ -143,7 +143,7 @@ api.get("/social/posts/:id/comments", async (c) => {
 
 api.post("/social/posts/:id/comments", async (c) => {
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     return c.json({ comment: await createSocialComment(currentUserId(c), c.req.param("id"), body.body, isAdmin(c)) }, 201);
   } catch (error) {
     return socialFailure(c, error);
@@ -152,7 +152,7 @@ api.post("/social/posts/:id/comments", async (c) => {
 
 api.patch("/social/comments/:id", async (c) => {
   try {
-    const body = await c.req.json().catch(() => ({}));
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     return c.json({ comment: await updateSocialComment(currentUserId(c), c.req.param("id"), body.body, isAdmin(c)) });
   } catch (error) {
     return socialFailure(c, error);

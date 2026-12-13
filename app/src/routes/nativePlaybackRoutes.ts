@@ -30,7 +30,7 @@ export function registerNativePlaybackRoutes(api: Hono<Environment>, currentUser
   api.put("/videos/:id/playback-ticket", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const sessionToken = bearerSessionToken(c.req.header("authorization"));
-    const { ticket } = await c.req.json().catch(() => ({}));
+    const { ticket } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const access = await nativePlaybackAccess(currentUserId(c), c.req.param("id"));
     if ("error" in access) return c.json({ error: access.error }, access.status);
     if (!sessionToken || typeof ticket !== "string" || !mediaTickets.renew(ticket, currentUserId(c), c.req.param("id"), sessionToken)) {
@@ -42,7 +42,7 @@ export function registerNativePlaybackRoutes(api: Hono<Environment>, currentUser
   api.delete("/videos/:id/playback-ticket", async (c) => {
     c.header("Cache-Control", "private, no-store");
     const sessionToken = bearerSessionToken(c.req.header("authorization"));
-    const { ticket } = await c.req.json().catch(() => ({}));
+    const { ticket } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const entry = typeof ticket === "string" ? mediaTickets.read(ticket) : null;
     if (entry && entry.userId === currentUserId(c) && entry.videoId === c.req.param("id") && entry.sessionToken === sessionToken) mediaTickets.revoke(ticket);
     return c.json({ ok: true });
@@ -71,7 +71,7 @@ export function registerNativePlaybackRoutes(api: Hono<Environment>, currentUser
   });
 
   api.delete("/videos/:id/cast-ticket", async (c) => {
-    const { ticket } = await c.req.json().catch(() => ({}));
+    const { ticket } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const entry = typeof ticket === "string" ? mediaTickets.read(ticket) : null;
     if (entry && entry.userId === currentUserId(c) && entry.videoId === c.req.param("id")) mediaTickets.revoke(ticket);
     return c.json({ ok: true });

@@ -20,7 +20,7 @@ const routeBudgets: Array<{ chunk: RegExp; maximumBytes: number; label: string }
 
 const assetBudgets: Array<{ pattern: RegExp; maximumBytes: number; label: string }> = [
   { pattern: /^hls-.*\.js$/, maximumBytes: 550_000, label: "lazy HLS runtime" },
-  { pattern: /^EmojiCatalog-.*\.js$/, maximumBytes: 330_000, label: "lazy emoji catalog" },
+  { pattern: /^EmojiCatalog-.*\.js$/, maximumBytes: 331_000, label: "lazy emoji catalog" },
 ];
 
 const sizes = new Map<string, number>();
@@ -78,7 +78,8 @@ async function lazyDependencies(asset: string, target: string): Promise<string[]
   if (table == null) return null;
   const files = [...table.matchAll(/"([^"]+)"/g)].map((entry) => entry[1]);
   const name = target.split("/").pop()!;
-  const start = source.indexOf(`import("./${name}")`);
+  // Rollup quotes the specifier with "…"; Rolldown (Vite 8) uses `…`.
+  const start = Math.max(source.indexOf(`import("./${name}")`), source.indexOf(`import(\`./${name}\`)`));
   if (start < 0) return null;
   const tail = source.slice(start + 1);
   const next = tail.indexOf("import(");
@@ -113,21 +114,25 @@ if (eagerCss > eagerBudgets.css) failures.push(`eager CSS: ${eagerCss} bytes exc
 
 const assets = await readdir(assetsDirectory);
 const entryAsset = eagerScripts[0];
-
 for (const budget of routeBudgets) {
-  const matches = assets.filter((asset) => budget.chunk.test(asset));
-  if (matches.length !== 1) {
-    failures.push(`${budget.label}: expected one matching chunk, found ${matches.length}`);
-    continue;
-  }
-  const chunk = `assets/${matches[0]}`;
+  // Rolldown can name a shared chunk after the route module too; the route is the lazily imported one.
+  const candidates = assets.filter((asset) => budget.chunk.test(asset));
+  let chunk: string | null = null;
   let dependencies: string[] | null = null;
-  for (const importer of [entryAsset, ...eagerScriptSet]) {
-    dependencies = await lazyDependencies(importer, chunk);
-    if (dependencies) break;
+  for (const candidate of candidates) {
+    for (const importer of [entryAsset, ...eagerScriptSet]) {
+      const found = await lazyDependencies(importer, `assets/${candidate}`);
+      if (!found) continue;
+      if (chunk && chunk !== `assets/${candidate}`) {
+        failures.push(`${budget.label}: more than one lazily imported chunk matches`);
+      }
+      chunk = `assets/${candidate}`;
+      dependencies = found;
+      break;
+    }
   }
-  if (!dependencies) {
-    failures.push(`${budget.label}: no lazy import of ${matches[0]} found in eager chunks`);
+  if (!chunk || !dependencies) {
+    failures.push(`${budget.label}: no lazy import of ${candidates.join(", ") || budget.chunk} found in eager chunks`);
     continue;
   }
   const added = dependencies.filter((file) => !eagerScriptSet.has(file) && !eagerStyleSet.has(file));

@@ -31,7 +31,7 @@ export async function savePlaybackContext(userId: number, videoId: string, value
 export function registerPlaybackRoutes(api: Api, currentUserId: (context: ApiContext) => number): void {
   api.post("/playback/adjacent", async (c) => {
     const uid = currentUserId(c);
-    const body = await c.req.json().catch(() => ({})) as { video_id?: unknown; direction?: unknown; relative?: unknown; context?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { video_id?: unknown; direction?: unknown; relative?: unknown; context?: unknown };
     if (typeof body.video_id !== "string" || !await videoExistsStmt.get(body.video_id)) return c.json({ video_id: null });
     const context = parsePlaybackContext(body.context);
     if (!context || !await contextOwnedBy(context, uid)) return c.json({ video_id: null });

@@ -127,7 +127,7 @@ api.post("/channels", async (c) => {
   // A child may subscribe only after a parent unlocked settings for this browser.
   if (await isChildUser(currentUserId(c)) && !await hasChildLockSession(c)) return c.json({ error: "settings locked" }, 423);
   const uid = currentUserId(c);
-  const { url, custom_name } = await c.req.json();
+  const { url, custom_name } = await c.req.json<Record<string, any>>();
   if (!url) return c.json({ error: "url required" }, 400);
   const info = await resolveChannelId(url, uid);
   const inserted = await database.prepare(
@@ -153,7 +153,7 @@ api.post("/channels", async (c) => {
 // instead of relying on "first user wins". Existing subscriptions are preserved.
 api.post("/channels/assign-all", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
-  const { user_id } = await c.req.json().catch(() => ({}));
+  const { user_id } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const uid = Number(user_id);
   if (!Number.isInteger(uid) || !await database.prepare("SELECT 1 FROM users WHERE id = ?").get(uid)) {
     return c.json({ error: "profile not found" }, 404);
@@ -181,7 +181,7 @@ api.put("/channels/:id/name", async (c) => {
   if (!await database.prepare("SELECT 1 FROM channels WHERE channel_id = ?").get(channelId)) {
     return c.json({ error: "not found" }, 404);
   }
-  const { custom_title } = await c.req.json().catch(() => ({}));
+  const { custom_title } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const value = typeof custom_title === "string" && custom_title.trim() ? custom_title.trim() : null;
   await database.prepare("UPDATE channels SET custom_title = ? WHERE channel_id = ?").run(value, channelId);
   log.info("channel.renamed", { channelId, custom_title: value });
@@ -191,7 +191,7 @@ api.put("/channels/:id/name", async (c) => {
 
 api.put("/channels/:id/status", async (c) => {
   const channelId = c.req.param("id");
-  const { status } = await c.req.json().catch(() => ({}));
+  const { status } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isChannelManualStatus(status)) return c.json({ error: "invalid channel status" }, 400);
   const result = await database.prepare("UPDATE channels SET manual_status=?, manual_status_updated_at=datetime('now') WHERE channel_id=?").run(status, channelId);
   if (result.changes === 0) return c.json({ error: "not found" }, 404);
@@ -201,7 +201,7 @@ api.put("/channels/:id/status", async (c) => {
 
 api.post("/channels/tags/bulk", async (c) => {
   const uid = currentUserId(c);
-  const body = await c.req.json().catch(() => ({})) as { channel_ids?: unknown; tag_ids?: unknown; operation?: unknown };
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { channel_ids?: unknown; tag_ids?: unknown; operation?: unknown };
   const { channel_ids: channelIds, tag_ids: tagIds, operation } = body;
   if (!Array.isArray(channelIds) || channelIds.length < 1 || channelIds.length > 500
     || channelIds.some((id) => typeof id !== "string" || !id || id.length > 128)
@@ -245,7 +245,7 @@ api.post("/channels/tags/bulk", async (c) => {
 
 api.post("/channels/:id/tags", async (c) => {
   const uid = currentUserId(c);
-  const { tag_id } = await c.req.json();
+  const { tag_id } = await c.req.json<Record<string, any>>();
   const channelId = c.req.param("id");
   if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tag_id, uid)) {
     return c.json({ error: "tag not found" }, 404);

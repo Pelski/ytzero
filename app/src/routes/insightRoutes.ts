@@ -37,7 +37,7 @@ api.get("/insights", async (c) => {
 
 api.post("/videos/:id/sponsorblock-skip", async (c) => {
   const videoId = c.req.param("id");
-  const body = await c.req.json().catch(() => ({})) as Record<string, unknown>;
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as Record<string, unknown>;
   const uid = currentUserId(c);
   const category = typeof body.category === "string" ? body.category : "";
   const seconds = Number(body.skipped_seconds);

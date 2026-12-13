@@ -234,7 +234,7 @@ api.delete("/downloads/queue", async (c) => {
 // saved output template.
 api.post("/downloads/files/rename-preview", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "administrator setting" }, 403);
-  const { template } = await c.req.json().catch(() => ({})) as { template?: unknown };
+  const { template } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { template?: unknown };
   if (typeof template !== "string") return c.json({ error: "template required" }, 400);
   return c.json(await previewDownloadRename(template));
 });
@@ -256,7 +256,7 @@ api.get("/downloads/removed", async (c) => {
 api.post("/downloads/removed/forget", async (c) => {
   const uid = currentUserId(c);
   if (await isChildUser(uid)) return c.json({ error: "not allowed" }, 403);
-  const { video_ids } = await c.req.json().catch(() => ({})) as { video_ids?: unknown };
+  const { video_ids } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { video_ids?: unknown };
   if (video_ids !== undefined && (!Array.isArray(video_ids) || video_ids.some((id) => typeof id !== "string"))) return c.json({ error: "invalid video ids" }, 400);
   return c.json({ forgotten: await forgetRemovedDownloads(uid, video_ids as string[] | undefined) });
 });
@@ -279,7 +279,7 @@ api.post("/videos/:id/download", async (c) => {
   if (video.live_status === "live" || video.live_status === "upcoming") {
     return c.json({ error: "live streams cannot be downloaded while they are active" }, 409);
   }
-  const body = await c.req.json().catch(() => ({})) as { priority?: boolean; keep?: boolean; playlist_context?: unknown };
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { priority?: boolean; keep?: boolean; playlist_context?: unknown };
   if (body.priority) await prioritizeDownload(uid, id);
   else await enqueueDownload(uid, id, "manual", false, false, await playlistDownloadContext(uid, id, body.playlist_context));
   if (body.keep) await setDownloadPinned(uid, id, true);

@@ -103,7 +103,7 @@ export function registerChannelSyncRoutes(api: Api, currentUserId: (context: Api
 export function registerSingleChannelSyncRoute(api: Api, currentUserId: (context: ApiContext) => number): void {
   api.post("/channels/:id/sync", async (c) => {
     const channelId = c.req.param("id");
-    const request = readSingleChannelSyncRequest(await c.req.json().catch(() => null));
+    const request = readSingleChannelSyncRequest(await c.req.json<Record<string, any>>().catch(() => null));
     if (!request) return c.json({ error: "invalid sync mode" }, 400);
     // An automatic page-open sync reports what it decided instead of failing:
     // a disabled or recently synced channel is simply left alone.

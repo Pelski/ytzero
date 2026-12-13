@@ -42,7 +42,7 @@ export function registerBookmarkRoutes(
   api.put("/videos/:id/bookmark", async (c) => {
     const uid = currentUserId(c);
     const videoId = c.req.param("id");
-    const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
+    const body = await c.req.json<Record<string, any>>().catch(() => null) as Record<string, unknown> | null;
     const position = Number(body?.position_seconds);
     const description = typeof body?.description === "string" ? body.description.trim() : "";
     if (!Number.isFinite(position) || position < 0 || position > 1_000_000_000) {

@@ -54,7 +54,7 @@ export function registerUserPlaylistRoutes(
   });
   api.post("/playlists", async (c) => {
     const uid = currentUserId(c);
-    const { name, icon = "ListMusic" } = await c.req.json();
+    const { name, icon = "ListMusic" } = await c.req.json<Record<string, any>>();
     if (!name?.trim()) return c.json({ error: "name required" }, 400);
     const nextOrder = await database.prepare("SELECT COALESCE(MAX(sort_order), -1) + 1 AS sort_order FROM user_playlists WHERE user_id = ?").get(uid) as { sort_order: number };
     const row = await database.prepare(
@@ -65,7 +65,7 @@ export function registerUserPlaylistRoutes(
 
   api.post("/playlists/from-session-queue", async (c) => {
     const uid = currentUserId(c);
-    const body = await c.req.json().catch(() => ({})) as { name?: unknown; icon?: unknown; video_ids?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { name?: unknown; icon?: unknown; video_ids?: unknown };
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) return c.json({ error: "name required" }, 400);
     if (!Array.isArray(body.video_ids) || body.video_ids.length === 0 || body.video_ids.length > SESSION_PLAY_QUEUE_MAX_ITEMS) return c.json({ error: "invalid video ids" }, 400);
@@ -98,7 +98,7 @@ export function registerUserPlaylistRoutes(
   api.put("/playlists/:id", async (c) => {
     const uid = currentUserId(c);
     const id = Number(c.req.param("id"));
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
     const current = await database.prepare("SELECT * FROM user_playlists WHERE id = ? AND user_id = ?").get(id, uid) as any;
     if (!current) return c.json({ error: "not found" }, 404);
     const name = typeof body.name === "string" && body.name.trim() ? body.name.trim() : current.name;
@@ -159,7 +159,7 @@ export function registerUserPlaylistRoutes(
 
   api.post("/playlists/:id/videos", async (c) => {
     const uid = currentUserId(c);
-    const { video_id } = await c.req.json();
+    const { video_id } = await c.req.json<Record<string, any>>();
     if (!video_id) return c.json({ error: "video_id required" }, 400);
     if (!await ownsPlaylist(uid, c.req.param("id"))) return c.json({ error: "not found" }, 404);
     if (!await database.prepare("SELECT 1 FROM videos WHERE video_id = ?").get(video_id)) {
@@ -181,7 +181,7 @@ export function registerUserPlaylistRoutes(
 
   api.put("/playlists/:id/videos/order", async (c) => {
     const uid = currentUserId(c);
-    const body = await c.req.json().catch(() => ({})) as { video_ids?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { video_ids?: unknown };
     if (!Array.isArray(body.video_ids) || body.video_ids.some((videoId) => typeof videoId !== "string" || !validYouTubeVideoId(videoId))
       || new Set(body.video_ids).size !== body.video_ids.length) {
       return c.json({ error: "invalid video ids" }, 400);
@@ -226,7 +226,7 @@ export function registerUserPlaylistRoutes(
 
   api.post("/playlists/:id/rules", async (c) => {
     const uid = currentUserId(c);
-    const { pattern, match_type = "contains", field = "title" } = await c.req.json();
+    const { pattern, match_type = "contains", field = "title" } = await c.req.json<Record<string, any>>();
     if (!pattern?.trim()) return c.json({ error: "pattern required" }, 400);
     if (!["contains", "regex"].includes(match_type)) return c.json({ error: "invalid match_type" }, 400);
     if (!["title", "description", "both"].includes(field)) return c.json({ error: "invalid field" }, 400);

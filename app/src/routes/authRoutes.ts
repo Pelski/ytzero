@@ -81,7 +81,7 @@ registerAuthStatusRoute(api, { canDelegateProfileAdmins, canSwitchProfiles, hide
 
 api.post("/auth/password/login", async (c) => {
   const method = authMethod();
-  const { username, password } = await c.req.json().catch(() => ({}));
+  const { username, password } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (method !== "shared" && method !== "per_profile") return c.json({ error: "password login not enabled" }, 400);
   const address = requestClientAddress(c);
   const name = String(username ?? "");
@@ -122,7 +122,7 @@ api.post("/auth/passkey/login/options", async (c) => {
 });
 
 api.post("/auth/passkey/login/verify", async (c) => {
-  const { flowId, response } = await c.req.json().catch(() => ({}));
+  const { flowId, response } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const { user_id } = await passkeyLoginVerify(c, flowId, response);
   const scope = user_id === null ? "account" : "profile";
   c.header("Set-Cookie", authSessionCookie(await createSession(user_id, scope)));
@@ -133,7 +133,7 @@ api.post("/auth/passkey/login/verify", async (c) => {
 
 // Register a passkey. target='shared' (primary only) or 'self' (current profile).
 api.post("/auth/passkey/register/options", async (c) => {
-  const { target } = await c.req.json().catch(() => ({}));
+  const { target } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (target === "shared") {
     if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
     const { options, flowId } = await passkeyRegisterOptions(c, null, getSetting("auth_shared_username") || "shared");
@@ -147,7 +147,7 @@ api.post("/auth/passkey/register/options", async (c) => {
 });
 
 api.post("/auth/passkey/register/verify", async (c) => {
-  const { flowId, response, label } = await c.req.json().catch(() => ({}));
+  const { flowId, response, label } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   await passkeyRegisterVerify(c, flowId, response, label);
   return c.json({ ok: true });
 });
@@ -290,7 +290,7 @@ async function validatedRoleMappings(value: unknown): Promise<ExternalRoleMappin
 
 api.put("/auth/config", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const oidcRoleMappings = body.oidc?.role_mappings === undefined ? undefined : await validatedRoleMappings(body.oidc.role_mappings);
   const proxyRoleMappings = body.proxy?.role_mappings === undefined ? undefined : await validatedRoleMappings(body.proxy.role_mappings);
   if (oidcRoleMappings === null || proxyRoleMappings === null) return c.json({ error: "invalid external role mappings" }, 400);
@@ -372,7 +372,7 @@ api.put("/auth/profile/password", async (c) => {
   if (authMethod() !== "per_profile") return c.json({ error: "per-profile login is not active" }, 400);
   const id = currentUserId(c);
   const row = await database.prepare("SELECT password_hash FROM users WHERE id = ?").get(id) as { password_hash: string | null } | null;
-  const { current_password, new_password } = await c.req.json().catch(() => ({}));
+  const { current_password, new_password } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!row?.password_hash || !(await sharedAuth.verifyHash(String(current_password ?? ""), row.password_hash))) return c.json({ error: "current password is incorrect" }, 401);
   const next = String(new_password ?? "");
   if (next.length < 8 || next.length > 200) return c.json({ error: "new password must contain 8 to 200 characters" }, 400);
@@ -425,7 +425,7 @@ async function validateMapping(method: string): Promise<{ missing: string[]; dup
 api.post("/auth/method", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
   if (sharedAuth.environmentControlled()) return c.json({ error: "authentication method is controlled by YTZERO_AUTH_METHOD" }, 409);
-  const { method } = await c.req.json().catch(() => ({}));
+  const { method } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const valid = ["none", "shared", "per_profile", "oidc", "proxy_header"];
   if (!valid.includes(method)) return c.json({ error: "invalid method" }, 400);
 

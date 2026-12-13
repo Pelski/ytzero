@@ -18,7 +18,7 @@ export function registerTubeArchivistRoutes(api: Api, isAdmin: (context: ApiCont
   api.put("/plugins/tubearchivist/config", async (c) => {
     if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
     try {
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
       saveTubeArchivistConfig({ baseUrl: body.baseUrl, token: body.token, clearToken: body.clearToken === true });
       scheduleTubeArchivistSync(true);
       return c.json(await tubeArchivistStatus());

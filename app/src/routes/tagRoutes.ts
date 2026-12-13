@@ -24,7 +24,7 @@ api.get("/tags", async (c) => {
 });
 api.post("/tags", async (c) => {
   const uid = currentUserId(c);
-  const { name, color } = await c.req.json();
+  const { name, color } = await c.req.json<Record<string, any>>();
   if (!name?.trim()) return c.json({ error: "name required" }, 400);
   const r = await database
     .prepare("INSERT INTO tags (name, color, user_id, portable_uuid) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, name) DO UPDATE SET color = excluded.color RETURNING *")
@@ -33,7 +33,7 @@ api.post("/tags", async (c) => {
 });
 api.patch("/tags/:id", async (c) => {
   const uid = currentUserId(c);
-  const { name, color, filter_only, hidden_from_filters } = await c.req.json();
+  const { name, color, filter_only, hidden_from_filters } = await c.req.json<Record<string, any>>();
   const id = c.req.param("id");
   const existing = await database.prepare("SELECT portable_uuid FROM tags WHERE id = ? AND user_id = ?").get(id, uid) as { portable_uuid: string } | null; if (!existing) return c.json({ error: "not found" }, 404);
   if (name !== undefined) await database.prepare("UPDATE tags SET name = ? WHERE id = ?").run(name.trim(), id);
@@ -66,7 +66,7 @@ api.get("/rules", async (c) => {
 
 api.post("/rules", async (c) => {
   const uid = currentUserId(c);
-  const { tag_id, pattern, match_type = "contains", field = "title" } = await c.req.json();
+  const { tag_id, pattern, match_type = "contains", field = "title" } = await c.req.json<Record<string, any>>();
   if (!tag_id || !pattern?.trim()) return c.json({ error: "tag_id and pattern required" }, 400);
   // The tag must belong to the active profile.
   if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tag_id, uid)) return c.json({ error: "tag not found" }, 404);
@@ -79,7 +79,7 @@ api.post("/rules", async (c) => {
 
 api.patch("/rules/:id", async (c) => {
   const uid = currentUserId(c);
-  const { tag_id, pattern, match_type, field } = await c.req.json();
+  const { tag_id, pattern, match_type, field } = await c.req.json<Record<string, any>>();
   const id = c.req.param("id");
   if (!await database.prepare("SELECT 1 FROM auto_tag_rules WHERE id = ? AND user_id = ?").get(id, uid)) return c.json({ error: "not found" }, 404);
   if (tag_id !== undefined) {
@@ -116,7 +116,7 @@ api.get("/filter-rules", async (c) => {
 
 api.post("/filter-rules", async (c) => {
   const uid = currentUserId(c);
-  const { pattern, match_type = "contains", field = "title", action = "reject", channel_id = null } = await c.req.json();
+  const { pattern, match_type = "contains", field = "title", action = "reject", channel_id = null } = await c.req.json<Record<string, any>>();
   if (!pattern?.trim()) return c.json({ error: "pattern required" }, 400);
   const row = await database
     .prepare("INSERT INTO filter_rules (pattern, match_type, field, action, channel_id, user_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING *")
@@ -127,7 +127,7 @@ api.post("/filter-rules", async (c) => {
 
 api.patch("/filter-rules/:id", async (c) => {
   const uid = currentUserId(c);
-  const { pattern, match_type, field, action, channel_id } = await c.req.json();
+  const { pattern, match_type, field, action, channel_id } = await c.req.json<Record<string, any>>();
   const id = c.req.param("id");
   if (!await database.prepare("SELECT 1 FROM filter_rules WHERE id = ? AND user_id = ?").get(id, uid)) return c.json({ error: "not found" }, 404);
   if (pattern !== undefined) await database.prepare("UPDATE filter_rules SET pattern = ? WHERE id = ?").run(pattern.trim(), id);

@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { serveStatic } from "hono/bun";
+import { serveStatic } from "@hono/bun";
 import { api } from "./routes";
 import { db, getSetting, reloadSettingCache } from "./db";
 import { database, databaseConfig } from "./database";

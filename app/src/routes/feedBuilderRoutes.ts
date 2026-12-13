@@ -19,7 +19,7 @@ export function registerFeedBuilderRoutes(api: Api, access: {
 
   api.put("/feed-builder", async (c) => {
     const userId = currentUserId(c);
-    const body = await c.req.json().catch(() => null) as Record<string, unknown> | null;
+    const body = await c.req.json<Record<string, any>>().catch(() => null) as Record<string, unknown> | null;
     if (!body || !Number.isInteger(body.expectedRevision) || Number(body.expectedRevision) < 0) {
       return c.json({ error: "expectedRevision required" }, 400);
     }
@@ -40,7 +40,7 @@ export function registerFeedBuilderRoutes(api: Api, access: {
 
   api.post("/feed-builder/preview", async (c) => {
     const userId = currentUserId(c);
-    const rawBody = await c.req.json().catch(() => ({}));
+    const rawBody = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const body = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
       ? rawBody as { recipe?: unknown; columns?: unknown }
       : {};
@@ -53,7 +53,7 @@ export function registerFeedBuilderRoutes(api: Api, access: {
     const userId = currentUserId(c);
     const config = await getFeedBuilderConfig(userId);
     if (config.mode !== "composed") return c.json({ error: "composed feed disabled" }, 409);
-    const rawBody = await c.req.json().catch(() => ({}));
+    const rawBody = await c.req.json<any>().catch(() => ({}));
     const body = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody) ? rawBody : {};
     return c.json(await createComposition(userId, config, body, attachTags));
   });
@@ -61,7 +61,7 @@ export function registerFeedBuilderRoutes(api: Api, access: {
   api.post("/feed/compositions/:id/pages", async (c) => {
     const userId = currentUserId(c);
     const config = await getFeedBuilderConfig(userId);
-    const rawBody = await c.req.json().catch(() => ({}));
+    const rawBody = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const body = rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)
       ? rawBody as { pageIndex?: unknown }
       : {};

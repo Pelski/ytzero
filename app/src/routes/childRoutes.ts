@@ -82,7 +82,7 @@ api.post("/child/now-watching/:id/stop", async (c) => {
 api.post("/child/time-request", async (c) => {
   const uid = currentUserId(c);
   if (!await isChildUser(uid)) return c.json({ error: "not a child profile" }, 403);
-  const { video_id } = await c.req.json().catch(() => ({}));
+  const { video_id } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const existing = await database.prepare(
     "SELECT id FROM child_time_requests WHERE user_id = ? AND status = 'pending' AND created_at > datetime('now', '-1 hour')"
   ).get(uid) as { id: number } | null;
@@ -127,7 +127,7 @@ api.post("/child/time-requests/:id/resolve", async (c) => {
     "SELECT * FROM child_time_requests WHERE id = ? AND status = 'pending'"
   ).get(reqId) as { id: number; user_id: number; video_id: string | null } | null;
   if (!request) return c.json({ error: "not found" }, 404);
-  const { action, grant, pin } = await c.req.json().catch(() => ({}));
+  const { action, grant, pin } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
 
   if (action === "dismiss") {
     await database.prepare("UPDATE child_time_requests SET status = 'dismissed', resolved_at = datetime('now') WHERE id = ?").run(reqId);
@@ -179,7 +179,7 @@ api.post("/child/download-request", async (c) => {
   const status = await childStatus(uid);
   if (!status.is_child) return c.json({ error: "not a child profile" }, 403);
   if (!status.can_request_download) return c.json({ error: "download requests are turned off" }, 403);
-  const { video_id: videoId } = await c.req.json().catch(() => ({})) as { video_id?: unknown };
+  const { video_id: videoId } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { video_id?: unknown };
   if (typeof videoId !== "string" || !videoId) return c.json({ error: "video_id is required" }, 400);
   const known = await database.prepare("SELECT 1 FROM videos WHERE video_id = ? AND is_private = 0 AND is_unavailable = 0").get(videoId);
   if (!known) {
@@ -230,7 +230,7 @@ api.post("/child/download-requests/:id/resolve", async (c) => {
     "SELECT user_id FROM child_download_requests WHERE id = ? AND status = 'pending'",
   ).get(requestId) as { user_id: number } | null;
   if (!request) return c.json({ error: "not found" }, 404);
-  const { action, pin } = await c.req.json().catch(() => ({})) as { action?: unknown; pin?: unknown };
+  const { action, pin } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { action?: unknown; pin?: unknown };
   if (action !== "approve" && action !== "deny") return c.json({ error: "invalid action" }, 400);
   if (action === "approve" && !await confirmApproval(request.user_id, pin)) {
     return c.json({ error: "invalid PIN", pin_locked: isPinLocked(request.user_id) }, 401);

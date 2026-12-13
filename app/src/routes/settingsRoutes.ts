@@ -86,7 +86,7 @@ api.get("/access-control", async (c) => {
 api.put("/access-control/groups/:id", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
   const groupId = Number(c.req.param("id"));
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!Number.isSafeInteger(groupId) || !Array.isArray(body.permissions) || body.permissions.some((permission: unknown) => !isProfilePermissionArea(permission))) return c.json({ error: "invalid permission group" }, 400);
   const exists = await database.prepare("SELECT id FROM permission_groups WHERE id=?").get(groupId);
   if (!exists) return c.json({ error: "not found" }, 404);
@@ -97,7 +97,7 @@ api.put("/access-control/groups/:id", async (c) => {
 
 api.post("/access-control/groups", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const name = typeof body.name === "string" ? body.name.trim() : "";
   if (!name || !Array.isArray(body.permissions) || body.permissions.some((permission: unknown) => !isProfilePermissionArea(permission))) return c.json({ error: "invalid permission group" }, 400);
   const nextOrder = Number((await database.prepare("SELECT COALESCE(MAX(sort_order), -1) + 1 AS value FROM permission_groups").get() as { value: number }).value);
@@ -109,7 +109,7 @@ api.post("/access-control/groups", async (c) => {
 
 api.put("/access-control/group-order", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const groupIds: number[] = Array.isArray(body.group_ids) ? body.group_ids.map((id: unknown) => Number(id)) : [];
   const existing = await database.prepare("SELECT id FROM permission_groups").all() as Array<{ id: number }>;
   const expected = new Set(existing.map((group) => group.id));
@@ -125,7 +125,7 @@ api.put("/access-control/group-order", async (c) => {
 
 api.put("/access-control/default-group", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const groupId = Number(body.group_id);
   if (!Number.isSafeInteger(groupId) || !await database.prepare("SELECT id FROM permission_groups WHERE id=?").get(groupId)) return c.json({ error: "invalid group" }, 400);
   await database.prepare("UPDATE permission_policy SET default_group_id=?,revision=revision+1 WHERE singleton=1").run(groupId);
@@ -135,7 +135,7 @@ api.put("/access-control/default-group", async (c) => {
 api.put("/access-control/profiles/:id", async (c) => {
   if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
   const userId = Number(c.req.param("id"));
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const groupId = Number(body.group_id);
   if (!Number.isSafeInteger(userId) || !Number.isSafeInteger(groupId) || !await database.prepare("SELECT id FROM users WHERE id=?").get(userId) || !await database.prepare("SELECT id FROM permission_groups WHERE id=?").get(groupId)) return c.json({ error: "invalid profile access" }, 400);
   const overrides = body.overrides && typeof body.overrides === "object" && !Array.isArray(body.overrides) ? body.overrides as Record<string, unknown> : {};
@@ -175,7 +175,7 @@ api.delete("/access-control/groups/:id", async (c) => {
 api.post("/child-lock/enable", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "only an admin can manage child lock" }, 403);
   if (isChildLockEnabled()) return c.json({ error: "child lock already enabled" }, 409);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isSixDigitPin(body.pin)) return c.json({ error: "PIN must have 6 digits" }, 400);
   await setSetting("child_lock_pin_hash", await hashChildLockPin(body.pin));
   await setSetting("child_lock_enabled", "1");
@@ -188,7 +188,7 @@ api.post("/child-lock/enable", async (c) => {
 });
 
 api.post("/child-lock/unlock", async (c) => {
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isChildLockEnabled()) return c.json({ child_lock: await childLockStatus(c) });
   if (!isSixDigitPin(body.pin) || !(await verifyChildLockPin(body.pin))) {
     return c.json({ error: "invalid PIN" }, 401);
@@ -205,7 +205,7 @@ api.post("/child-lock/lock", async (c) => {
 api.post("/child-lock/change-pin", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "only an admin can manage child lock" }, 403);
   if (!isChildLockEnabled()) return c.json({ error: "child lock is disabled" }, 400);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isSixDigitPin(body.new_pin)) return c.json({ error: "PIN must have 6 digits" }, 400);
   await setSetting("child_lock_pin_hash", await hashChildLockPin(body.new_pin));
   await database.prepare("DELETE FROM child_lock_sessions").run();
@@ -242,7 +242,7 @@ api.get("/settings", (c) => {
 api.put("/settings", async (c) => {
   const uid = currentUserId(c);
   const primary = isAdmin(c);
-  const body = await c.req.json();
+  const body = await c.req.json<Record<string, any>>();
   if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "settings must be an object" }, 400);
   if (Object.keys(body).some((key) => !(key in SETTING_DEFAULTS))) return c.json({ error: "unknown setting" }, 400);
   if ("language" in body && !isLanguage(body.language)) return c.json({ error: "unsupported interface language" }, 400);

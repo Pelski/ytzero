@@ -30,7 +30,7 @@ api.get("/database/status", (c) => {
 api.post("/database/migration/sqlite-to-postgres", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
   if (databaseConfig.engine !== "sqlite") return c.json({ error: "migration must be started while SQLite is active" }, 409);
-  const { target_url } = await c.req.json().catch(() => ({}));
+  const { target_url } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof target_url !== "string" || !/^postgres(?:ql)?:\/\//i.test(target_url)) {
     return c.json({ error: "valid PostgreSQL URL required" }, 400);
   }
@@ -66,7 +66,7 @@ api.get("/backup/options", async (c) => {
 api.post("/backup/export", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
   const startedAt = Date.now();
-  const input = await c.req.json().catch(() => ({}));
+  const input = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const archive = await createPortableBackup(input);
   log.info("backup.exported", {
     userId: currentUserId(c),
@@ -109,7 +109,7 @@ api.post("/restore/analyze", async (c) => {
 
 api.post("/restore/plan", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
-  const { sessionId, mappings, sections, strategy } = await c.req.json().catch(() => ({}));
+  const { sessionId, mappings, sections, strategy } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof sessionId !== "string" || !mappings || !Array.isArray(sections)) return c.json({ error: "invalid restore plan" }, 400);
   const result = await planPortableRestore(currentUserId(c), sessionId, { mappings, sections, strategy });
   log.info("restore.planned", { userId: currentUserId(c), ...result.changes, warnings: result.warnings.length });
@@ -118,7 +118,7 @@ api.post("/restore/plan", async (c) => {
 
 api.post("/restore/commit", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
-  const { sessionId, planRevision } = await c.req.json().catch(() => ({}));
+  const { sessionId, planRevision } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof sessionId !== "string" || !Number.isInteger(planRevision)) return c.json({ error: "invalid restore commit" }, 400);
   const startedAt = Date.now();
   const result = await commitPortableRestore(currentUserId(c), sessionId, planRevision);

@@ -174,7 +174,7 @@ api.post("/import/analyze", async (c) => {
 api.post("/import/commit", async (c) => {
   const uid = currentUserId(c);
   if (await isChildUser(uid)) return c.json({ error: "not allowed" }, 403);
-  const body = await c.req.json();
+  const body = await c.req.json<Record<string, any>>();
   const bundle: TakeoutBundle | null = typeof body.sessionId === "string" ? getImportSession(body.sessionId, uid) : null;
   if (!bundle) return c.json({ error: "session expired, upload the file again" }, 410);
 

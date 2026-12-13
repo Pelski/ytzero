@@ -22,7 +22,7 @@ interface DeviceAuthRouteAccess {
 export function registerDeviceAuthRoutes(api: Api, access: DeviceAuthRouteAccess): void {
   api.post("/auth/device/code", async (c) => {
     c.header("Cache-Control", "no-store");
-    const { device_name } = await c.req.json().catch(() => ({}));
+    const { device_name } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const authorization = await beginDeviceAuthorization(device_name);
     const verificationUri = `${requestOrigin(c)}/tv/pair`;
     return c.json({
@@ -55,7 +55,7 @@ export function registerDeviceAuthRoutes(api: Api, access: DeviceAuthRouteAccess
     c.header("Cache-Control", "no-store");
     const uid = access.currentUserId(c);
     if (!uid) return c.json({ error: "unauthenticated" }, 401);
-    const { user_code } = await c.req.json().catch(() => ({}));
+    const { user_code } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const normalized = normalizeDeviceUserCode(user_code);
     if (!normalized) return c.json({ error: "invalid or expired device code" }, 404);
     const approved = await approveDeviceAuthorization(normalized, uid);
@@ -66,7 +66,7 @@ export function registerDeviceAuthRoutes(api: Api, access: DeviceAuthRouteAccess
 
   api.post("/auth/device/token", async (c) => {
     c.header("Cache-Control", "no-store");
-    const { device_code } = await c.req.json().catch(() => ({}));
+    const { device_code } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const authorization = await exchangeDeviceAuthorization(device_code);
     if (authorization.kind === "pending") return c.json({ error: "authorization_pending" }, 428);
     if (authorization.kind === "expired") return c.json({ error: "expired_token" }, 400);

@@ -90,7 +90,7 @@ export function registerPublicShareManagementRoutes(api: Api, access: PublicShar
 
   api.put("/public-shares/policy", async (c) => {
     if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
-    const body = await c.req.json().catch(() => ({})) as { enabled?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { enabled?: unknown };
     if (typeof body.enabled !== "boolean") return c.json({ error: "enabled must be boolean" }, 400);
     await setPublicSharingEnabled(body.enabled);
     return c.json({ policy: { enabled: body.enabled, can_manage: true } });
@@ -98,7 +98,7 @@ export function registerPublicShareManagementRoutes(api: Api, access: PublicShar
 
   api.post("/public-shares", async (c) => {
     if (!await canUseSharing(c)) return c.json({ error: "permission denied" }, 403);
-    const body = await c.req.json().catch(() => ({})) as { resource_type?: unknown; resource_id?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { resource_type?: unknown; resource_id?: unknown };
     if (!isPublicShareResourceType(body.resource_type) || (typeof body.resource_id !== "string" && typeof body.resource_id !== "number")) {
       return c.json({ error: "invalid resource" }, 400);
     }
@@ -119,7 +119,7 @@ export function registerPublicShareManagementRoutes(api: Api, access: PublicShar
     const share = await managedPublicShare(c.req.param("id"));
     if (!share) return c.json({ error: "not found" }, 404);
     if (!canManage(c, share)) return c.json({ error: "not found" }, 404);
-    const body = await c.req.json().catch(() => ({})) as { allow_local_media?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { allow_local_media?: unknown };
     if (typeof body.allow_local_media !== "boolean") return c.json({ error: "allow_local_media must be boolean" }, 400);
     const result = await updatePublicShareLocalMedia(share.id, body.allow_local_media);
     if (!result.share) return c.json({ error: "not found" }, 404);

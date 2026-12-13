@@ -12,7 +12,7 @@ type ApiContext = Context<Environment>;
 export function registerLocalChannelRoutes(api: Api, access: { currentUserId: (c: ApiContext) => number; isAdmin: (c: ApiContext) => boolean }): void {
   api.post("/local-channels", async (c) => {
     if (!access.isAdmin(c)) return c.json({ error: "admin only" }, 403);
-    const body = await c.req.json().catch(() => ({})) as { folder?: unknown; name?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { folder?: unknown; name?: unknown };
     if (typeof body.folder !== "string" || (body.name != null && typeof body.name !== "string")) return c.json({ error: "folder and name must be strings" }, 400);
     try {
       const created = await createLocalChannel(body.folder, body.name as string | undefined, access.currentUserId(c));

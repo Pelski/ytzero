@@ -55,7 +55,7 @@ api.get("/plugins/:id/settings", async (c) => {
 api.put("/plugins/:id/settings", async (c) => {
   try {
     const uid = currentUserId(c);
-    const body = await c.req.json();
+    const body = await c.req.json<Record<string, any>>();
     if (!isAdmin(c) && !await hasPermission(uid, "plugins")) return c.json({ error: "permission denied" }, 403);
     if (!isAdmin(c) && body && typeof body === "object" && Object.keys(body).some((key) => pluginAdminSettingKeys(c.req.param("id")).has(key))) {
       return c.json({ error: "administrator setting" }, 403);

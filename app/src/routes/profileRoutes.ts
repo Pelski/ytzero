@@ -156,7 +156,7 @@ api.get("/profiles", async (c) => {
 api.put("/profiles/visibility", async (c) => {
   if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
   if (authMethod() === "none" || authMethod() === "shared") return c.json({ error: "profile visibility requires authenticated profiles" }, 409);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof body.hide_other_profiles !== "boolean") return c.json({ error: "hide_other_profiles must be a boolean" }, 400);
   await setSetting("auth_hide_other_profiles", body.hide_other_profiles ? "1" : "0");
   return c.json({ ok: true });
@@ -170,7 +170,7 @@ api.put("/profiles/:id/admin", async (c) => {
   const profile = await database.prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | null;
   if (!profile) return c.json({ error: "not found" }, 404);
   if (profile.is_child === 1) return c.json({ error: "a child profile cannot be an administrator" }, 400);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof body.is_admin !== "boolean") return c.json({ error: "is_admin must be a boolean" }, 400);
   // Promotion requires a profile-bound identity. Revocation remains available
   // after authentication changes so the primary owner can remove stale admins.
@@ -182,7 +182,7 @@ api.put("/profiles/:id/admin", async (c) => {
 });
 
 api.post("/profiles", async (c) => {
-  const { name, avatar_color, pin, oidc_identity, is_child } = await c.req.json().catch(() => ({}));
+  const { name, avatar_color, pin, oidc_identity, is_child } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!name?.trim()) return c.json({ error: "name required" }, 400);
   if (pin !== undefined && pin !== null && pin !== "" && !isSixDigitPin(pin)) {
     return c.json({ error: "PIN must have 6 digits" }, 400);
@@ -224,7 +224,7 @@ api.patch("/profiles/:id", async (c) => {
   if (!current) return c.json({ error: "not found" }, 404);
   // Only the owner or an administrator may edit a profile at all.
   if (!canManageProfile(c, id)) return c.json({ error: "not allowed" }, 403);
-  const body = await c.req.json().catch(() => ({}));
+  const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (body.name !== undefined) {
     if (!String(body.name).trim()) return c.json({ error: "name required" }, 400);
     const nextName = String(body.name).trim();
@@ -316,7 +316,7 @@ api.delete("/profiles/:id", async (c) => {
   // A PIN confirms self-deletion. Admin deletion is already authorized by the
   // admin session (and by the settings lock when one is enabled).
   if (user.pin_hash && deletingOwnProfile) {
-    const { pin } = await c.req.json().catch(() => ({}));
+    const { pin } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     if (!isSixDigitPin(pin) || !(await Bun.password.verify(pin, user.pin_hash))) {
       return c.json({ error: "invalid PIN" }, 401);
     }
@@ -415,7 +415,7 @@ api.post("/profiles/switch", async (c) => {
   if (!canSwitchProfiles()) {
     return c.json({ requires_relogin: true, logout_url: methodLogoutUrl() });
   }
-  const { id, pin, child_lock_pin } = await c.req.json().catch(() => ({}));
+  const { id, pin, child_lock_pin } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   const user = await database.prepare("SELECT * FROM users WHERE id = ?").get(Number(id)) as UserRow | null;
   if (!user) return c.json({ error: "not found" }, 404);
   // Leaving a child profile always requires the app-wide child lock PIN (the

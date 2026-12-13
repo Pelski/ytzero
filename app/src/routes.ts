@@ -298,7 +298,7 @@ api.use("*", async (c, next) => {
   const path = new URL(c.req.url).pathname.replace(/^\/api/, "");
   const method = c.req.method.toUpperCase();
   const isMutation = !["GET", "HEAD", "OPTIONS"].includes(method);
-  const settingsBody = isMutation && path === "/settings" ? await c.req.json().catch(() => null) : null;
+  const settingsBody = isMutation && path === "/settings" ? await c.req.json<Record<string, any>>().catch(() => null) : null;
   if (!isAdmin(c) && settingsBody != null && Object.keys(settingsBody).some((key) => GLOBAL_SETTING_KEYS.has(key) || key === "update_check_interval")) {
     return c.json({ error: "admin only" }, 403);
   }

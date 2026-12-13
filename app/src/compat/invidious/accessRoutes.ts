@@ -49,7 +49,7 @@ export function registerInvidiousAccessRoutes(
   api.put("/invidious/policy", async (c) => {
     if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
     if (invidiousCompatEnvironment() !== null) return c.json({ error: "managed by environment" }, 409);
-    const body = await c.req.json().catch(() => ({})) as { enabled?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { enabled?: unknown };
     if (typeof body.enabled !== "boolean") return c.json({ error: "enabled must be boolean" }, 400);
     await setInvidiousCompatEnabled(body.enabled);
     return c.json({ enabled: body.enabled });
@@ -58,7 +58,7 @@ export function registerInvidiousAccessRoutes(
   api.post("/invidious/tokens", async (c) => {
     const userId = currentUserId(c);
     if (await isChildUser(userId)) return c.json({ error: "not allowed" }, 403);
-    const body = await c.req.json().catch(() => ({})) as { label?: unknown };
+    const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { label?: unknown };
     try {
       const created = await createClientToken(userId, body.label);
       c.header("Cache-Control", "private, no-store");

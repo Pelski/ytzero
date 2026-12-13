@@ -63,7 +63,7 @@ export function registerSocialWatchPartyRoutes(
     try {
       const userId = currentUserId(c);
       await assertWatchTogetherAccess(userId);
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
       const room = await store.create(userId, createInput(body));
       try {
         // Closing the race where Social/Watch together is disabled while the
@@ -174,7 +174,7 @@ export function registerSocialWatchPartyRoutes(
     try {
       const userId = currentUserId(c);
       await assertWatchTogetherAccess(userId);
-      const body = await c.req.json().catch(() => ({}));
+      const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
       return c.json({ message: store.addMessage(c.req.param("id"), userId, body.body) }, 201);
     } catch (error) {
       return watchPartyFailure(c, error);
