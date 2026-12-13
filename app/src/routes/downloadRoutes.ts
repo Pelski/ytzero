@@ -1,6 +1,5 @@
 import type { Context, Hono } from "hono";
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { Readable } from "node:stream";
+import { existsSync, statSync } from "node:fs";
 import { publishAppEvent } from "../appEvents";
 import { database } from "../database";
 import { getUserSetting } from "../db";
@@ -348,10 +347,11 @@ api.get("/videos/:id/stream", async (c) => {
       return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
     }
     end = Math.min(end, size - 1);
-    // File-backed Response slices can lose their bounds after Hono copies the
-    // headers; Bun.file().slice().stream() also stalls real HTTP byte requests.
-    // A bounded fs stream preserves both framing and cancellation in Bun.
-    return new Response(Readable.toWeb(createReadStream(streamPath, { start, end })) as unknown as ReadableStream, {
+    // A file slice lets Bun send bytes from disk at the client's pace; Readable.toWeb()
+    // ignores backpressure in Bun and buffers the whole range (bytes=0- of a multi-GB
+    // video). Middleware must not c.header() after next(): Hono then rebuilds the
+    // response from `res.body`, and Bun drops the slice bounds.
+    return new Response(file.slice(start, end + 1), {
       status: 206,
       headers: {
         "Content-Type": contentType,

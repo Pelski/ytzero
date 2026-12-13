@@ -1,5 +1,4 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
-import { Readable } from "node:stream";
+import { existsSync, statSync } from "node:fs";
 import { parseByteRange } from "./byteRange";
 
 /**
@@ -28,8 +27,8 @@ export function localFileResponse(path: string, rangeHeader: string | null | und
     "Cache-Control": "private, no-store",
   };
   if (headOnly) return new Response(null, { status: 206, headers });
-  // A bounded fs stream keeps both framing and cancellation correct in Bun.
-  return new Response(Readable.toWeb(createReadStream(path, { start: range.start, end: range.end })) as unknown as ReadableStream, {
+  // A file slice streams from disk at the client's pace; Readable.toWeb() in Bun buffers the whole range.
+  return new Response(Bun.file(path).slice(range.start, range.end + 1), {
     status: 206,
     headers,
   });

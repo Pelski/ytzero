@@ -76,18 +76,33 @@ export async function nativePlaybackSource(userId: number, videoId: string): Pro
 
 // A Cast receiver (another origin) reads manifests and segments through MSE.
 // The ticket in the URL is the whole capability, so any origin may read it.
-function allowMediaCors(c: Context) {
-  c.header("Access-Control-Allow-Origin", "*");
-  c.header("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
-  c.header("Access-Control-Allow-Headers", "Range, Content-Type");
-  c.header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type");
+function allowMediaCors(setHeader: (name: string, value: string) => void) {
+  setHeader("Access-Control-Allow-Origin", "*");
+  setHeader("Access-Control-Allow-Methods", "GET, HEAD, OPTIONS");
+  setHeader("Access-Control-Allow-Headers", "Range, Content-Type");
+  setHeader("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, Content-Type");
+}
+
+/**
+ * Set a header on the finished response in place. Hono's c.header() after
+ * next() rebuilds the response from `res.body`, and Bun then streams a file
+ * slice from its start to the end of the file instead of the requested range.
+ */
+function finalHeaderSetter(c: Context) {
+  return (name: string, value: string) => {
+    try {
+      c.res.headers.set(name, value);
+    } catch {
+      c.header(name, value); // Immutable headers (a proxied upstream response).
+    }
+  };
 }
 
 /** Called in place of ordinary auth only when a media capability is present. */
 export async function serveMediaTicket(c: Context, next: Next): Promise<Response | void> {
   c.header("Cache-Control", "private, no-store");
   c.header("Referrer-Policy", "no-referrer");
-  allowMediaCors(c);
+  allowMediaCors((name, value) => c.header(name, value));
   const token = c.req.query("media_ticket") ?? "";
   const ticket = mediaTickets.read(token);
   const url = new URL(c.req.url);
@@ -126,7 +141,8 @@ export async function serveMediaTicket(c: Context, next: Next): Promise<Response
       c.res = c.json({ error: "unsupported media playlist" }, 502);
     }
   }
-  c.header("Cache-Control", "private, no-store");
-  c.header("Referrer-Policy", "no-referrer");
-  allowMediaCors(c);
+  const setHeader = finalHeaderSetter(c);
+  setHeader("Cache-Control", "private, no-store");
+  setHeader("Referrer-Policy", "no-referrer");
+  allowMediaCors(setHeader);
 }

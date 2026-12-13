@@ -1,8 +1,6 @@
 import type { Context, Hono } from "hono";
-import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { extname } from "node:path";
-import { Readable } from "node:stream";
 import { publishAppEventForUser } from "../appEvents";
 import { database } from "../database";
 import { createLocalChannel, LocalChannelError, localChannelFolder, localVideoPath, scanLocalChannel } from "../localChannels";
@@ -83,6 +81,7 @@ export function registerLocalChannelRoutes(api: Api, access: { currentUserId: (c
     headers["Content-Length"] = String(range ? end - start + 1 : size);
     const status = range ? 206 : 200;
     if (c.req.method === "HEAD") return new Response(null, { status, headers });
-    return new Response(Readable.toWeb(createReadStream(path, { start, end })) as unknown as ReadableStream, { status, headers });
+    // A file slice streams from disk at the client's pace; Readable.toWeb() in Bun buffers the whole range.
+    return new Response(Bun.file(path).slice(start, end + 1), { status, headers });
   });
 }
