@@ -462,6 +462,14 @@ contains no token, digest, signing key or label.
   replace uses the `off` application default. The sync cooldowns that keep an
   automatic page-open sync from repeating are runtime behaviour derived from
   channel refresh timestamps, which are rebuildable cache and never exported.
+  `audio_track` is portable per-profile playback configuration for which audio
+  plays, streams and is downloaded when a video has dubbed tracks: `dubbed` (the
+  track in the profile language, the default) or `original` (the source track
+  yt-dlp ranks first). Restore normalizes an unknown value to `dubbed`. It is
+  recorded by `profile.settings` schema v23; schemas 1–22 remain readable: merge
+  retains the target value when the key is absent, while replace uses the
+  `dubbed` application default. Audio already in a downloaded file is part of
+  that file and is not changed by restoring the setting.
   Feed-builder configuration is portable personal configuration in the separate versioned `profile.feed-builder` section. It references portable tag and personal-playlist UUIDs plus channel and followed-playlist IDs, so that section depends on the corresponding organization sections. Its revision is preserved for optimistic concurrency; expired composed-feed session snapshots are rebuildable cache and are never exported.
   The visibility of the child-watching shortcut is also a portable per-profile
   presentation preference. It defaults to visible; live child activity remains

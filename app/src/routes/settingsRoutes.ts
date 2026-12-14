@@ -19,6 +19,7 @@ import { isSurfaceMaterial } from "../../../shared/surfaceMaterial";
 import { parseSurfaceTint, parseSurfaceTintStrength } from "../../../shared/surfaceTint";
 import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, parseSeasonalThemeSchedule, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
+import { isAudioTrackPreference } from "../../../shared/audioTrackPreference";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>; type ApiContext = Context<ApiEnvironment>;
@@ -272,6 +273,9 @@ api.put("/settings", async (c) => {
   if ("channel_open_sync" in body && !isChannelOpenSyncMode(body.channel_open_sync)) {
     return c.json({ error: "invalid channel open sync mode" }, 400);
   }
+  if ("audio_track" in body && !isAudioTrackPreference(body.audio_track)) {
+    return c.json({ error: "invalid audio track preference" }, 400);
+  }
   if ("seasonal_theme" in body && !isSeasonalThemeSetting(body.seasonal_theme)) {
     return c.json({ error: "invalid seasonal theme" }, 400);
   }
@@ -335,7 +339,7 @@ api.put("/settings", async (c) => {
         .run(computeShowFrom(bucket, now, String(body.timezone)), bucket);
     }
   }
-  if ("language" in body || "player_hl" in body || "player_cc_lang" in body) {
+  if ("language" in body || "audio_track" in body || "player_hl" in body || "player_cc_lang" in body) {
     invalidateAudioSources(uid);
     invalidateDirectVideoSources(uid);
   }

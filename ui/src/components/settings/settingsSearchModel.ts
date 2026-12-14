@@ -38,6 +38,7 @@ const CATALOG: CatalogEntry[] = [
   { view: "display:playback", label: "feedAutoplayBehavior", description: "feedAutoplayBehaviorHint" },
   { view: "display:playback", label: "feedAutoplayDirection", description: "feedAutoplayDirectionHint" },
   { view: "display:playback", label: "quality", description: "qualityHint" },
+  { view: "display:playback", label: "audioTrackPreference", description: "audioTrackPreferenceHint" },
   { view: "display:playback", label: "playbackSpeed", description: "playbackSpeedHint" },
   { view: "display:playback", label: "customPlaybackSpeeds", description: "customPlaybackSpeedsHint" },
   { view: "display:playback", label: "keyboardSeekSeconds", description: "keyboardSeekSecondsHint" },

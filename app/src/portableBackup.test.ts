@@ -584,6 +584,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_posts_tab", "1");
     setUserSetting(1, "watch_show_comments", "auto");
     setUserSetting(1, "channel_open_sync", "recent");
+    setUserSetting(1, "audio_track", "original");
     setUserSetting(1, "ui_font", "Noto Sans JP");
     setUserSetting(1, "surface_material", "nacre");
     setUserSetting(1, "surface_tint", "#3EA6FF");
@@ -624,7 +625,7 @@ describe("portable backup classification and restore", () => {
     const exportedEntries = backup.readPortableZip(zip);
     const exportedManifest = JSON.parse(decoder.decode(exportedEntries.get("manifest.json")!));
     const profileSettingsSection = exportedManifest.sections.find((section: any) => section.id === "profile.settings");
-    expect(profileSettingsSection.schemaVersion).toBe(22);
+    expect(profileSettingsSection.schemaVersion).toBe(23);
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_show_comments).toBe("auto");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_autoplay_on_load).toBe("1");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.keep_watched_in_feed).toBe("1");
@@ -632,6 +633,7 @@ describe("portable backup classification and restore", () => {
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.scheduled_progress_placement).toBe("both");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.watch_comments_limit).toBe("500");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.channel_open_sync).toBe("recent");
+    expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.audio_track).toBe("original");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.ui_font).toBe("Noto Sans JP");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.surface_material).toBe("nacre");
     expect(JSON.parse(decoder.decode(exportedEntries.get(profileSettingsSection.path)!)).settings.surface_tint).toBe("#3ea6ff");
@@ -682,6 +684,7 @@ describe("portable backup classification and restore", () => {
     setUserSetting(1, "channel_posts_tab", "0");
     setUserSetting(1, "watch_show_comments", "disabled");
     setUserSetting(1, "channel_open_sync", "off");
+    setUserSetting(1, "audio_track", "dubbed");
     setUserSetting(1, "ui_font", "");
     setUserSetting(1, "surface_material", "default");
     setUserSetting(1, "surface_tint", "");
@@ -744,6 +747,7 @@ describe("portable backup classification and restore", () => {
     expect(getUserSetting(1, "channel_posts_tab")).toBe("1");
     expect(getUserSetting(1, "watch_show_comments")).toBe("auto");
     expect(getUserSetting(1, "channel_open_sync")).toBe("recent");
+    expect(getUserSetting(1, "audio_track")).toBe("original");
     expect(getUserSetting(1, "ui_font")).toBe("Noto Sans JP");
     expect(getUserSetting(1, "surface_material")).toBe("nacre");
     expect(getUserSetting(1, "surface_tint")).toBe("#3ea6ff");

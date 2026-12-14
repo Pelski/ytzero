@@ -5,7 +5,7 @@ import { preferDubbedAudio } from "./audioLanguage";
  * format. Keeping the height cap on every branch prevents a fallback from
  * silently exceeding the quality selected by the user.
  */
-export function downloadFormat(quality: string, compatible = false, language?: string): string {
+export function downloadFormat(quality: string, compatible = false, language: string | null = null): string {
   const parsedHeight = quality === "best" ? null : Number(quality);
   const height = parsedHeight != null && Number.isFinite(parsedHeight) && parsedHeight > 0
     ? Math.floor(parsedHeight)
@@ -16,13 +16,13 @@ export function downloadFormat(quality: string, compatible = false, language?: s
     const video = `bestvideo[vcodec^=avc1]${compatibilityCap}`;
     const audio = "bestaudio[acodec^=mp4a]";
     const fallback = `best[ext=mp4][vcodec^=avc1][acodec^=mp4a]${compatibilityCap}`;
-    return language ? preferDubbedAudio(video, audio, language, fallback) : `${video}+${audio}/${fallback}`;
+    return preferDubbedAudio(video, audio, language, fallback);
   }
   const cap = height ? `[height<=${height}]` : "";
   const video = `bestvideo${cap}`;
   const audio = "bestaudio";
   const fallback = `bestvideo*${cap}/best${cap}`;
-  return language ? preferDubbedAudio(video, audio, language, fallback) : `${video}+${audio}/${fallback}`;
+  return preferDubbedAudio(video, audio, language, fallback);
 }
 
 /**

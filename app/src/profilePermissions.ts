@@ -41,7 +41,7 @@ export const SETTING_PERMISSION_AREAS: Readonly<Record<string, ProfilePermission
   shorts_tab: "navigation", show_top_channels: "navigation", sidebar_nav: "navigation",
   // This only controls visibility of the profile's own monitoring shortcut.
   child_watching_monitor_enabled: "navigation",
-  player_hl: "playback", player_cc: "playback", player_cc_lang: "playback",
+  player_hl: "playback", player_cc: "playback", player_cc_lang: "playback", audio_track: "playback",
   player_sub_size: "playback", player_sub_color: "playback", player_sub_bg: "playback",
   player_quality: "playback", player_speed: "playback", player_speed_options: "playback", watch_autoplay_on_load: "playback", keyboard_seek_seconds: "playback",
   keyboard_shortcuts: "playback", enhance_enabled: "playback",

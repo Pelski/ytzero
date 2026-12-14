@@ -7,6 +7,7 @@ import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppV
 import { parseCustomPlaybackSpeeds } from "../../../shared/playbackSpeeds";
 import { DEFAULT_WATCH_COMMENTS_LIMIT, normalizeWatchCommentsLimit, normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
 import { normalizeChannelOpenSyncMode, type ChannelOpenSyncMode } from "../../../shared/channelSyncModes";
+import { normalizeAudioTrackPreference, type AudioTrackPreference } from "../../../shared/audioTrackPreference";
 import { normalizeScheduledProgressPlacement, type ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 import AuthSettings from "../components/AuthSettings";
 import { NAV_ITEMS, normalizeNav, parseNavConfig, type NavConfigEntry } from "../nav";
@@ -223,6 +224,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [subColor, setSubColor] = useState("#ffffff");
   const [subBg, setSubBg] = useState(75);
   const [playerQuality, setPlayerQuality] = useState("auto");
+  const [audioTrack, setAudioTrack] = useState<AudioTrackPreference>("dubbed");
   const [playerSpeed, setPlayerSpeed] = useState("1");
   const [playerSpeedOptions, setPlayerSpeedOptions] = useState<string[]>([]);
   const [watchAutoplayOnLoad, setWatchAutoplayOnLoad] = useState(false);
@@ -524,6 +526,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setSubColor(r.settings.player_sub_color || "#ffffff");
       setSubBg(Number.isFinite(Number(r.settings.player_sub_bg)) ? Number(r.settings.player_sub_bg) : 75);
       setPlayerQuality(r.settings.player_quality);
+      setAudioTrack(normalizeAudioTrackPreference(r.settings.audio_track));
       setPlayerSpeed(r.settings.player_speed ?? "1");
       setWatchAutoplayOnLoad(r.settings.watch_autoplay_on_load === "1");
       setPlayerSpeedOptions(parseCustomPlaybackSpeeds(r.settings.player_speed_options));
@@ -1466,6 +1469,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     persistNavConfig,
     playerCc,
     playerHl,
+    audioTrack,
     playerQuality,
     playerSpeed,
     playerSpeedOptions,
@@ -1523,6 +1527,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     setNewPinConfirm,
     setPlayerCc,
     setPlayerHl,
+    setAudioTrack,
     setPlayerQuality,
     setPlayerSpeed,
     setPlayerSpeedOptions,

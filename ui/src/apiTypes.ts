@@ -4,6 +4,7 @@ import type { EmojiSkinTone } from "./emojiSkinTone";
 import type { PlaybackQueueContext } from "./playbackQueue";
 import type { WatchCommentsSetting } from "../../shared/watchComments";
 import type { ChannelOpenSyncMode } from "../../shared/channelSyncModes";
+import type { AudioTrackPreference } from "../../shared/audioTrackPreference";
 export { DEFAULT_PLAYBACK_SPEEDS as PLAYBACK_SPEEDS } from "../../shared/playbackSpeeds";
 export interface Tag {
   id: number;
@@ -278,6 +279,7 @@ export interface AppSettings {
   player_sub_color: string;
   player_sub_bg: string;
   player_quality: string;
+  audio_track: AudioTrackPreference;
   player_speed: string;
   watch_autoplay_on_load: string;
   player_speed_options: string;

@@ -63,10 +63,11 @@ export function createAudioSourceResolver(dependencies: AudioSourceResolverDepen
       });
     };
     const language = preferredAudioLanguage(userId);
+    const dub = language ? `bestaudio[acodec^=mp4a][language^=${language}]/bestaudio[ext=m4a][language^=${language}]/` : "";
     const args = [
       `https://www.youtube.com/watch?v=${videoId}`,
       "--ignore-config", "--no-playlist", "--no-warnings",
-      "-f", `bestaudio[acodec^=mp4a][language^=${language}]/bestaudio[ext=m4a][language^=${language}]/bestaudio[acodec^=mp4a]/bestaudio[ext=m4a]/140`,
+      "-f", `${dub}bestaudio[acodec^=mp4a]/bestaudio[ext=m4a]/140`,
       "--print", "urls",
       "--print", "%(ext)s",
       "--print", "%(http_headers)j",

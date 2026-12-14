@@ -232,6 +232,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Keeping the legacy 0/1 values makes existing databases and backups retain
   // their exact behaviour without a data migration.
   show_shorts: "0",
+  // Which audio plays, streams and is downloaded when a video has dubbed tracks:
+  // the dub in the profile language, or the video's original audio.
+  audio_track: "dubbed",
   player_hl: "profile",
   player_cc: "0",
   player_cc_lang: "profile",
