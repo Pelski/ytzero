@@ -2,6 +2,7 @@ import { localeFormats } from "../localeFormats";
 import { surfaceHu } from "./features/surface/hu";
 import { playerMenuHu } from "./features/playerMenu/hu";
 import { youtubeTrafficHu } from "./features/youtubeTraffic/hu";
+import { audioTrackHu } from "./features/audioTrack/hu";
 import { publicSharingHu } from "./features/publicSharing/hu";
 import { invidiousHu } from "./features/invidious/hu";
 import { localChannelsHu } from "./features/localChannels/hu";
@@ -24,6 +25,7 @@ export const hu: Locale = {
     ...surfaceHu,
     ...playerMenuHu,
     ...youtubeTrafficHu,
+    ...audioTrackHu,
     ...publicSharingHu,
     ...invidiousHu,
     ...localChannelsHu,

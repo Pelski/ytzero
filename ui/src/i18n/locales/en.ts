@@ -2,6 +2,7 @@ import { localeFormats } from "../localeFormats";
 import { surfaceEn } from "./features/surface/en";
 import { playerMenuEn } from "./features/playerMenu/en";
 import { youtubeTrafficEn } from "./features/youtubeTraffic/en";
+import { audioTrackEn } from "./features/audioTrack/en";
 import { publicSharingEn } from "./features/publicSharing/en";
 import { invidiousEn } from "./features/invidious/en";
 import { localChannelsEn } from "./features/localChannels/en";
@@ -23,6 +24,7 @@ export const en = {
     ...surfaceEn,
     ...playerMenuEn,
     ...youtubeTrafficEn,
+    ...audioTrackEn,
     ...publicSharingEn,
     ...invidiousEn,
     ...localChannelsEn,

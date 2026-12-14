@@ -3,6 +3,7 @@ import { localeFormats } from "../localeFormats";
 import { surfacePl } from "./features/surface/pl";
 import { playerMenuPl } from "./features/playerMenu/pl";
 import { youtubeTrafficPl } from "./features/youtubeTraffic/pl";
+import { audioTrackPl } from "./features/audioTrack/pl";
 import { publicSharingPl } from "./features/publicSharing/pl";
 import { invidiousPl } from "./features/invidious/pl";
 import { localChannelsPl } from "./features/localChannels/pl";
@@ -23,6 +24,7 @@ export const pl: Locale = {
     ...surfacePl,
     ...playerMenuPl,
     ...youtubeTrafficPl,
+    ...audioTrackPl,
     ...publicSharingPl,
     ...invidiousPl,
     ...localChannelsPl,
