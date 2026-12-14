@@ -146,8 +146,25 @@ jobs:
             type=raw,value=${{ steps.build-version.outputs.release_year }},enable=${{ steps.build-version.outputs.is_release == 'true' }}
             type=raw,value=latest,enable=${{ steps.build-version.outputs.is_release == 'true' }}
 
+      # Pushes that land seconds apart start their builds together; whichever
+      # finishes last would own `edge`. Only the commit still at the tip of main
+      # publishes it, so an older build can never replace a newer image.
+      - name: Skip a superseded main build
+        id: current
+        if: steps.build-version.outputs.is_edge == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --quiet origin main
+          tip="$(git rev-parse FETCH_HEAD)"
+          if [[ "${tip}" != "${{ steps.build-version.outputs.commit }}" ]]; then
+            echo "main moved on to ${tip}; its own build publishes edge." >&2
+            echo "superseded=true" >> "${GITHUB_OUTPUT}"
+          fi
+
       - name: Build and push image
         uses: docker/build-push-action@v6
+        if: steps.current.outputs.superseded != 'true'
         with:
           context: .
           file: ./Dockerfile
@@ -168,6 +185,6 @@ jobs:
           docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:latest"
 
       - name: Verify the published edge image tag
-        if: steps.build-version.outputs.is_edge == 'true'
+        if: steps.build-version.outputs.is_edge == 'true' && steps.current.outputs.superseded != 'true'
         run: |
           docker buildx imagetools inspect "${{ steps.registry.outputs.public_image }}:edge"
