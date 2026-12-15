@@ -29,6 +29,32 @@ describe("PostgreSQL query compatibility", () => {
     await database.close();
   });
 
+  test("runs work scheduled inside a committed transaction outside it", async () => {
+    const database = new AsyncDatabaseClient("sqlite", ":memory:");
+    await database.exec("CREATE TABLE values_table (id INTEGER PRIMARY KEY, value TEXT)");
+    const insert = database.prepare("INSERT INTO values_table(value) VALUES (?)");
+    let later!: () => Promise<unknown>;
+    const scheduled = new Promise<unknown>((resolve, reject) => {
+      later = () => insert.run("timer").then(resolve, reject);
+    });
+    // A timer created inside the callback inherits the transaction's async context.
+    await database.transaction(async () => {
+      await insert.run("inside");
+      setTimeout(() => void later(), 0);
+    })();
+    await scheduled;
+    // A transaction opened from that stale context begins a new transaction.
+    let nested!: Promise<unknown>;
+    await database.transaction(async () => {
+      nested = new Promise((resolve, reject) => setTimeout(() => {
+        database.transaction(async () => insert.run("nested"))().then(resolve, reject);
+      }, 0));
+    })();
+    await nested;
+    expect(await database.query("SELECT value FROM values_table ORDER BY id").all()).toEqual([{ value: "inside" }, { value: "timer" }, { value: "nested" }]);
+    await database.close();
+  });
+
   test("normalizes known PostgreSQL bigint result columns without changing text identifiers", () => {
     const query = postgresQuery("SELECT id, video_id FROM videos WHERE user_id = ?");
     expect(query).toContain("user_id = $1");

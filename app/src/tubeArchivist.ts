@@ -289,7 +289,10 @@ function scheduleWatchedFlush(delay = 60_000): void {
   if (watchedTimer) clearTimeout(watchedTimer);
   watchedTimer = null;
   if (!backgroundTasksEnabled() || !pluginEnabled(PLUGIN_ID) || !tubeArchivistConfigured()) return;
-  watchedTimer = setTimeout(() => void flushTubeArchivistWatched(), delay);
+  watchedTimer = setTimeout(() => void flushTubeArchivistWatched().catch((error) => {
+    log.warn("tubearchivist.watched_flush_failed", { error: error instanceof Error ? error.message : String(error) });
+    scheduleWatchedFlush();
+  }), delay);
 }
 
 export function stopTubeArchivistSync(): void {

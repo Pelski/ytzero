@@ -13,7 +13,7 @@ import { createAppIconPng, createAppIconSvg } from "./app-icon";
 import { createAppManifest } from "./app-manifest";
 import { collectDiagnosticSnapshot } from "./diagnostics";
 import { migrateLegacyProfileAvatars } from "./profileAvatars";
-import { flushTubeArchivistWatched, scheduleTubeArchivistSync } from "./tubeArchivist";
+import { scheduleTubeArchivistSync } from "./tubeArchivist";
 import { environmentAuthMethod, environmentAuthPasswordConfigured } from "./authEnvironment";
 import { startAppEventRelay } from "./appEvents";
 import { deploymentMode } from "./deploymentMode";
@@ -118,8 +118,8 @@ if (mode.backgroundTasks) {
   // is paced by the adaptive budget, leaving headroom for interactive use.
   runAsBackgroundYouTubeTraffic(startScheduler);
   await runAsBackgroundYouTubeTraffic(startDownloader);
+  // Also schedules an immediate drain of the TubeArchivist watched outbox.
   scheduleTubeArchivistSync(true);
-  void flushTubeArchivistWatched();
 } else {
   log.info("scheduler.disabled", { variable: "YTZERO_BACKGROUND_TASKS", database: databaseConfig.engine });
 }

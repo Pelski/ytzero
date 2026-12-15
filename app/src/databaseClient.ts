@@ -93,7 +93,13 @@ function normalizeIntegerColumns<T>(rows: T, columns: readonly any[] | undefined
 export class AsyncDatabaseClient {
   readonly engine: DatabaseEngine;
   readonly #root: SQL;
-  readonly #transaction = new AsyncLocalStorage<SQL>();
+  // AsyncLocalStorage context outlives the transaction: timers, intervals and
+  // promises created inside a transaction callback (and anything they start
+  // later) still see its store after COMMIT. Bun rejects every query on an
+  // ended transaction with ERR_SQLITE_INVALID_TRANSACTION_STATE, so the store
+  // records whether the transaction is still open and ended ones fall back to
+  // the root connection.
+  readonly #transaction = new AsyncLocalStorage<{ sql: SQL; open: boolean }>();
 
   constructor(engine: DatabaseEngine, url: string) {
     this.engine = engine;
@@ -102,8 +108,13 @@ export class AsyncDatabaseClient {
       : new SQL(url, { max: 10, bigint: false });
   }
 
+  #openTransaction(): SQL | null {
+    const store = this.#transaction.getStore();
+    return store?.open ? store.sql : null;
+  }
+
   #sql(): SQL {
-    return this.#transaction.getStore() ?? this.#root;
+    return this.#openTransaction() ?? this.#root;
   }
 
   #query(source: string, params: unknown[] = []) {
@@ -146,8 +157,15 @@ export class AsyncDatabaseClient {
 
   transaction<Args extends unknown[], Result>(callback: (...args: Args) => Result | Promise<Result>): (...args: Args) => Promise<Result> {
     return async (...args: Args) => {
-      if (this.#transaction.getStore()) return await callback(...args);
-      return this.#root.begin((tx) => this.#transaction.run(tx, () => callback(...args))) as Promise<Result>;
+      if (this.#openTransaction()) return await callback(...args);
+      return this.#root.begin(async (tx) => {
+        const store = { sql: tx, open: true };
+        try {
+          return await this.#transaction.run(store, () => callback(...args));
+        } finally {
+          store.open = false;
+        }
+      }) as Promise<Result>;
     };
   }
 
