@@ -359,6 +359,13 @@ export interface ZipEntry {
   bytes: Uint8Array;
 }
 
+/** Inflated-size bounds: far above real Takeout exports, far below a ZIP bomb. */
+export const ZIP_LIMITS = {
+  entries: 20_000,
+  entryBytes: 512 * 1024 * 1024,
+  totalBytes: 1024 * 1024 * 1024,
+};
+
 export function isZip(bytes: Uint8Array): boolean {
   return bytes.length >= 2 && bytes[0] === 0x50 && bytes[1] === 0x4b; // "PK"
 }
@@ -372,11 +379,14 @@ export function unzipEntries(buffer: Uint8Array, wanted: (name: string) => boole
   const entryCount = view.getUint16(eocd + 10, true);
   let ptr = view.getUint32(eocd + 16, true); // central directory offset
   const entries: ZipEntry[] = [];
+  if (entryCount > ZIP_LIMITS.entries) throw new Error("ZIP archive has too many entries");
+  let totalBytes = 0;
 
   for (let i = 0; i < entryCount; i++) {
     if (view.getUint32(ptr, true) !== 0x02014b50) break; // central dir header
     const method = view.getUint16(ptr + 10, true);
     const compressedSize = view.getUint32(ptr + 20, true);
+    const uncompressedSize = view.getUint32(ptr + 24, true);
     const nameLen = view.getUint16(ptr + 28, true);
     const extraLen = view.getUint16(ptr + 30, true);
     const commentLen = view.getUint16(ptr + 32, true);
@@ -386,7 +396,11 @@ export function unzipEntries(buffer: Uint8Array, wanted: (name: string) => boole
 
     if (!name.endsWith("/") && wanted(name)) {
       if (compressedSize === 0xffffffff || localOffset === 0xffffffff) throw new Error("ZIP64 archives are not supported");
-      entries.push({ name, bytes: readLocalEntry(buffer, view, localOffset, method, compressedSize) });
+      if (uncompressedSize > ZIP_LIMITS.entryBytes || totalBytes + uncompressedSize > ZIP_LIMITS.totalBytes) throw new Error("ZIP archive is too large when extracted");
+      // The declared size is attacker-controlled; the inflate itself is capped by what is left of the budget.
+      const bytes = readLocalEntry(buffer, view, localOffset, method, compressedSize, Math.min(ZIP_LIMITS.entryBytes, ZIP_LIMITS.totalBytes - totalBytes));
+      totalBytes += bytes.byteLength;
+      entries.push({ name, bytes });
     }
   }
   return entries;
@@ -401,13 +415,23 @@ function findEndOfCentralDirectory(view: DataView): number {
   return -1;
 }
 
-function readLocalEntry(buffer: Uint8Array, view: DataView, offset: number, method: number, compressedSize: number): Uint8Array {
+function readLocalEntry(buffer: Uint8Array, view: DataView, offset: number, method: number, compressedSize: number, maxBytes: number): Uint8Array {
   if (view.getUint32(offset, true) !== 0x04034b50) throw new Error("corrupt ZIP: bad local header");
   const nameLen = view.getUint16(offset + 26, true);
   const extraLen = view.getUint16(offset + 28, true);
   const dataStart = offset + 30 + nameLen + extraLen;
   const data = buffer.subarray(dataStart, dataStart + compressedSize);
-  if (method === 0) return data;
-  if (method === 8) return inflateRawSync(data);
+  if (method === 0) {
+    if (data.byteLength > maxBytes) throw new Error("ZIP archive is too large when extracted");
+    return data;
+  }
+  if (method === 8) {
+    try {
+      return inflateRawSync(data, { maxOutputLength: maxBytes });
+    } catch (error) {
+      if ((error as { code?: string }).code === "ERR_BUFFER_TOO_LARGE") throw new Error("ZIP archive is too large when extracted");
+      throw error;
+    }
+  }
   throw new Error(`unsupported ZIP compression method ${method}`);
 }

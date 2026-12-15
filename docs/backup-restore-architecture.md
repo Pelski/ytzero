@@ -39,7 +39,11 @@ linked from **Settings → Dangerous**. It contains two top-level operations:
 Child profiles cannot access either operation. In v1, portable export and
 restore are admin-only because they can expose or modify other profiles' data
 and instance-wide configuration. A current-profile-only export can be added
-later without changing the archive format.
+later without changing the archive format. Owner-only state stays owner-only
+during a restore: unless the primary profile runs it, the
+`instance.access-control` and `profile.access-control` sections and any source
+profile that resolves to the primary profile are skipped with a warning. A
+restore never marks the primary profile as a child profile.
 
 ## Export presets and categories
 

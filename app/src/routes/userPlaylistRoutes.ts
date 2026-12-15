@@ -252,6 +252,8 @@ export function registerUserPlaylistRoutes(
   });
 
   api.get("/playlists/:id/videos", async (c) => {
+    // This route fetches and imports an arbitrary YouTube playlist.
+    if (childLocalOnly(currentUserId(c))) return c.json({ error: "restricted" }, 403);
     try {
       const id = c.req.param("id");
       const videos = await fetchPlaylistVideos(id, currentUserId(c));

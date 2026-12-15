@@ -203,9 +203,13 @@ api.post("/videos/:id/tags", async (c) => {
 
 api.delete("/videos/:id/tags/:tagId", async (c) => {
   const uid = currentUserId(c);
+  const tagId = c.req.param("tagId");
+  if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tagId, uid)) {
+    return c.json({ error: "tag not found" }, 404);
+  }
   await database.prepare("DELETE FROM video_tags WHERE video_id = ? AND tag_id = ?").run(
     c.req.param("id"),
-    c.req.param("tagId")
+    tagId
   );
   refreshDiscoveryInBackground(uid);
   return c.json({ ok: true });

@@ -29,6 +29,7 @@ import {
   environmentAuthPasswordConfigured,
   verifyEnvironmentAuthPassword,
 } from "./authEnvironment";
+import { requestFromTrustedProxy } from "./clientAddress";
 import { externalRoleMappingConfig, matchedExternalRoleUuid, normalizeExternalGroups } from "./externalRoleMappings";
 
 export type AuthMethod = "none" | "shared" | "per_profile" | "oidc" | "proxy_header";
@@ -65,11 +66,22 @@ async function verifySharedPassword(password: string): Promise<boolean> {
     : verifyPassword(password, getSetting("auth_shared_password_hash") || "");
 }
 
+// Verifying against a throwaway hash keeps a sign-in attempt for an unknown
+// username as slow as one for a real account, so response time does not reveal
+// which usernames exist.
+let decoyPasswordHash: Promise<string> | undefined;
+async function verifyDecoyPassword(password: string): Promise<false> {
+  decoyPasswordHash ??= hashPassword(crypto.randomUUID());
+  await verifyPassword(password, await decoyPasswordHash);
+  return false;
+}
+
 export const sharedAuth = {
   environmentControlled: () => Boolean(environmentAuthMethod()),
   hashPassword,
   passwordConfigured: sharedPasswordConfigured,
   username: sharedAuthUsername,
+  verifyDecoy: verifyDecoyPassword,
   verifyHash: verifyPassword,
   verifyPassword: verifySharedPassword,
 };
@@ -146,6 +158,20 @@ export async function destroySession(token: string | undefined) {
 
 export async function cleanupSessions() {
   await database.prepare("DELETE FROM auth_sessions WHERE expires_at <= datetime('now')").run();
+}
+
+// A changed login method or credential must not leave earlier sign-ins usable.
+// Pending login and device-pairing flows were started under the old rules too.
+export async function revokeAllSessions(keepToken?: string): Promise<void> {
+  if (keepToken) await database.prepare("DELETE FROM auth_sessions WHERE token != ?").run(keepToken);
+  else await database.prepare("DELETE FROM auth_sessions").run();
+  await database.prepare("DELETE FROM auth_flows").run();
+}
+
+/** Sign one profile out everywhere (browser and paired devices), optionally sparing the caller's own session. */
+export async function revokeProfileSessions(userId: number, keepToken?: string): Promise<void> {
+  if (keepToken) await database.prepare("DELETE FROM auth_sessions WHERE user_id = ? AND token != ?").run(userId, keepToken);
+  else await database.prepare("DELETE FROM auth_sessions WHERE user_id = ?").run(userId);
 }
 
 export function authSessionCookie(token: string) {
@@ -381,6 +407,8 @@ export async function testOidc(): Promise<{ ok: boolean; authorization_endpoint?
 }
 
 export async function oidcAuthUrl(c: any): Promise<{ url: string; flowId: string }> {
+  // A saved but inactive OIDC configuration must not be a second way in.
+  if (authMethod() !== "oidc") throw new Error("OIDC login is not active");
   const config = await getOidcConfig();
   const scope = getSetting("auth_oidc_scopes") || "openid profile email";
   const codeVerifier = oidc.randomPKCECodeVerifier();
@@ -423,6 +451,7 @@ export async function oidcCallback(
   flowId: string | undefined,
   currentUrl: string
 ): Promise<{ user_id: number | null; mode: "mapped" | "gateway"; is_admin: boolean; permission_group_uuid: string | null }> {
+  if (authMethod() !== "oidc") throw new Error("OIDC login is not active");
   const flow = await takeFlow("oidc", flowId);
   if (!flow) throw new Error("login flow expired");
   const { codeVerifier, state } = JSON.parse(flow.value) as { codeVerifier: string; state: string };
@@ -505,22 +534,27 @@ export async function releaseOidcIdentityBindings(): Promise<void> {
 
 // ---------- proxy header ----------
 
+// These headers are only meaningful when a trusted reverse proxy set them: a
+// client that reaches the app directly could send any value. The trusted peers
+// are the same list used for forwarded client addresses (YTZERO_TRUSTED_PROXIES).
+function proxySuppliedHeader(c: any, setting: string, fallback: string): string | null {
+  if (!requestFromTrustedProxy(c)) return null;
+  return c.req.header((getSetting(setting) || fallback).toLowerCase()) ?? null;
+}
+
 export async function resolveProxyUser(c: any): Promise<number | null> {
-  const headerName = (getSetting("auth_proxy_header") || "Remote-User").toLowerCase();
-  const value = c.req.header(headerName);
+  const value = proxyHeaderValue(c);
   if (!value) return null;
   const row = await database.prepare("SELECT id FROM users WHERE proxy_match = ?").get<{ id: number }>(value);
   return row?.id ?? null;
 }
 
 export function proxyHeaderValue(c: any): string | null {
-  const headerName = (getSetting("auth_proxy_header") || "Remote-User").toLowerCase();
-  return c.req.header(headerName) ?? null;
+  return proxySuppliedHeader(c, "auth_proxy_header", "Remote-User");
 }
 
 export function proxyGroupsHeaderValue(c: any): string | null {
-  const headerName = (getSetting("auth_proxy_groups_header") || "Remote-Groups").toLowerCase();
-  return c.req.header(headerName) ?? null;
+  return proxySuppliedHeader(c, "auth_proxy_groups_header", "Remote-Groups");
 }
 
 export function resolveProxyPermissionGroupUuid(c: any): string | null {

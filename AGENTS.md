@@ -35,3 +35,10 @@
 ## Verification commands
 
 - Never run `bun run check:precommit`, `bun run check:validate`, or an equivalent command that executes the entire precommit validation chain. These commands are reserved for the repository owner. Run only the specific tests, typechecks, builds, or validation scripts needed for the current change.
+
+## Releases
+
+- A release is created ONLY as a draft (`gh release create <YYYY.MM.N> --draft --target main --title "<YYYY.MM.N> - <Title>" --notes-file …`). Never publish it yourself: no `gh release edit --draft=false`, no `gh release create` without `--draft`.
+- Releases are immutable once published: a published release cannot be turned back into a draft or edited, and its tag cannot be reused.
+- After creating the draft, push the tag (`git tag <YYYY.MM.N> <sha>` and `git push github <YYYY.MM.N>`). The `Publish Container Image` workflow uploads the native archive and publishes the draft itself; it fails if the release is already published.
+- Show the user the release text for approval before creating the draft, and use exactly the approved text.

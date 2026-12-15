@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { publishAppEvent, publishAppEventForUser } from "../appEvents";
 import { database } from "../database";
 import { getSetting, getUserSetting } from "../db";
-import { type ChannelAbout, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelSubscriberCountFromWatch, fetchChannelVideosDurations, resolveChannelId } from "../youtube";
+import { type ChannelAbout, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelSubscriberCountFromWatch, fetchChannelVideosDurations, resolveChannelId, ChannelInputError } from "../youtube";
 import { preserveChannelMedia, preservePlaylistMedia } from "../channelMedia";
 import { channelRefreshDiagnostics, refreshChannel, refreshLiveStatus, syncChannelMissingMetadata, syncChannelPlaylists } from "../refresher";
 import { log } from "../logger";
@@ -129,7 +129,14 @@ api.post("/channels", async (c) => {
   const uid = currentUserId(c);
   const { url, custom_name } = await c.req.json<Record<string, any>>();
   if (!url) return c.json({ error: "url required" }, 400);
-  const info = await resolveChannelId(url, uid);
+  if (typeof url !== "string") return c.json({ error: "url required" }, 400);
+  let info: Awaited<ReturnType<typeof resolveChannelId>>;
+  try {
+    info = await resolveChannelId(url, uid);
+  } catch (error) {
+    if (error instanceof ChannelInputError) return c.json({ error: error.message }, 400);
+    throw error;
+  }
   const inserted = await database.prepare(
     "INSERT OR IGNORE INTO channels (channel_id, title, url, thumbnail) VALUES (?, ?, ?, ?)"
   ).run(info.channelId, info.title, `https://www.youtube.com/channel/${info.channelId}`, info.thumbnail);
@@ -174,10 +181,18 @@ api.delete("/channels/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+// Channel rows are shared by every profile, so only an admin or a profile that
+// currently follows the channel may change their global columns.
+async function canEditSharedChannel(c: ApiContext, channelId: string): Promise<boolean> {
+  if (isAdmin(c)) return true;
+  return Boolean(await database.prepare("SELECT 1 FROM user_channels WHERE user_id = ? AND channel_id = ? AND followed = 1").get(currentUserId(c), channelId));
+}
+
 // Set or clear the channel's custom display name. Empty / null reverts to the
 // original YouTube title (kept untouched in `title`).
 api.put("/channels/:id/name", async (c) => {
   const channelId = c.req.param("id");
+  if (!await canEditSharedChannel(c, channelId)) return c.json({ error: "forbidden" }, 403);
   if (!await database.prepare("SELECT 1 FROM channels WHERE channel_id = ?").get(channelId)) {
     return c.json({ error: "not found" }, 404);
   }
@@ -191,6 +206,7 @@ api.put("/channels/:id/name", async (c) => {
 
 api.put("/channels/:id/status", async (c) => {
   const channelId = c.req.param("id");
+  if (!await canEditSharedChannel(c, channelId)) return c.json({ error: "forbidden" }, 403);
   const { status } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isChannelManualStatus(status)) return c.json({ error: "invalid channel status" }, 400);
   const result = await database.prepare("UPDATE channels SET manual_status=?, manual_status_updated_at=datetime('now') WHERE channel_id=?").run(status, channelId);
@@ -263,6 +279,9 @@ api.delete("/channels/:id/tags/:tagId", async (c) => {
   const uid = currentUserId(c);
   const channelId = c.req.param("id");
   const tagId = c.req.param("tagId");
+  if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tagId, uid)) {
+    return c.json({ error: "tag not found" }, 404);
+  }
   await database.prepare("DELETE FROM channel_tags WHERE channel_id = ? AND tag_id = ?").run(channelId, tagId);
   // Remove channel-propagated tags from videos (keep manually added ones)
   await database.prepare(
@@ -491,6 +510,7 @@ api.put("/channels/:id/follow", async (c) => {
         .then(() => refreshLiveStatus(channelId, { userId: uid }))
         .catch((error) => log.error("channel.initial_refresh_failed", { channelId, error: error instanceof Error ? error.message : String(error) }));
     } catch (error) {
+      if (error instanceof ChannelInputError) return c.json({ error: error.message }, 400);
       return c.json({ error: error instanceof Error ? error.message : String(error) }, 502);
     }
   }
@@ -578,6 +598,7 @@ api.put("/channels/:id/shorts-feed", async (c) => {
 // channel-level setting rather than a user_channels preference. Zero disables
 // the threshold.
 api.put("/channels/:id/download-min-duration", async (c) => {
+  if (!await canEditSharedChannel(c, c.req.param("id"))) return c.json({ error: "forbidden" }, 403);
   const { seconds } = await c.req.json<{ seconds: unknown }>();
   if (seconds !== null && (!Number.isInteger(seconds) || (seconds as number) < 0 || (seconds as number) > 24 * 60 * 60)) {
     return c.json({ error: "seconds must be null or an integer between 0 and 86400" }, 400);
@@ -676,6 +697,7 @@ api.get("/channels/:id/refresh-schedule", async (c) => {
 });
 
 api.put("/channels/:id/refresh-schedule", async (c) => {
+  if (!await canEditSharedChannel(c, c.req.param("id"))) return c.json({ error: "forbidden" }, 403);
   const body = await c.req.json<{ mode?: unknown; days?: unknown; times?: unknown; time?: unknown }>();
   if (body.mode !== "adaptive" && body.mode !== "manual") return c.json({ error: "mode must be adaptive or manual" }, 400);
   if (body.mode === "adaptive") {

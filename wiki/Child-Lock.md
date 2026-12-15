@@ -46,6 +46,8 @@ Without the child lock enabled these gates are open, and the child-profile setti
 
 Entering the child lock PIN incorrectly **3 times** locks the child profile: the child sees a lock screen and cannot watch. The lock clears after 30 minutes, or immediately when the primary profile unlocks it in **Settings → Profiles**.
 
+PIN guessing is limited separately: after **5** wrong PINs from one profile, that profile cannot try the child lock PIN again for 15 minutes, whether it is unlocking settings, leaving a child profile or approving a request. Other profiles are not affected.
+
 ### When the time runs out
 
 The child sees a full-screen lock with a friendly message and two options:

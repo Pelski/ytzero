@@ -17,18 +17,20 @@ export function registerChildRoutes(
     currentUserId: (context: ApiContext) => number;
     isAdmin: (context: ApiContext) => boolean;
     isChildLockEnabled: () => boolean;
-    isSixDigitPin: (pin: unknown) => pin is string;
-    verifyChildLockPin: (pin: string) => Promise<boolean>;
+    checkChildLockPin: (actorId: number, pin: unknown) => Promise<"ok" | "invalid" | "throttled">;
   },
 ): void {
-  const { currentUserId, isAdmin, isChildLockEnabled, isSixDigitPin, verifyChildLockPin } = access;
+  const { currentUserId, isAdmin, isChildLockEnabled, checkChildLockPin } = access;
 
   // Approvals are confirmed with the app-wide child lock PIN, so the child
   // can't approve their own request from an unattended parent screen. Wrong
-  // attempts count against the child profile's lockout.
-  async function confirmApproval(childId: number, pin: unknown): Promise<boolean> {
+  // attempts count against the child profile's lockout; a profile that keeps
+  // guessing is refused before the PIN is checked at all.
+  async function confirmApproval(actorId: number, childId: number, pin: unknown): Promise<boolean> {
     if (!isChildLockEnabled()) return true;
-    if (!isSixDigitPin(pin) || !(await verifyChildLockPin(pin))) {
+    const result = await checkChildLockPin(actorId, pin);
+    if (result === "throttled") return false;
+    if (result !== "ok") {
       await registerChildLockFailure(childId);
       publishAppEvent("child-status");
       publishAppEvent("child-watching");
@@ -136,7 +138,7 @@ api.post("/child/time-requests/:id/resolve", async (c) => {
   }
   if (action !== "approve" || !CHILD_GRANTS.includes(grant)) return c.json({ error: "invalid action" }, 400);
 
-  if (!await confirmApproval(request.user_id, pin)) {
+  if (!await confirmApproval(currentUserId(c), request.user_id, pin)) {
     return c.json({ error: "invalid PIN", pin_locked: isPinLocked(request.user_id) }, 401);
   }
   await applyGrant(request.user_id, grant as ChildGrant, request.video_id);
@@ -232,7 +234,7 @@ api.post("/child/download-requests/:id/resolve", async (c) => {
   if (!request) return c.json({ error: "not found" }, 404);
   const { action, pin } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({})) as { action?: unknown; pin?: unknown };
   if (action !== "approve" && action !== "deny") return c.json({ error: "invalid action" }, 400);
-  if (action === "approve" && !await confirmApproval(request.user_id, pin)) {
+  if (action === "approve" && !await confirmApproval(currentUserId(c), request.user_id, pin)) {
     return c.json({ error: "invalid PIN", pin_locked: isPinLocked(request.user_id) }, 401);
   }
   const result = await resolveChildDownloadRequest(requestId, action, currentUserId(c));

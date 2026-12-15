@@ -6,7 +6,7 @@ import { downloadCookieAttempts, downloadFormat, isAnonymousAddressRefusal, reco
 import { preferredAudioLanguage } from "./audioLanguage";
 import { log } from "./logger";
 import { beginMutation, maintenanceActive } from "./maintenance";
-import { publishAppEvent, subscribeToAppEvents } from "./appEvents";
+import { publishAppEvent, publishAppEventForUser, subscribeToAppEvents } from "./appEvents";
 import { notifyDownloadFailed } from "./notifications";
 import { createDownloadStreaming } from "./downloadStreaming";
 import { createDownloadVideoProgressiveStreaming } from "./downloadVideoProgressiveStreaming";
@@ -76,7 +76,15 @@ let active: ActiveDownload | null = null;
 let lastProgressEventAt = 0;
 let downloaderStarted = false;
 let downloaderKickTimer: ReturnType<typeof setTimeout> | null = null;
-const notifyDownloadChanged = (videoId: string) => publishAppEvent("downloads", { videoId });
+// Download events are a refresh signal: the broadcast carries no payload, and
+// the video id goes only to the profiles that own or requested the download.
+const notifyDownloadChanged = (videoId: string) => {
+  publishAppEvent("downloads");
+  void (async () => {
+    const owners = await database.prepare("SELECT user_id FROM download_owners WHERE video_id=? UNION SELECT requested_by_user_id AS user_id FROM downloads WHERE video_id=? AND requested_by_user_id IS NOT NULL").all<{ user_id: number }>(videoId, videoId);
+    for (const owner of owners) publishAppEventForUser("downloads", Number(owner.user_id), { videoId });
+  })().catch(() => {});
+};
 const notifyDownloadFailure = async (videoId: string, error: string) => {
   try {
     await notifyDownloadFailed(videoId, error);
@@ -131,11 +139,18 @@ async function outputBaseFor(videoId: string): Promise<string | null> {
   return row?.output_base ?? null;
 }
 
+/** True when `path` is the downloads directory or lies inside it. */
+function insideDownloads(path: string): boolean {
+  const root = resolve(DOWNLOADS_DIR);
+  const target = resolve(path);
+  return target === root || target.startsWith(root.endsWith("/") ? root : `${root}/`);
+}
+
 /** Every file produced for this base: the video itself plus sidecars (base.*). */
 function filesForBase(base: string): string[] {
   const dir = join(DOWNLOADS_DIR, dirname(base));
   const name = basename(base);
-  if (!existsSync(dir)) return [];
+  if (!insideDownloads(dir) || !existsSync(dir)) return [];
   return readdirSync(dir)
     .filter((f) => f === name || f.startsWith(`${name}.`))
     .map((f) => join(dir, f));
@@ -147,7 +162,7 @@ async function filesFor(videoId: string): Promise<string[]> {
   if (base && base !== videoId) for (const f of filesForBase(base)) files.add(f);
   for (const baseDir of new Set([dirname(videoId), ...(base ? [dirname(base)] : [])])) {
     const manifest = join(DOWNLOADS_DIR, baseDir, `${videoId}${DOWNLOAD_MANIFEST_SUFFIX}`);
-    if (existsSync(manifest)) files.add(manifest);
+    if (insideDownloads(dirname(manifest)) && existsSync(manifest)) files.add(manifest);
   }
   return [...files];
 }
@@ -214,6 +229,7 @@ export async function listSubtitleFiles(videoId: string): Promise<SubtitleFile[]
  */
 export async function fetchSubtitleSidecars(userId: number, videoId: string, langs: string, options: SubtitleFetchOptions): Promise<{ ok: boolean; rateLimited: boolean }> {
   const base = await outputBaseFor(videoId) ?? videoId;
+  if (!insideDownloads(dirname(join(DOWNLOADS_DIR, base)))) return { ok: false, rateLimited: false };
   mkdirSync(dirname(join(DOWNLOADS_DIR, base)), { recursive: true });
   const args = [
     `https://www.youtube.com/watch?v=${videoId}`,
@@ -340,7 +356,7 @@ export async function enqueuePlaylistDownloads(
     }
   }
   if (queued > 0) {
-    publishAppEvent("downloads", { playlistTitle, queued });
+    publishAppEvent("downloads");
     kickDownloader();
   }
   return { queued, skipped: videoIds.length - queued, total: videoIds.length };
@@ -437,13 +453,14 @@ export async function removeDownload(userId: number, videoId: string, options: {
     const remaining = await database.prepare("SELECT user_id FROM download_owners WHERE video_id=? ORDER BY created_at,user_id LIMIT 1").get<{ user_id: number }>(videoId);
     if (remaining) {
       await database.prepare("UPDATE downloads SET requested_by_user_id=? WHERE video_id=? AND requested_by_user_id=?").run(remaining.user_id, videoId, userId);
-      return { deleted: false, previousStatus: null as string | null, previousHeartbeatAt: null as number | null };
+      return { deleted: false, existed: true, previousStatus: null as string | null, previousHeartbeatAt: null as number | null };
     }
     const suffix = databaseConfig.engine === "postgres" ? " FOR UPDATE" : "";
     const before = await database.prepare(`SELECT status, worker_heartbeat_at_ms FROM downloads WHERE video_id=?${suffix}`).get<{ status: string; worker_heartbeat_at_ms: number | null }>(videoId);
     await database.prepare("UPDATE downloads SET status = 'deleted', path = NULL, size_bytes = NULL, error = NULL, priority = 0, progress_percent = NULL, progress_total_bytes = NULL, progress_speed = NULL, worker_id = NULL, worker_heartbeat_at_ms = NULL WHERE video_id = ?").run(videoId);
-    return { deleted: true, previousStatus: before?.status ?? null, previousHeartbeatAt: before?.worker_heartbeat_at_ms == null ? null : Number(before.worker_heartbeat_at_ms) };
+    return { deleted: true, existed: before != null, previousStatus: before?.status ?? null, previousHeartbeatAt: before?.worker_heartbeat_at_ms == null ? null : Number(before.worker_heartbeat_at_ms) };
   })();
+  if (!result.existed) return; // never a download: nothing of ours to unlink
   if (!result.deleted) {
     notifyDownloadChanged(videoId);
     return;
@@ -484,7 +501,7 @@ export async function cancelAllPendingDownloads(userId: number): Promise<number>
   `).all(userId) as { video_id: string }[];
   if (rows.length === 0) return 0;
   for (const { video_id } of rows) await removeDownload(userId, video_id);
-  publishAppEvent("downloads", { cancelled: rows.length });
+  publishAppEvent("downloads");
   log.info("downloads.queue_cancelled", { count: rows.length });
   return rows.length;
 }
@@ -608,7 +625,7 @@ export async function resetDownloadsState(userId: number) {
   for (const { video_id } of rows) await removeDownload(userId, video_id);
   await database.prepare("DELETE FROM download_rules WHERE user_id=?").run(userId);
   await database.prepare("DELETE FROM download_settings WHERE user_id=?").run(userId);
-  publishAppEvent("downloads", { reset: true, userId });
+  publishAppEvent("downloads");
 }
 
 // ---------- renaming to a new output template ----------
@@ -740,7 +757,7 @@ export async function forgetRemovedDownloads(userId: number, videoIds?: string[]
     return count;
   })();
   if (forgotten > 0) {
-    publishAppEvent("downloads", { forgotten, userId });
+    publishAppEvent("downloads");
     kickDownloader();
   }
   return forgotten;
@@ -779,7 +796,7 @@ async function autoEnqueue() {
   `).run();
   if (prunedMembersOnly.changes > 0) {
     log.info("downloads.members_only_pruned", { count: prunedMembersOnly.changes });
-    publishAppEvent("downloads", { pruned: prunedMembersOnly.changes });
+    publishAppEvent("downloads");
   }
 
   const users = await database.prepare("SELECT id FROM users").all() as { id: number }[];
@@ -886,7 +903,7 @@ async function tombstone(videoId: string) {
 
 async function cleanup(s: DlSettings) {
   const manifestRecovery = await recoverDownloadsFromDisk(DOWNLOADS_DIR, notifyDownloadChanged);
-  if (manifestRecovery.recovered > 0) publishAppEvent("downloads", { recovered: manifestRecovery.recovered });
+  if (manifestRecovery.recovered > 0) publishAppEvent("downloads");
   // 1–2. Retention and watched cleanup are profile policies. Remove only that
   // profile's ownership; removeDownload tombstones the physical file only when
   // no other profile still owns it.

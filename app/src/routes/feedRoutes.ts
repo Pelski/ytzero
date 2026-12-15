@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { getUserSetting } from "../db";
 import { childHidesLive } from "../childTime";
+import { profileVideoOwnershipExists } from "../feedQueryFragments";
 import { feedVisibilityWhere, feedSortSql, feedSourceExists, keepsWatchedInFeed, tagFilterSql, filterOnlySql, shortsUiVisibilitySql } from "../feedQuery";
 import { videoSelect, type VideoRow } from "../videoRoutesSupport";
 
@@ -57,6 +58,10 @@ api.get("/feed", async (c) => {
       params.push(channel);
     } else if (!allSources) {
       where.push(feedSourceExists(uid));
+    } else {
+      // "All sources" widens beyond followed feeds, never beyond videos this
+      // profile has a relation to (followed, watched, liked, tagged, ...).
+      where.push(profileVideoOwnershipExists(uid));
     }
     if (q) {
       where.push("(v.title LIKE ? OR v.description LIKE ?)");

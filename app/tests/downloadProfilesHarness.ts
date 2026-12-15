@@ -136,6 +136,8 @@ await cleanupDownloadsNow();
 const followedPlaylistUnprotected = db.prepare("SELECT status FROM downloads WHERE video_id='followed-playlist-kept'").get();
 
 db.prepare("INSERT INTO videos(video_id,channel_id,title,thumbnail) VALUES('playlist-rule-future','UC-dl-scope','Future repair guide','')").run();
+// Rules only collect videos their profile has a relation to; this one is in the profile's library.
+db.prepare("INSERT INTO user_videos(user_id,video_id) VALUES(1,'playlist-rule-future')").run();
 const rulePlaylistUuid = crypto.randomUUID();
 const rulePlaylist = db.prepare("INSERT INTO user_playlists(name,user_id,portable_uuid,offline_policy,download_quality) VALUES('Automatic repairs',1,?,'keep','720') RETURNING id").get(rulePlaylistUuid) as { id: number };
 db.prepare("INSERT INTO user_playlist_rules(playlist_id,pattern,match_type,field) VALUES(?,'repair','contains','title')").run(rulePlaylist.id);

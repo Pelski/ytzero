@@ -138,6 +138,10 @@ export async function setNotificationDelivery(
     // Targets are stored as typed so a profile can keep an unused draft, but the
     // total length is bounded: these values reach an outbound HTTP request.
     const targets = (input.targets ?? current.targets).slice(0, 4_000);
+    if (config.provider === "webhook" && input.targets !== undefined) {
+      const invalid = parseDeliveryTargets(targets).find((target) => !isHttpTarget(target));
+      if (invalid) throw new Error("webhook targets must be absolute HTTP or HTTPS URLs");
+    }
     await database.prepare(`
       INSERT INTO notification_delivery(user_id,provider,enabled,targets)
       VALUES(?,?,?,?)
@@ -147,13 +151,34 @@ export async function setNotificationDelivery(
   return notificationDeliverySnapshot(userId, canConfigureProvider);
 }
 
-async function postJson(url: string, body: unknown): Promise<void> {
+function isHttpTarget(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === "http:" || url.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * `profileTarget` marks a URL typed by a profile: it is never redirected and its
+ * response body never leaves the server, so it cannot be used to read back data.
+ */
+async function postJson(url: string, body: unknown, profileTarget = false): Promise<void> {
+  if (profileTarget && !isHttpTarget(url)) throw new Error("target must be an HTTP or HTTPS URL");
   const response = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
+    redirect: profileTarget ? "manual" : "follow",
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   });
+  if (profileTarget) {
+    await response.body?.cancel().catch(() => {});
+    if (response.status >= 300 && response.status < 400) throw new Error(`HTTP ${response.status} (redirects are not followed)`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return;
+  }
   if (!response.ok) {
     const detail = (await response.text().catch(() => "")).slice(0, 200);
     throw new Error(`HTTP ${response.status}${detail ? `: ${detail}` : ""}`);
@@ -175,7 +200,7 @@ async function sendWebhook(targets: string[], kind: string, message: DeliveryMes
   const failures: string[] = [];
   for (const target of targets) {
     try {
-      await postJson(target, { kind, title: message.title, body: message.body, url: message.url, tags: message.tags });
+      await postJson(target, { kind, title: message.title, body: message.body, url: message.url, tags: message.tags }, true);
     } catch (error) {
       failures.push(error instanceof Error ? error.message : String(error));
     }

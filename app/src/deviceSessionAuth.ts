@@ -13,8 +13,20 @@ type ApiEnvironment = {
 type ApiContext = Context<ApiEnvironment>;
 
 interface BearerAuthAccess {
+  canSwitchProfiles: () => boolean;
   profileFromCookie: (context: ApiContext) => Promise<number>;
   setDelegatedProfileAdmin: (context: ApiContext, userId: number) => Promise<void>;
+}
+
+/**
+ * A household-wide session carries no profile of its own and picks one from the
+ * profile cookie. That is only valid while the active method lets a session
+ * choose its profile: a session left over from shared login or an OIDC gateway
+ * must not become "any profile, including the owner" once logins are bound to
+ * one profile.
+ */
+export function sessionAcceptedByMethod(session: { scope: string; user_id: number | null }, canSwitchProfiles: boolean): boolean {
+  return canSwitchProfiles || session.scope !== "account" || session.user_id !== null;
 }
 
 export function bearerSessionToken(header: string | undefined): string | undefined {
@@ -52,13 +64,13 @@ export async function persistSessionProfile(
 export async function revalidateBearerRequest(
   context: ApiContext,
   expectedUserId: number,
-  profileFromCookie: (context: ApiContext) => Promise<number>,
+  access: Pick<BearerAuthAccess, "canSwitchProfiles" | "profileFromCookie">,
 ): Promise<boolean | undefined> {
   const bearer = bearerSessionToken(context.req.header("authorization"));
   if (!bearer) return undefined;
   const session = await validateSession(bearer, { renew: true });
-  if (!session) return false;
-  const userId = session.scope === "account" ? session.user_id ?? await profileFromCookie(context) : session.user_id ?? 0;
+  if (!session || !sessionAcceptedByMethod(session, access.canSwitchProfiles())) return false;
+  const userId = session.scope === "account" ? session.user_id ?? await access.profileFromCookie(context) : session.user_id ?? 0;
   return userId === expectedUserId;
 }
 
@@ -75,7 +87,7 @@ export async function authenticateBearerRequest(
   }
 
   const session = await validateSession(bearer, { renew: true });
-  if (!session) {
+  if (!session || !sessionAcceptedByMethod(session, access.canSwitchProfiles())) {
     context.set("userId", 0);
     return "invalid";
   }

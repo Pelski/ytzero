@@ -3,6 +3,7 @@ import { stat } from "node:fs/promises";
 import { extname } from "node:path";
 import { publishAppEventForUser } from "../appEvents";
 import { database } from "../database";
+import { childStatus } from "../childTime";
 import { createLocalChannel, LocalChannelError, localChannelFolder, localVideoPath, scanLocalChannel } from "../localChannels";
 
 type Environment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -43,6 +44,7 @@ export function registerLocalChannelRoutes(api: Api, access: { currentUserId: (c
   });
 
   api.on(["GET", "HEAD"], "/local-videos/:id/media", async (c) => {
+    if ((await childStatus(access.currentUserId(c))).locked) return c.json({ error: "playback restricted" }, 403);
     const id = c.req.param("id");
     const allowed = await database.prepare(`SELECT 1 FROM local_videos lv
       JOIN user_channels uc ON uc.channel_id=lv.channel_id

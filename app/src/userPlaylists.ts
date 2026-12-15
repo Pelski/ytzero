@@ -1,4 +1,5 @@
 import { database } from "./database";
+import { profileVideoOwnershipExists } from "./feedQueryFragments";
 import { syncUserPlaylistOfflinePolicy } from "./downloader";
 
 export interface UserPlaylistRule {
@@ -40,15 +41,23 @@ const insertPlaylistVideo = database.prepare(`
 export async function applyPlaylistRulesToVideo(videoId: string, syncOffline = true): Promise<number> {
   const video = await database.prepare("SELECT video_id, title, description FROM videos WHERE video_id = ?").get(videoId) as VideoForRules | null;
   if (!video) return 0;
-  const rules = await database.prepare("SELECT * FROM user_playlist_rules").all() as UserPlaylistRule[];
+  const rules = await database.prepare("SELECT rule.*, playlist.user_id FROM user_playlist_rules rule JOIN user_playlists playlist ON playlist.id=rule.playlist_id").all() as UserPlaylistRule[];
   let count = 0;
   const touchedPlaylists = new Set<number>();
-  for (const rule of rules) {
-    if (ruleMatches(rule, video.title, video.description)) {
-      await insertPlaylistVideo.run(rule.playlist_id, video.video_id, rule.playlist_id);
-      touchedPlaylists.add(rule.playlist_id);
-      count++;
+  // Same boundary as the bulk paths below: a rule only collects videos its own
+  // profile has a relation to, never another profile's imports.
+  const related = new Map<number, boolean>();
+  const relatedTo = async (userId: number) => {
+    if (!related.has(userId)) {
+      related.set(userId, Boolean(await database.prepare(`SELECT 1 FROM videos v WHERE v.video_id = ? AND ${profileVideoOwnershipExists(userId)}`).get(video.video_id)));
     }
+    return related.get(userId)!;
+  };
+  for (const rule of rules) {
+    if (rule.user_id == null || !ruleMatches(rule, video.title, video.description) || !await relatedTo(rule.user_id)) continue;
+    await insertPlaylistVideo.run(rule.playlist_id, video.video_id, rule.playlist_id);
+    touchedPlaylists.add(rule.playlist_id);
+    count++;
   }
   for (const playlistId of syncOffline ? touchedPlaylists : []) {
     const playlist = await database.prepare("SELECT user_id FROM user_playlists WHERE id=?").get(playlistId) as { user_id: number } | null;
@@ -63,10 +72,17 @@ export async function applyPlaylistRulesToVideos(videoIds: string[]): Promise<vo
   for (const playlist of playlists) await syncUserPlaylistOfflinePolicy(playlist.user_id, playlist.id);
 }
 
+// Rules only pull in cached videos the owning profile already has a relation
+// to; the shared video cache also holds other profiles' imports.
+async function profileVideos(userId: number): Promise<VideoForRules[]> {
+  return await database.prepare(`SELECT v.video_id, v.title, v.description FROM videos v WHERE ${profileVideoOwnershipExists(userId)}`).all() as VideoForRules[];
+}
+
 export async function applyPlaylistRuleToAllVideos(ruleId: number): Promise<number> {
   const rule = await database.prepare("SELECT rule.*, playlist.user_id FROM user_playlist_rules rule JOIN user_playlists playlist ON playlist.id=rule.playlist_id WHERE rule.id = ?").get(ruleId) as UserPlaylistRule | null;
   if (!rule) return 0;
-  const videos = await database.prepare("SELECT video_id, title, description FROM videos").all() as VideoForRules[];
+  if (rule.user_id == null) return 0;
+  const videos = await profileVideos(rule.user_id);
   let count = 0;
   for (const video of videos) {
     if (ruleMatches(rule, video.title, video.description)) {
@@ -80,7 +96,9 @@ export async function applyPlaylistRuleToAllVideos(ruleId: number): Promise<numb
 
 export async function applyPlaylistRulesForPlaylist(playlistId: number): Promise<number> {
   const rules = await database.prepare("SELECT * FROM user_playlist_rules WHERE playlist_id = ?").all(playlistId) as UserPlaylistRule[];
-  const videos = await database.prepare("SELECT video_id, title, description FROM videos").all() as VideoForRules[];
+  const playlist = await database.prepare("SELECT user_id FROM user_playlists WHERE id=?").get(playlistId) as { user_id: number } | null;
+  if (!playlist) return 0;
+  const videos = await profileVideos(playlist.user_id);
   let count = 0;
   for (const video of videos) {
     if (rules.some((rule) => ruleMatches(rule, video.title, video.description))) {
@@ -88,7 +106,6 @@ export async function applyPlaylistRulesForPlaylist(playlistId: number): Promise
       count++;
     }
   }
-  const playlist = await database.prepare("SELECT user_id FROM user_playlists WHERE id=?").get(playlistId) as { user_id: number } | null;
-  if (playlist) await syncUserPlaylistOfflinePolicy(playlist.user_id, playlistId);
+  await syncUserPlaylistOfflinePolicy(playlist.user_id, playlistId);
   return count;
 }

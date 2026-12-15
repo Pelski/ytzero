@@ -35,7 +35,7 @@ interface SettingsRouteAccess {
   isChildLockEnabled: () => boolean;
   isSixDigitPin: (pin: unknown) => pin is string;
   setChildLockSession: (context: ApiContext) => Promise<void>;
-  verifyChildLockPin: (pin: string) => Promise<boolean>;
+  checkChildLockPin: (actorId: number, pin: unknown) => Promise<"ok" | "invalid" | "throttled">;
 }
 
 export function registerSettingsRoutes(api: Api, access: SettingsRouteAccess): void {
@@ -50,7 +50,7 @@ export function registerSettingsRoutes(api: Api, access: SettingsRouteAccess): v
     isChildLockEnabled,
     isSixDigitPin,
     setChildLockSession,
-    verifyChildLockPin,
+    checkChildLockPin,
   } = access;
 
 // ---------- settings ----------
@@ -191,9 +191,9 @@ api.post("/child-lock/enable", async (c) => {
 api.post("/child-lock/unlock", async (c) => {
   const body = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (!isChildLockEnabled()) return c.json({ child_lock: await childLockStatus(c) });
-  if (!isSixDigitPin(body.pin) || !(await verifyChildLockPin(body.pin))) {
-    return c.json({ error: "invalid PIN" }, 401);
-  }
+  const pin = await checkChildLockPin(currentUserId(c), body.pin);
+  if (pin === "throttled") return c.json({ error: "too many attempts", code: "pin_throttled" }, 429);
+  if (pin !== "ok") return c.json({ error: "invalid PIN" }, 401);
   await setChildLockSession(c);
   return c.json({ child_lock: await childLockStatus(c) });
 });
@@ -226,11 +226,16 @@ api.post("/child-lock/disable", async (c) => {
   return c.json({ child_lock: await childLockStatus(c) });
 });
 
+// Authentication configuration (login method, OIDC client secret, the shared
+// password hash, proxy header names) belongs to the owner-only /auth/config and
+// /auth/method endpoints. It is never readable or writable as an ordinary setting.
+const isAuthenticationSetting = (key: string) => key.startsWith("auth_");
+
 api.get("/settings", (c) => {
   const uid = currentUserId(c);
   const settings: Record<string, string> = {};
   for (const key of Object.keys(SETTING_DEFAULTS)) {
-    if (key === "child_lock_pin_hash") continue;
+    if (key === "child_lock_pin_hash" || isAuthenticationSetting(key)) continue;
     // Global keys come from the shared table, the rest from the active profile.
     settings[key] = GLOBAL_SETTING_KEYS.has(key)
       ? (getSetting(key) ?? SETTING_DEFAULTS[key])
@@ -246,6 +251,7 @@ api.put("/settings", async (c) => {
   const body = await c.req.json<Record<string, any>>();
   if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "settings must be an object" }, 400);
   if (Object.keys(body).some((key) => !(key in SETTING_DEFAULTS))) return c.json({ error: "unknown setting" }, 400);
+  if (Object.keys(body).some(isAuthenticationSetting)) return c.json({ error: "authentication settings are managed by the primary profile in Authentication settings" }, 403);
   if ("language" in body && !isLanguage(body.language)) return c.json({ error: "unsupported interface language" }, 400);
   if ("youtube_title_language" in body && normalizeYouTubeTitleLanguage(body.youtube_title_language) !== body.youtube_title_language) {
     return c.json({ error: "unsupported video title language" }, 400);

@@ -19,7 +19,9 @@ import {
   resolveProxyUser,
   resolveProxyPermissionGroupUuid,
 } from "./auth";
-import { authenticateBearerRequest, authSessionToken, isAuthFreePath, revalidateBearerRequest } from "./deviceSessionAuth";
+import { authenticateBearerRequest, authSessionToken, isAuthFreePath, revalidateBearerRequest, sessionAcceptedByMethod } from "./deviceSessionAuth";
+import { createLoginThrottle } from "./loginThrottle";
+import { BROWSER_REQUEST_HEADER } from "../../shared/browserRequest";
 import { registerSystemRoutes } from "./routes/systemRoutes";
 import { registerNotificationRoutes } from "./routes/notificationRoutes";
 import { registerPublicShareManagementRoutes } from "./routes/publicShareManagementRoutes";
@@ -63,6 +65,62 @@ await migrateDownloadsFromPlugin();
 await ensureAccessControl();
 export const api = new Hono<{ Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean; permissionGroupUuid?: string } }>();
 registerRequestDiagnostics(api);
+
+// ---------- request hardening ----------
+
+// Hono routes on the percent-decoded path and then decodes each parameter once
+// more, so an encoded separator or control character would end up inside a
+// single route parameter. No route takes such a value; refusing it here keeps
+// every `:id` free of path separators before a handler builds a file path or an
+// upstream URL from it.
+const ENCODED_SEPARATOR_OR_CONTROL = /%(?:2f|5c|[01][0-9a-f]|7f)/i;
+
+/** The path the router matched (decoded, without the mount prefix). Guards must compare this, never the raw URL. */
+function routedPath(c: any): string {
+  return c.req.path.replace(/^\/api/, "");
+}
+
+function requestIsHttps(c: any): boolean {
+  const forwarded = c.req.header("x-forwarded-proto")?.split(",")[0]?.trim();
+  return (forwarded || new URL(c.req.url).protocol.replace(":", "")) === "https";
+}
+
+// Session cookies and proxy logins travel with every request a browser makes to
+// the app, whichever page started it. A state-changing request is therefore
+// only accepted from the app's own pages: Fetch Metadata says so directly; when
+// the browser sends none (plain HTTP, older browsers) the Origin must be the
+// app's own host or the request must carry the UI's marker header, which a
+// foreign page cannot add without a CORS preflight the API never answers.
+// Requests without an Origin are not from a web page, and a Bearer token is
+// never attached by a browser on its own.
+function isCrossSiteBrowserRequest(c: any): boolean {
+  if (/^Bearer\s/i.test(c.req.header("authorization") ?? "")) return false;
+  const site = c.req.header("sec-fetch-site");
+  if (site) return site !== "same-origin" && site !== "none";
+  const origin = c.req.header("origin");
+  if (!origin || c.req.header(BROWSER_REQUEST_HEADER)) return false;
+  const hosts = [c.req.header("x-forwarded-host")?.split(",")[0]?.trim(), c.req.header("host"), new URL(c.req.url).host];
+  try {
+    if (process.env.APP_URL) hosts.push(new URL(process.env.APP_URL).host);
+    return !hosts.includes(new URL(origin).host);
+  } catch {
+    return true;
+  }
+}
+
+api.use("*", async (c, next) => {
+  if (ENCODED_SEPARATOR_OR_CONTROL.test(new URL(c.req.url).pathname)) return c.json({ error: "invalid request path" }, 400);
+  if (!["GET", "HEAD", "OPTIONS"].includes(c.req.method.toUpperCase()) && isCrossSiteBrowserRequest(c)) {
+    return c.json({ error: "cross-site request blocked", code: "cross_site_request" }, 403);
+  }
+  await next();
+  // A cookie issued over HTTPS must never be sent over plain HTTP.
+  if (!requestIsHttps(c)) return;
+  const cookies = c.res.headers.getSetCookie();
+  if (cookies.every((cookie) => /;\s*secure\b/i.test(cookie))) return;
+  c.res.headers.delete("Set-Cookie");
+  for (const cookie of cookies) c.res.headers.append("Set-Cookie", /;\s*secure\b/i.test(cookie) ? cookie : `${cookie}; Secure`);
+});
 
 // ---------- helpers ----------
 
@@ -112,6 +170,21 @@ async function verifyChildLockPin(pin: string) {
   const hash = getSetting("child_lock_pin_hash");
   if (!hash) return false;
   return Bun.password.verify(pin, hash);
+}
+
+// Guesses at the six-digit Child Lock PIN are limited per signed-in profile, not
+// per address: a forwarded client address can be chosen by the client.
+const childLockPinThrottle = createLoginThrottle();
+
+/** Check the Child Lock PIN on behalf of a profile. `throttled`: too many recent wrong PINs, nothing was verified. */
+async function checkChildLockPin(actorId: number, pin: unknown): Promise<"ok" | "invalid" | "throttled"> {
+  const actor = `profile:${actorId}`;
+  if (childLockPinThrottle.retryAfter(actor, "") > 0) return "throttled";
+  // Counted before any await so parallel guesses cannot slip past the limit; refunded on success.
+  childLockPinThrottle.fail(actor, "");
+  if (!isSixDigitPin(pin) || !await verifyChildLockPin(pin)) return "invalid";
+  childLockPinThrottle.succeed(actor, "");
+  return "ok";
 }
 
 async function hashChildLockPin(pin: string) {
@@ -193,26 +266,37 @@ async function profileFromCookie(c: any): Promise<number> {
   return valid ? raw : (await firstUserId.get() as { id: number } | null)?.id ?? 0;
 }
 
+/** The request's cookie session, unless the active method no longer accepts its kind. */
+async function cookieSession(c: any) {
+  const session = await validateSession(parseCookies(c.req.header("cookie"))[AUTH_SESSION_COOKIE]);
+  return session && sessionAcceptedByMethod(session, canSwitchProfiles()) ? session : null;
+}
+
+// A household-wide session follows the profile cookie only while the method
+// allows switching; under a profile-bound method it stays on its own profile.
+async function cookieSessionProfileId(c: any, session: { scope: string; user_id: number | null }): Promise<number> {
+  return session.scope === "account" && canSwitchProfiles() ? profileFromCookie(c) : session.user_id ?? 0;
+}
+
 /** Re-resolve long-lived request identity instead of trusting middleware state forever. */
 export async function revalidateCurrentRequestUser(c: any, expectedUserId: number): Promise<boolean> {
   const method = authMethod();
-  const bearerValid = await revalidateBearerRequest(c, expectedUserId, profileFromCookie);
+  const bearerValid = await revalidateBearerRequest(c, expectedUserId, { canSwitchProfiles, profileFromCookie });
   if (bearerValid !== undefined) return bearerValid;
   if (method === "none") return await profileFromCookie(c) === expectedUserId;
   if (method === "proxy_header") return await resolveProxyUser(c) === expectedUserId;
 
-  const session = await validateSession(parseCookies(c.req.header("cookie"))[AUTH_SESSION_COOKIE]);
+  const session = await cookieSession(c);
   if (!session) return false;
-  const userId = session.scope === "account" ? await profileFromCookie(c) : session.user_id ?? 0;
-  return userId === expectedUserId;
+  return await cookieSessionProfileId(c, session) === expectedUserId;
 }
 
 // Resolve the active profile for every API request, honouring the auth method.
 api.use("*", async (c, next) => {
   if (c.req.query("media_ticket") !== undefined) return serveMediaTicket(c, next);
   const method = authMethod();
-  const path = new URL(c.req.url).pathname.replace(/^\/api/, "");
-  const bearerAuth = await authenticateBearerRequest(c, { profileFromCookie, setDelegatedProfileAdmin });
+  const path = routedPath(c);
+  const bearerAuth = await authenticateBearerRequest(c, { canSwitchProfiles, profileFromCookie, setDelegatedProfileAdmin });
   if (bearerAuth === "invalid") return c.json({ error: "unauthenticated", method }, 401);
   if (bearerAuth === "authenticated") return next();
 
@@ -236,9 +320,9 @@ api.use("*", async (c, next) => {
   }
 
   // shared | per_profile | oidc → server-side session
-  const session = await validateSession(parseCookies(c.req.header("cookie"))[AUTH_SESSION_COOKIE]);
+  const session = await cookieSession(c);
   if (session) {
-    const userId = session.scope === "account" ? await profileFromCookie(c) : session.user_id ?? 0;
+    const userId = await cookieSessionProfileId(c, session);
     c.set("userId", userId);
     c.set("sessionAdmin", session.is_admin);
     if (session.permission_group_uuid) c.set("permissionGroupUuid", session.permission_group_uuid);
@@ -255,7 +339,7 @@ api.use("*", async (c, next) => {
 // new authenticated ones receive a retryable response until maintenance ends.
 api.use("*", async (c, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(c.req.method.toUpperCase())) return next();
-  const path = new URL(c.req.url).pathname.replace(/^\/api/, "");
+  const path = routedPath(c);
   const ownsMaintenance = path === "/restore/commit" || path.startsWith("/database/migration/");
   if (ownsMaintenance) return next();
   const release = beginMutation();
@@ -295,7 +379,7 @@ async function hashPin(pin: string) {
 }
 
 api.use("*", async (c, next) => {
-  const path = new URL(c.req.url).pathname.replace(/^\/api/, "");
+  const path = routedPath(c);
   const method = c.req.method.toUpperCase();
   const isMutation = !["GET", "HEAD", "OPTIONS"].includes(method);
   const settingsBody = isMutation && path === "/settings" ? await c.req.json<Record<string, any>>().catch(() => null) : null;
@@ -321,7 +405,7 @@ api.use("*", async (c, next) => {
 
 const attachTags = (userId: number, videos: VideoRow[]) => attachVideoTags(userId, videos, profileDownloadsEnabled);
 
-registerBackupRoutes(api, { isAdmin, currentUserId });
+registerBackupRoutes(api, { isAdmin, isPrimaryUser, currentUserId });
 registerPublicShareManagementRoutes(api, { isAdmin, currentUserId });
 registerInvidiousAccessRoutes(api, { isAdmin, currentUserId });
 
@@ -330,7 +414,7 @@ registerFeedBuilderRoutes(api, { currentUserId, attachTags });
 
 registerLibraryRoutes(api, { currentUserId, attachTags, attachWatchedState });
 
-registerChildRoutes(api, { currentUserId, isAdmin, isChildLockEnabled, isSixDigitPin, verifyChildLockPin });
+registerChildRoutes(api, { currentUserId, isAdmin, isChildLockEnabled, checkChildLockPin });
 
 registerInsightRoutes(api, currentUserId);
 
@@ -424,13 +508,14 @@ registerSettingsRoutes(api, {
   isChildLockEnabled,
   isSixDigitPin,
   setChildLockSession,
-  verifyChildLockPin,
+  checkChildLockPin,
 });
 
 registerProfileRoutes(api, {
   canDelegateProfileAdmins,
   canManageProfile,
   canSwitchProfiles,
+  hideOtherProfilesInPicker,
   currentUserId,
   hashPin,
   isAdmin,
@@ -440,12 +525,13 @@ registerProfileRoutes(api, {
   methodLogoutUrl,
   primaryUserId,
   profileCookie,
-  verifyChildLockPin,
+  checkChildLockPin,
 });
 
 registerAuthRoutes(api, {
   canDelegateProfileAdmins,
   canSwitchProfiles,
+  clearChildLockSession,
   currentUserId,
   hideOtherProfilesInPicker,
   isAdmin,

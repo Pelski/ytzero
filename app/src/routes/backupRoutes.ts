@@ -15,10 +15,11 @@ export function registerBackupRoutes(
   api: Api,
   access: {
     isAdmin: (context: ApiContext) => boolean;
+    isPrimaryUser: (context: ApiContext) => boolean;
     currentUserId: (context: ApiContext) => number;
   },
 ): void {
-  const { isAdmin, currentUserId } = access;
+  const { isAdmin, isPrimaryUser, currentUserId } = access;
 
 // ---------- portable backup and restore (admin only) ----------
 
@@ -27,8 +28,11 @@ api.get("/database/status", (c) => {
   return c.json(databaseRuntimeStatus());
 });
 
+// The migration copies every table verbatim, including sessions, password
+// hashes and the authentication configuration, to the given server. Only the
+// owner may start or accept it.
 api.post("/database/migration/sqlite-to-postgres", async (c) => {
-  if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
+  if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
   if (databaseConfig.engine !== "sqlite") return c.json({ error: "migration must be started while SQLite is active" }, 409);
   const { target_url } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (typeof target_url !== "string" || !/^postgres(?:ql)?:\/\//i.test(target_url)) {
@@ -46,7 +50,7 @@ api.post("/database/migration/sqlite-to-postgres", async (c) => {
 });
 
 api.post("/database/migration/confirm", async (c) => {
-  if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
+  if (!isPrimaryUser(c)) return c.json({ error: "primary only" }, 403);
   const status = databaseRuntimeStatus();
   if (status.state !== "migration_ready" || databaseConfig.engine !== "postgres" || !status.pendingReceiptId) {
     return c.json({ error: "no verified migrated database is awaiting confirmation" }, 409);

@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { authMethod, hasPasskeys, proxyHeaderValue, resolveProxyUser, sharedAuth, validateSession } from "../auth";
+import { sessionAcceptedByMethod } from "../deviceSessionAuth";
 import { database } from "../database";
 import { getSetting } from "../db";
 
@@ -51,7 +52,10 @@ export function registerAuthStatusRoute(api: Api, access: AuthStatusRouteAccess)
       });
     }
 
-    const session = await validateSession(access.sessionToken(c));
+    // Same acceptance rule as the request middleware, so the UI never believes
+    // it is signed in with a session the API refuses.
+    const stored = await validateSession(access.sessionToken(c));
+    const session = stored && sessionAcceptedByMethod(stored, access.canSwitchProfiles()) ? stored : null;
     const perProfilePasskeys =
       (await database.prepare("SELECT COUNT(*) AS n FROM webauthn_credentials WHERE user_id IS NOT NULL").get() as { n: number }).n > 0;
     return c.json({

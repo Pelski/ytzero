@@ -77,18 +77,51 @@ export async function fetchChannelFeed(channelId: string, userId?: number): Prom
   };
 }
 
+/** Raised for a channel input that is not a YouTube URL, id or handle. */
+export class ChannelInputError extends Error {}
+
+const CHANNEL_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com"]);
+const CHANNEL_REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+const CHANNEL_REDIRECT_LIMIT = 4;
+
+function safeChannelUrl(candidate: string, base?: string): string | null {
+  try {
+    const url = base ? new URL(candidate, base) : new URL(candidate);
+    // A pasted http:// YouTube link is fetched over https, never as typed.
+    if (url.protocol === "http:" && !url.port) url.protocol = "https:";
+    if (url.protocol !== "https:" || url.username || url.password || url.port || !CHANNEL_HOSTS.has(url.hostname.toLowerCase())) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 /** Resolve any YouTube channel URL or @handle to a channel ID (UC...). */
 export async function resolveChannelId(input: string, userId?: number): Promise<{ channelId: string; title: string; thumbnail: string }> {
-  let url = input.trim();
-  if (/^UC[\w-]{22}$/.test(url)) {
-    url = `https://www.youtube.com/channel/${url}`;
-  } else if (url.startsWith("@")) {
-    url = `https://www.youtube.com/${url}`;
-  } else if (!/^https?:\/\//.test(url)) {
-    url = `https://www.youtube.com/${url.replace(/^\/+/, "")}`;
+  let candidate = input.trim();
+  if (/^UC[\w-]{22}$/.test(candidate)) {
+    candidate = `https://www.youtube.com/channel/${candidate}`;
+  } else if (candidate.startsWith("@")) {
+    candidate = `https://www.youtube.com/${candidate}`;
+  } else if (!/^[a-z][a-z0-9+.-]*:/i.test(candidate)) {
+    candidate = `https://www.youtube.com/${candidate.replace(/^[/\\]+/, "")}`;
   }
-  const res = await youtubeFetch(url, { headers: youtubeRequestHeaders(userId), redirect: "follow" });
-  const html = await readYouTubeResponseWithCookies(res, "Failed to fetch channel page", userId, url);
+  const first = safeChannelUrl(candidate);
+  if (!first) throw new ChannelInputError("Enter a YouTube channel URL, @handle or channel ID");
+  let url: string = first;
+  // Redirects are followed by hand so every hop stays on YouTube; the profile's
+  // cookies are only ever sent to a validated YouTube host.
+  let res: Response | undefined;
+  for (let hop = 0; hop <= CHANNEL_REDIRECT_LIMIT; hop += 1) {
+    res = await youtubeFetch(url, { headers: youtubeRequestHeaders(userId), redirect: "manual" });
+    if (!CHANNEL_REDIRECT_STATUSES.has(res.status)) break;
+    const location = res.headers.get("location");
+    await res.body?.cancel().catch(() => {});
+    const next: string | null = location && hop < CHANNEL_REDIRECT_LIMIT ? safeChannelUrl(location, url) : null;
+    if (!next) throw new ChannelInputError("Channel page redirected somewhere that is not YouTube");
+    url = next;
+  }
+  const html = await readYouTubeResponseWithCookies(res!, "Failed to fetch channel page", userId, url);
   // The canonical link is authoritative; "channelId" occurrences in page data
   // can belong to recommended channels.
   const idMatch =

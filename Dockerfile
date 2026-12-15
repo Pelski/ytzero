@@ -10,7 +10,7 @@ ENV YTZERO_VERSION=${YTZERO_VERSION} \
     YTZERO_COMMIT=${YTZERO_COMMIT}
 WORKDIR /ui
 COPY ui/package.json ui/bun.lock* ./
-RUN bun install
+RUN bun install --frozen-lockfile
 COPY ui/ .
 COPY shared/ /shared/
 RUN if [ "${YTZERO_CHANGELOG_PREGENERATED}" = "1" ]; then bun run build:prepared; else bun run build; fi
@@ -36,8 +36,17 @@ RUN apt-get update && \
     rm /tmp/install-deno.sh /tmp/bgutil.tar.gz && \
     apt-get purge -y curl unzip && apt-get autoremove -y && \
     rm -rf /var/lib/apt/lists/*
+# Debian security updates. CI restores the layer above from its build cache
+# until its text or the base image changes, so the packages it installed would
+# stay at the versions of the day it was last built. This layer is rebuilt
+# whenever SECURITY_UPDATES_STAMP changes; CI passes a new value on every build.
+ARG SECURITY_UPDATES_STAMP=local
+RUN echo "Applying Debian security updates (${SECURITY_UPDATES_STAMP})" && \
+    apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/*
 COPY app/package.json app/bun.lock* ./
-RUN bun install --production
+RUN bun install --production --frozen-lockfile
 COPY app/src ./src
 COPY app/scripts ./scripts
 COPY shared/ /shared/

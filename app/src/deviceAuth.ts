@@ -11,6 +11,9 @@ type DeviceFlowState = {
   kind: "tv-device";
   deviceName: string;
   approved: boolean;
+  // Role mapped from the approver's identity provider groups, carried into the
+  // device session so pairing a device cannot shed a stricter external role.
+  permissionGroupUuid?: string;
 };
 
 export type DeviceAuthorization = {
@@ -22,7 +25,7 @@ export type DeviceAuthorization = {
 
 export type DeviceAuthorizationStatus =
   | { kind: "pending" }
-  | { kind: "approved"; userId: number }
+  | { kind: "approved"; userId: number; permissionGroupUuid: string | null }
   | { kind: "expired" };
 
 const databaseTimestamp = (milliseconds: number) => new Date(milliseconds).toISOString().replace("T", " ").slice(0, 19);
@@ -42,7 +45,12 @@ function parseState(value: string | null): DeviceFlowState | null {
   try {
     const state = JSON.parse(value) as Partial<DeviceFlowState>;
     if (state.kind !== "tv-device" || typeof state.deviceName !== "string" || typeof state.approved !== "boolean") return null;
-    return { kind: "tv-device", deviceName: sanitizeDeviceName(state.deviceName), approved: state.approved };
+    return {
+      kind: "tv-device",
+      deviceName: sanitizeDeviceName(state.deviceName),
+      approved: state.approved,
+      ...(typeof state.permissionGroupUuid === "string" ? { permissionGroupUuid: state.permissionGroupUuid } : {}),
+    };
   } catch {
     return null;
   }
@@ -82,7 +90,7 @@ export async function inspectDeviceAuthorization(userCodeInput: unknown): Promis
   return state ? { deviceName: state.deviceName, approved: state.approved } : null;
 }
 
-export async function approveDeviceAuthorization(userCodeInput: unknown, userId: number): Promise<boolean> {
+export async function approveDeviceAuthorization(userCodeInput: unknown, userId: number, permissionGroupUuid?: string): Promise<boolean> {
   const userCode = normalizeDeviceUserCode(userCodeInput);
   if (!userCode || !Number.isSafeInteger(userId) || userId < 1) return false;
   return database.transaction(async () => {
@@ -90,7 +98,7 @@ export async function approveDeviceAuthorization(userCodeInput: unknown, userId:
       .get<{ id: string; nonce: string | null }>(flowValue(userCode));
     const state = parseState(row?.nonce ?? null);
     if (!row || !state || state.approved) return false;
-    const approved: DeviceFlowState = { ...state, approved: true };
+    const approved: DeviceFlowState = { ...state, approved: true, ...(permissionGroupUuid ? { permissionGroupUuid } : {}) };
     const updated = await database.prepare("UPDATE auth_flows SET user_id = ?, nonce = ? WHERE id = ? AND user_id IS NULL RETURNING id")
       .get<{ id: string }>(userId, JSON.stringify(approved), row.id);
     return Boolean(updated);
@@ -104,7 +112,9 @@ export async function exchangeDeviceAuthorization(deviceCode: unknown): Promise<
       "DELETE FROM auth_flows WHERE id = ? AND value LIKE 'tv-device:%' AND user_id IS NOT NULL AND expires_at > datetime('now') RETURNING user_id, nonce",
     ).get<{ user_id: number; nonce: string | null }>(deviceCode);
     const approvedState = parseState(approved?.nonce ?? null);
-    if (approved && approvedState?.approved) return { kind: "approved", userId: approved.user_id } as const;
+    if (approved && approvedState?.approved) {
+      return { kind: "approved", userId: approved.user_id, permissionGroupUuid: approvedState.permissionGroupUuid ?? null } as const;
+    }
 
     const pending = await database.prepare("SELECT nonce, expires_at FROM auth_flows WHERE id = ? AND value LIKE 'tv-device:%'")
       .get<{ nonce: string | null; expires_at: string }>(deviceCode);

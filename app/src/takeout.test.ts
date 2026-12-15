@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { deflateRawSync } from "node:zlib";
-import { classifyCsv, isPlaylistCsvName, isZip, parseNewPipeSubscriptionsJson, parseTakeoutFiles, parseTakeoutPlaylistCsv, parseWatchHistoryHtml, parseWatchHistoryJson, unzipEntries } from "./takeout";
+import { classifyCsv, isPlaylistCsvName, isZip, parseNewPipeSubscriptionsJson, parseTakeoutFiles, parseTakeoutPlaylistCsv, parseWatchHistoryHtml, parseWatchHistoryJson, unzipEntries, ZIP_LIMITS } from "./takeout";
 
 describe("parseTakeoutPlaylistCsv", () => {
   test("strips the localized -filmy suffix from Polish exports", () => {
@@ -280,5 +280,19 @@ describe("unzipEntries", () => {
     ]);
     const favorites = entries.find((e) => e.name.includes("Favorites"))!;
     expect(new TextDecoder().decode(favorites.bytes)).toContain("dQw4w9WgXcQ");
+  });
+
+  test("refuses entries that inflate past the limit instead of allocating them", () => {
+    const zip = buildZip([{ name: "playlists/Bomb-videos.csv", data: new Uint8Array(ZIP_LIMITS.entryBytes + 1) }]);
+    expect(zip.length).toBeLessThan(2 * 1024 * 1024);
+    expect(() => unzipEntries(zip, isPlaylistCsvName)).toThrow("too large");
+  });
+
+  test("ignores a lying declared size and still caps the inflate", () => {
+    const zip = buildZip([{ name: "playlists/Bomb-videos.csv", data: new Uint8Array(ZIP_LIMITS.entryBytes + 1) }]);
+    // Central directory header: set uncompressed size to 1.
+    const view = new DataView(zip.buffer, zip.byteOffset, zip.byteLength);
+    for (let i = 0; i < zip.length - 4; i++) if (view.getUint32(i, true) === 0x02014b50) view.setUint32(i + 24, 1, true);
+    expect(() => unzipEntries(zip, isPlaylistCsvName)).toThrow("too large");
   });
 });

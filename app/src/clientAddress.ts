@@ -50,7 +50,7 @@ export function createClientAddressResolver(trustedProxies: string | undefined) 
   const isTrusted = (address: string) => trusted.check(address, isIP(address) === 4 ? "ipv4" : "ipv6");
 
   /** Address of the connected peer, or of the real client when the peer is a trusted proxy. */
-  return function resolve(peer: string | undefined, header: (name: string) => string | undefined): string | null {
+  function resolve(peer: string | undefined, header: (name: string) => string | undefined): string | null {
     const peerAddress = validAddress(peer);
     if (!peerAddress) return null;
     if (!isTrusted(peerAddress)) return peerAddress;
@@ -60,7 +60,13 @@ export function createClientAddressResolver(trustedProxies: string | undefined) 
     const hops = (header("x-forwarded-for") ?? "").split(",").map(validAddress).filter((hop): hop is string => hop !== null);
     for (let i = hops.length - 1; i >= 0; i--) if (!isTrusted(hops[i]!)) return hops[i]!;
     return hops[0] ?? validAddress(header("x-real-ip")) ?? validAddress(header("cf-connecting-ip")) ?? peerAddress;
+  }
+  /** True when the connected peer itself is a trusted reverse proxy. */
+  resolve.isTrustedProxy = (peer: string | undefined): boolean => {
+    const peerAddress = validAddress(peer);
+    return peerAddress !== null && isTrusted(peerAddress);
   };
+  return resolve;
 }
 
 const resolveDefault = createClientAddressResolver(process.env.YTZERO_TRUSTED_PROXIES);
@@ -81,4 +87,14 @@ function peerAddress(c: RequestContext): string | undefined {
  */
 export function requestClientAddress(c: RequestContext, resolve = resolveDefault): string {
   return resolve(peerAddress(c), (name) => c.req.header(name)) ?? `no-peer:${crypto.randomUUID()}`;
+}
+
+/**
+ * Whether headers that only a reverse proxy may set (the proxy-header login
+ * identity and its groups) can be believed for this request: the connected peer
+ * must be a trusted proxy. In-process requests have no peer and are trusted.
+ */
+export function requestFromTrustedProxy(c: RequestContext, resolve = resolveDefault): boolean {
+  const peer = peerAddress(c);
+  return peer === undefined || resolve.isTrustedProxy(peer);
 }

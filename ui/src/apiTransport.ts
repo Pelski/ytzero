@@ -1,3 +1,5 @@
+import { BROWSER_REQUEST_HEADER } from "../../shared/browserRequest";
+
 const navigationPending = new Promise<never>(() => {});
 
 let authenticationNavigationStarted = false;
@@ -43,7 +45,11 @@ export async function apiFetch(
 ): Promise<Response> {
   if (authenticationNavigationStarted) return navigationPending;
 
-  const response = await fetch(input, { ...init, redirect: "manual" });
+  // Marks the request as coming from the app's own pages; the API refuses
+  // state-changing browser requests it cannot attribute to them.
+  const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+  headers.set(BROWSER_REQUEST_HEADER, "1");
+  const response = await fetch(input, { ...init, headers, redirect: "manual" });
   if (!shouldNavigateForAuthentication(response, input, options?.suppressAuthenticationNavigation)) return response;
 
   beginAuthenticationNavigation();

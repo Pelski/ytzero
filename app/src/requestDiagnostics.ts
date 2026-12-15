@@ -1,10 +1,13 @@
 import { log } from "./logger";
 
+const MAX_LOGGED_PATH_LENGTH = 200;
+
 /** Keep bearer invitation room ids out of request diagnostics. */
 export function diagnosticRequestPath(path: string): string {
   return path
     .replace(/^(\/api)?(\/social\/watch-parties)\/[^/]+(?=\/|$)/, "$1$2/:id")
-    .replace(/^(\/share)\/[^/]+(?=\/|$)/, "$1/:token");
+    .replace(/^(\/share)\/[^/]+(?=\/|$)/, "$1/:token")
+    .slice(0, MAX_LOGGED_PATH_LENGTH);
 }
 
 export function isExpectedRequestMiss(path: string, status: number, imageMissMode: string | undefined): boolean {

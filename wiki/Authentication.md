@@ -32,6 +32,8 @@ The wizard refuses to activate a method until its prerequisites are met (for exa
 
 > **Exactly one method is active at a time, and there is no fallback between methods.** Whatever you activate is the *only* way in — if it stops working (OIDC provider unreachable, proxy header no longer arriving, forgotten shared/per-profile credentials, a lost passkey), the app does **not** silently fall back to **None** or to any previously configured method. You are locked out until you recover. The only way back in is the environment-variable escape hatch below: set it, restart, fix the configuration in **Settings → Authentication**, then remove it and restart. Plan for this before exposing the app publicly.
 
+**Changing the method signs everyone out.** When you activate a different method (or change the OIDC provider or mapping mode), every existing session ends, including paired TV apps; only the browser you made the change in stays signed in. The same happens for the affected logins when you change the shared password or generate or change a profile's password. A saved configuration for a method that is not active cannot be used to sign in.
+
 ---
 
 ## None
@@ -71,6 +73,10 @@ After signing in, a profile changes only its own password under **Settings →
 Profiles** and must provide the current password. A newly created profile
 receives one-time temporary credentials in the creation result while this login
 method is active. Passkeys can be added by each profile from its own session.
+Profile passkeys registered before logins were bound to profiles (under **None**,
+**Shared** or OIDC **Gateway**) are removed when you activate **Login per
+profile**, because anyone could have registered them for any profile; every
+profile then needs a generated password to sign in.
 
 In the profile menu, choosing a different profile prompts you to sign out first.
 
@@ -146,6 +152,8 @@ A trusted reverse proxy (e.g. **Authelia** with forward-auth) authenticates the 
 Profile switching is disabled internally — the profile menu offers a sign-out that redirects to the configured logout URL.
 
 > **Important:** only enable this behind a proxy that *always* sets the header and strips any client-supplied copy. Without a trusted proxy, anyone could send the header themselves.
+>
+> YT Zero accepts the identity and groups headers only from a trusted proxy address: by default loopback and private-network addresses, so a request arriving from a public address can never sign in with the header. On a home network that default still includes every device on your LAN. Set [`YTZERO_TRUSTED_PROXIES`](Configuration) to your proxy's address (for example `172.18.0.2` or the Docker network's CIDR) and do not publish the app's port outside the proxy.
 
 ---
 

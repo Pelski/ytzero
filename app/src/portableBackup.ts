@@ -431,6 +431,13 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
   try {
     if (database.engine === "sqlite") { await database.exec("PRAGMA wal_checkpoint(FULL)"); copyFileSync(DB_PATH, snapshot); }
     const { entries, data } = decodedSections(state), selected = new Set(state.plan.sections), counts = { created: 0, updated: 0, skipped: 0, warnings: [...state.warnings] as string[] }, profileIds = new Map<string, number>();
+    // Owner-only state stays owner-only during a restore: only the primary profile
+    // may restore roles and permissions, or restore into the primary profile itself.
+    const primaryId = (await database.prepare("SELECT id FROM users ORDER BY id ASC LIMIT 1").get<{ id: number }>())!.id;
+    const ownerRestore = adminId === primaryId;
+    if (!ownerRestore && [selected.delete("instance.access-control"), selected.delete("profile.access-control")].some(Boolean)) {
+      counts.warnings.push("Roles and permissions were skipped: only the primary profile can restore them");
+    }
     const legacyDownloadsEnabled = (data.get("instance.plugins:") ?? []).find((row: any) => row?.id === "downloads")?.enabled;
     const tx = database.transaction(async () => {
       const profilesIndex = data.get("profiles.index:") ?? state.manifest.profiles;
@@ -439,8 +446,9 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
         const mapping = state.plan!.mappings[source.id]; if (!mapping || mapping.action === "skip") { counts.skipped++; continue; }
         let uid: number | null = mapping.action === "merge" ? mapping.targetProfileId! : await mappedObject(state.manifest.sourceInstallationId, "profile", source.id);
         if (!uid) uid = (await database.prepare("SELECT id FROM users WHERE portable_uuid=?").get(source.id) as any)?.id ?? null;
+        if (uid === primaryId && !ownerRestore) { counts.skipped++; counts.warnings.push(`${String(source.name || "Profile")} was skipped: only the primary profile can restore into itself`); continue; }
         if (!uid) { const order = (await database.prepare("SELECT COALESCE(MAX(sort_order),-1)+1 n FROM users").get() as any).n; uid = Number((await database.prepare("INSERT INTO users(name,avatar_color,sort_order,is_child,portable_uuid) VALUES(?,?,?,?,?) RETURNING id").run(String(source.name || "Restored profile"), String(source.color || "#7c5cff"), order, source.isChild ? 1 : 0, source.id)).lastInsertRowid); await assignDefaultPermissionGroup(uid); counts.created++; }
-        else { await database.prepare("UPDATE users SET name=?, avatar_color=?, is_child=? WHERE id=?").run(String(source.name || "Restored profile"), String(source.color || "#7c5cff"), source.isChild ? 1 : 0, uid); counts.updated++; }
+        else { await database.prepare("UPDATE users SET name=?, avatar_color=?, is_child=? WHERE id=?").run(String(source.name || "Restored profile"), String(source.color || "#7c5cff"), source.isChild && uid !== primaryId ? 1 : 0, uid); counts.updated++; }
         await saveMapping(state.manifest.sourceInstallationId, "profile", source.id, uid); profileIds.set(source.id, uid);
       }
       if (selected.has("instance.settings")) { const doc = data.get("instance.settings:"); for (const [key, value] of Object.entries(doc?.settings ?? {})) if (SAFE_GLOBAL_SETTINGS.has(key) && !SECRET_SETTING_KEYS.has(key)) await database.prepare("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").run(key, portableGlobalSettingValue(key, value)); }

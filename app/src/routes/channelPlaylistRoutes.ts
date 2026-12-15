@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { enqueuePlaylistDownloads, syncFollowedPlaylistOfflinePolicy } from "../downloader";
-import { isChildUser } from "../childTime";
+import { childLocalOnly, isChildUser } from "../childTime";
 import { log } from "../logger";
 import { syncPlaylist } from "../refresher";
 import { videoSelect, type VideoRow } from "../videoRoutesSupport";
@@ -40,6 +40,8 @@ api.get("/channel-playlists/:id", async (c) => {
     WHERE cp.playlist_id = ?
   `).get(uid, uid, uid, uid, id) as any;
   if (!playlist) {
+    // A local-only child may see stored playlists but never triggers a remote fetch/import.
+    if (childLocalOnly(uid)) return c.json({ error: "not found" }, 404);
     try {
       await syncPlaylist(id);
       playlist = await database.prepare(`
@@ -62,6 +64,7 @@ api.get("/channel-playlists/:id/videos", async (c) => {
   const id = c.req.param("id");
   const exists = await database.prepare("SELECT 1 FROM channel_playlists WHERE playlist_id = ?").get(id);
   if (!exists) {
+    if (childLocalOnly(uid)) return c.json({ error: "not found" }, 404);
     try { await syncPlaylist(id); } catch (e) {
       return c.json({ error: e instanceof Error ? e.message : String(e) }, 502);
     }
@@ -114,6 +117,9 @@ api.put("/channel-playlists/:id/follow", async (c) => {
   if (!followed) {
     await database.prepare("DELETE FROM user_followed_playlists WHERE user_id = ? AND playlist_id = ?").run(uid, id);
     return c.json({ ok: true, followed: false });
+  }
+  if (childLocalOnly(uid) && !await database.prepare("SELECT 1 FROM channel_playlists WHERE playlist_id = ?").get(id)) {
+    return c.json({ error: "not found" }, 404);
   }
   try {
     // Establish the complete current snapshot before setting the feed baseline.

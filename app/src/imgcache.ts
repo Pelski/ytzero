@@ -18,6 +18,7 @@ const TTL_MS = (Number.isFinite(configuredTtlDays) && configuredTtlDays > 0 ? co
 const RETRY_AFTER_MS = 30 * 60_000;
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const MIN_IMAGE_BYTES = 32;
+const MAX_REDIRECTS = 3;
 
 await database.exec(imageCacheTableSql(database.engine));
 if (database.engine === "postgres") {
@@ -87,14 +88,30 @@ async function download(url: string): Promise<Row | null> {
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   const now = Date.now();
   try {
-    const res = await fetch(url, {
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
-        Referer: "https://www.youtube.com/",
-      },
-      signal: AbortSignal.timeout(15_000),
-    });
+    let res: Response | null = null;
+    let candidate = url;
+    // Redirects are followed by hand so every hop stays on the image allowlist.
+    for (let hops = 0; hops <= MAX_REDIRECTS; hops++) {
+      const response = await fetch(candidate, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+          Referer: "https://www.youtube.com/",
+        },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15_000),
+      });
+      if (response.status < 300 || response.status >= 400) { res = response; break; }
+      const location = response.headers.get("location");
+      await response.body?.cancel().catch(() => {});
+      const next = location ? new URL(location, candidate).toString() : "";
+      if (!next || !isAllowedRemoteImageUrl(next)) break;
+      candidate = next;
+    }
+    if (!res) {
+      await failed(url, path, now);
+      return null;
+    }
     if (!res.ok) {
       await failed(url, path, now);
       return null;

@@ -34,8 +34,10 @@ interface ProfileRouteAccess {
   canDelegateProfileAdmins: () => boolean;
   canManageProfile: (context: ApiContext, profileId: number) => boolean;
   canSwitchProfiles: () => boolean;
+  checkChildLockPin: (actorId: number, pin: unknown) => Promise<"ok" | "invalid" | "throttled">;
   currentUserId: (context: ApiContext) => number;
   hashPin: (pin: string) => Promise<string>;
+  hideOtherProfilesInPicker: () => boolean;
   isAdmin: (context: ApiContext) => boolean;
   isChildLockEnabled: () => boolean;
   isPrimaryUser: (context: ApiContext) => boolean;
@@ -43,15 +45,16 @@ interface ProfileRouteAccess {
   methodLogoutUrl: () => string;
   primaryUserId: () => number;
   profileCookie: (userId: number) => string;
-  verifyChildLockPin: (pin: string) => Promise<boolean>;
 }
 export function registerProfileRoutes(api: Api, access: ProfileRouteAccess): void {
   const {
     canDelegateProfileAdmins,
     canManageProfile,
     canSwitchProfiles,
+    checkChildLockPin,
     currentUserId,
     hashPin,
+    hideOtherProfilesInPicker,
     isAdmin,
     isChildLockEnabled,
     isPrimaryUser,
@@ -59,7 +62,6 @@ export function registerProfileRoutes(api: Api, access: ProfileRouteAccess): voi
     methodLogoutUrl,
     primaryUserId,
     profileCookie,
-    verifyChildLockPin,
   } = access;
 
 // ---------- profiles (multi-user) ----------
@@ -141,9 +143,15 @@ async function serializeProfile(u: UserRow, activeId: number, includeOidcIdentit
 
 api.get("/profiles", async (c) => {
   const activeId = currentUserId(c);
-  const rows = await database.prepare("SELECT * FROM users ORDER BY sort_order ASC, id ASC").all() as UserRow[];
+  const all = await database.prepare("SELECT * FROM users ORDER BY sort_order ASC, id ASC").all() as UserRow[];
   const mapping = oidcProfileMapping();
   const admin = isAdmin(c);
+  // "Hide other profiles" is enforced here, not only in the picker: a profile
+  // sees itself, and a parent additionally sees the child profiles it supervises.
+  const callerIsChild = all.find((u) => u.id === activeId)?.is_child === 1;
+  const rows = admin || !hideOtherProfilesInPicker()
+    ? all
+    : all.filter((u) => u.id === activeId || (u.is_child === 1 && !callerIsChild));
   return c.json({
     profiles: await Promise.all(rows.map((u) => serializeProfile(u, activeId, admin && mapping.mapped))),
     active_id: activeId,
@@ -313,6 +321,8 @@ api.delete("/profiles/:id", async (c) => {
   // profile without requiring that person to sign in first.
   const deletingOwnProfile = currentUserId(c) === id;
   if (!deletingOwnProfile && !isAdmin(c)) return c.json({ error: "not allowed" }, 403);
+  // Removing a child profile removes its restrictions with it, so that is never the child's own call.
+  if (deletingOwnProfile && user.is_child === 1 && !isAdmin(c)) return c.json({ error: "a child profile can only be removed by an administrator" }, 403);
   // A PIN confirms self-deletion. Admin deletion is already authorized by the
   // admin session (and by the settings lock when one is enabled).
   if (user.pin_hash && deletingOwnProfile) {
@@ -423,7 +433,9 @@ api.post("/profiles/switch", async (c) => {
   // Three wrong attempts lock the child profile.
   const current = await database.prepare("SELECT * FROM users WHERE id = ?").get(currentUserId(c)) as UserRow | null;
   if (current && current.id !== user.id && current.is_child === 1 && isChildLockEnabled()) {
-    if (!isSixDigitPin(child_lock_pin) || !(await verifyChildLockPin(child_lock_pin))) {
+    const childLockPin = await checkChildLockPin(current.id, child_lock_pin);
+    if (childLockPin === "throttled") return c.json({ error: "too many attempts", code: "pin_throttled" }, 429);
+    if (childLockPin !== "ok") {
       await registerChildLockFailure(current.id);
       publishAppEvent("child-status");
       publishAppEvent("child-watching");
