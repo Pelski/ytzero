@@ -89,6 +89,11 @@ export function requestClientAddress(c: RequestContext, resolve = resolveDefault
   return resolve(peerAddress(c), (name) => c.req.header(name)) ?? `no-peer:${crypto.randomUUID()}`;
 }
 
+/** The connected peer's own address: the one address a client cannot choose. Undefined for in-process requests. */
+export function requestPeerAddress(c: RequestContext): string | undefined {
+  return validAddress(peerAddress(c)) ?? undefined;
+}
+
 /**
  * Whether headers that only a reverse proxy may set (the proxy-header login
  * identity and its groups) can be believed for this request: the connected peer

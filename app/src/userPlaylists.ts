@@ -1,6 +1,7 @@
 import { database } from "./database";
 import { profileVideoOwnershipExists } from "./feedQueryFragments";
 import { syncUserPlaylistOfflinePolicy } from "./downloader";
+import { ruleMatchesText as ruleMatches, yieldDuringScan } from "./rulePatterns";
 
 export interface UserPlaylistRule {
   id: number;
@@ -15,22 +16,6 @@ interface VideoForRules {
   video_id: string;
   title: string;
   description: string;
-}
-
-function ruleMatches(rule: UserPlaylistRule, title: string, description: string): boolean {
-  const haystacks: string[] = [];
-  if (rule.field === "title" || rule.field === "both") haystacks.push(title);
-  if (rule.field === "description" || rule.field === "both") haystacks.push(description);
-  if (rule.match_type === "regex") {
-    try {
-      const re = new RegExp(rule.pattern, "i");
-      return haystacks.some((h) => re.test(h));
-    } catch {
-      return false;
-    }
-  }
-  const needle = rule.pattern.toLowerCase();
-  return haystacks.some((h) => h.toLowerCase().includes(needle));
 }
 
 const insertPlaylistVideo = database.prepare(`
@@ -84,7 +69,8 @@ export async function applyPlaylistRuleToAllVideos(ruleId: number): Promise<numb
   if (rule.user_id == null) return 0;
   const videos = await profileVideos(rule.user_id);
   let count = 0;
-  for (const video of videos) {
+  for (const [index, video] of videos.entries()) {
+    await yieldDuringScan(index);
     if (ruleMatches(rule, video.title, video.description)) {
       await insertPlaylistVideo.run(rule.playlist_id, video.video_id, rule.playlist_id);
       count++;
@@ -100,7 +86,8 @@ export async function applyPlaylistRulesForPlaylist(playlistId: number): Promise
   if (!playlist) return 0;
   const videos = await profileVideos(playlist.user_id);
   let count = 0;
-  for (const video of videos) {
+  for (const [index, video] of videos.entries()) {
+    await yieldDuringScan(index);
     if (rules.some((rule) => ruleMatches(rule, video.title, video.description))) {
       await insertPlaylistVideo.run(playlistId, video.video_id, playlistId);
       count++;

@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { applyRuleToAllVideos } from "../autotags";
 import { database } from "../database";
+import { isSupportedRulePattern, UNSUPPORTED_RULE_PATTERN } from "../rulePatterns";
 import { applyFilterRuleToAll } from "../filterRules"; import { hiddenFilterTagUuids, setTagHiddenFromFilters } from "../tagFilterVisibility";
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>;
@@ -68,6 +69,7 @@ api.post("/rules", async (c) => {
   const uid = currentUserId(c);
   const { tag_id, pattern, match_type = "contains", field = "title" } = await c.req.json<Record<string, any>>();
   if (!tag_id || !pattern?.trim()) return c.json({ error: "tag_id and pattern required" }, 400);
+  if (match_type === "regex" && !isSupportedRulePattern(pattern.trim())) return c.json({ error: UNSUPPORTED_RULE_PATTERN }, 400);
   // The tag must belong to the active profile.
   if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tag_id, uid)) return c.json({ error: "tag not found" }, 404);
   const r = await database
@@ -81,7 +83,9 @@ api.patch("/rules/:id", async (c) => {
   const uid = currentUserId(c);
   const { tag_id, pattern, match_type, field } = await c.req.json<Record<string, any>>();
   const id = c.req.param("id");
-  if (!await database.prepare("SELECT 1 FROM auto_tag_rules WHERE id = ? AND user_id = ?").get(id, uid)) return c.json({ error: "not found" }, 404);
+  const stored = await database.prepare("SELECT pattern, match_type FROM auto_tag_rules WHERE id = ? AND user_id = ?").get(id, uid) as { pattern: string; match_type: string } | null;
+  if (!stored) return c.json({ error: "not found" }, 404);
+  if ((match_type ?? stored.match_type) === "regex" && !isSupportedRulePattern(String(pattern ?? stored.pattern).trim())) return c.json({ error: UNSUPPORTED_RULE_PATTERN }, 400);
   if (tag_id !== undefined) {
     if (!await database.prepare("SELECT 1 FROM tags WHERE id = ? AND user_id = ?").get(tag_id, uid)) return c.json({ error: "tag not found" }, 404);
     await database.prepare("UPDATE auto_tag_rules SET tag_id = ? WHERE id = ?").run(tag_id, id);
@@ -118,6 +122,7 @@ api.post("/filter-rules", async (c) => {
   const uid = currentUserId(c);
   const { pattern, match_type = "contains", field = "title", action = "reject", channel_id = null } = await c.req.json<Record<string, any>>();
   if (!pattern?.trim()) return c.json({ error: "pattern required" }, 400);
+  if (match_type === "regex" && !isSupportedRulePattern(pattern.trim())) return c.json({ error: UNSUPPORTED_RULE_PATTERN }, 400);
   const row = await database
     .prepare("INSERT INTO filter_rules (pattern, match_type, field, action, channel_id, user_id) VALUES (?, ?, ?, ?, ?, ?) RETURNING *")
     .get(pattern.trim(), match_type, field, action, channel_id || null, uid) as any;
@@ -129,7 +134,9 @@ api.patch("/filter-rules/:id", async (c) => {
   const uid = currentUserId(c);
   const { pattern, match_type, field, action, channel_id } = await c.req.json<Record<string, any>>();
   const id = c.req.param("id");
-  if (!await database.prepare("SELECT 1 FROM filter_rules WHERE id = ? AND user_id = ?").get(id, uid)) return c.json({ error: "not found" }, 404);
+  const stored = await database.prepare("SELECT pattern, match_type FROM filter_rules WHERE id = ? AND user_id = ?").get(id, uid) as { pattern: string; match_type: string } | null;
+  if (!stored) return c.json({ error: "not found" }, 404);
+  if ((match_type ?? stored.match_type) === "regex" && !isSupportedRulePattern(String(pattern ?? stored.pattern).trim())) return c.json({ error: UNSUPPORTED_RULE_PATTERN }, 400);
   if (pattern !== undefined) await database.prepare("UPDATE filter_rules SET pattern = ? WHERE id = ?").run(pattern.trim(), id);
   if (match_type !== undefined) await database.prepare("UPDATE filter_rules SET match_type = ? WHERE id = ?").run(match_type, id);
   if (field !== undefined) await database.prepare("UPDATE filter_rules SET field = ? WHERE id = ?").run(field, id);

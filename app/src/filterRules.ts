@@ -1,4 +1,5 @@
 import { database } from "./database";
+import { ruleMatchesText, yieldDuringScan } from "./rulePatterns";
 
 interface FilterRule {
   id: number;
@@ -8,22 +9,6 @@ interface FilterRule {
   action: "reject" | "whitelist";
   channel_id: string | null;
   user_id: number | null;
-}
-
-function matches(rule: FilterRule, title: string, description: string): boolean {
-  const haystacks: string[] = [];
-  if (rule.field === "title" || rule.field === "both") haystacks.push(title);
-  if (rule.field === "description" || rule.field === "both") haystacks.push(description);
-  if (rule.match_type === "regex") {
-    try {
-      const re = new RegExp(rule.pattern, "i");
-      return haystacks.some((h) => re.test(h));
-    } catch {
-      return false;
-    }
-  }
-  const needle = rule.pattern.toLowerCase();
-  return haystacks.some((h) => h.toLowerCase().includes(needle));
 }
 
 // Archive for one profile, but only if the video is still in their inbox.
@@ -51,7 +36,10 @@ export async function applyFilterRules(videoId: string, channelId: string, title
   }
   for (const [userId, userRules] of byUser) {
     for (const rule of userRules) {
-      const hit = matches(rule, title, description);
+      const hit = ruleMatchesText(rule, title, description);
+      // A stored regex that cannot be evaluated decides nothing: it neither
+      // rejects nor counts as a whitelist miss.
+      if (hit === null) continue;
       if ((rule.action === "reject" && hit) || (rule.action === "whitelist" && !hit)) {
         await archiveForUser.run(userId, videoId);
         break;
@@ -77,8 +65,10 @@ export async function applyFilterRuleToAll(ruleId: number): Promise<number> {
   ).all(...args) as { video_id: string; channel_id: string; title: string; description: string }[];
 
   let count = 0;
-  for (const v of videos) {
-    const hit = matches(rule, v.title, v.description);
+  for (const [index, v] of videos.entries()) {
+    await yieldDuringScan(index);
+    const hit = ruleMatchesText(rule, v.title, v.description);
+    if (hit === null) break;
     const shouldArchive = rule.action === "reject" ? hit : !hit;
     if (shouldArchive) {
       await archiveForUser.run(rule.user_id, v.video_id);

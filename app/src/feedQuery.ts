@@ -1,5 +1,5 @@
 import { getUserSetting } from "./db";
-import { childHidesLive } from "./childTime";
+import { childHidesLive, childHidesShorts } from "./childTime";
 import { feedSortSql, filterOnlySql, followedExists, followedPlaylistExists, profileVideoOwnershipExists, tagFilterSql } from "./feedQueryFragments";
 import { feedMaxAgeCutoff } from "./feedMaxAge";
 import { pluginEnabled } from "./plugins";
@@ -112,6 +112,8 @@ export function feedVisibilityWhere(
     } else if (shortsParam !== "1") {
       appendShortsFeedVisibility(where, uid);
     }
+    // A parent's "hide Shorts" is not the child's to override with a query parameter.
+    if (childHidesShorts(uid)) where.push("COALESCE(v.is_short, 0) = 0");
     if (getUserSetting(uid, "hide_live_from_feed") === "1" || childHidesLive(uid)) {
       where.push("v.live_status NOT IN ('live', 'upcoming')");
     }

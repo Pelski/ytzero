@@ -1,4 +1,5 @@
 import { database } from "./database";
+import { ruleMatchesText, yieldDuringScan } from "./rulePatterns";
 
 interface Rule {
   id: number;
@@ -19,22 +20,6 @@ export interface AutoTagMatch {
   pattern: string;
 }
 
-function ruleMatches(rule: Rule, title: string, description: string): boolean {
-  const haystacks: string[] = [];
-  if (rule.field === "title" || rule.field === "both") haystacks.push(title);
-  if (rule.field === "description" || rule.field === "both") haystacks.push(description);
-  if (rule.match_type === "regex") {
-    try {
-      const re = new RegExp(rule.pattern, "i");
-      return haystacks.some((h) => re.test(h));
-    } catch {
-      return false;
-    }
-  }
-  const needle = rule.pattern.toLowerCase();
-  return haystacks.some((h) => h.toLowerCase().includes(needle));
-}
-
 const insertAutoTag = database.prepare(
   "INSERT OR IGNORE INTO video_tags (video_id, tag_id, source) VALUES (?, ?, 'auto')"
 );
@@ -49,7 +34,7 @@ export async function applyAutoTags(videoId: string, title: string, description:
   ).all() as (Rule & { tag_name: string; tag_color: string })[];
   const matched: AutoTagMatch[] = [];
   for (const rule of rules) {
-    if (!ruleMatches(rule, title, description)) continue;
+    if (!ruleMatchesText(rule, title, description)) continue;
     await insertAutoTag.run(videoId, rule.tag_id);
     // Rules created before profiles existed have no owner and cannot be
     // attributed to an inbox, so they only tag and never notify.
@@ -70,8 +55,9 @@ export async function applyRuleToAllVideos(ruleId: number): Promise<number> {
     description: string;
   }[];
   let count = 0;
-  for (const v of videos) {
-    if (ruleMatches(rule, v.title, v.description)) {
+  for (const [index, v] of videos.entries()) {
+    await yieldDuringScan(index);
+    if (ruleMatchesText(rule, v.title, v.description)) {
       await insertAutoTag.run(v.video_id, rule.tag_id);
       count++;
     }

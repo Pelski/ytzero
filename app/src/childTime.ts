@@ -214,6 +214,10 @@ export function childHidesLive(userId: number): boolean {
   return getUserSetting(userId, "child_hide_live") === "1";
 }
 
+export function childHidesShorts(userId: number): boolean {
+  return getUserSetting(userId, "child_hide_shorts") === "1";
+}
+
 export async function applyGrant(userId: number, grant: ChildGrant, videoId: string | null) {
   const day = today();
   if (grant === "today_off") {

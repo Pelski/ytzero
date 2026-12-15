@@ -5,6 +5,7 @@ import { childLocalOnly, isChildUser } from "../childTime";
 import { log } from "../logger";
 import { refreshDiscoveryInBackground } from "../plugins";
 import { applyPlaylistRuleToAllVideos, applyPlaylistRulesForPlaylist } from "../userPlaylists";
+import { isSupportedRulePattern, UNSUPPORTED_RULE_PATTERN } from "../rulePatterns";
 import { videoPlaylistsForUser } from "../channelPlaylists";
 import { normalizePlaylistSort } from "../playlistSort";
 import { sortFetchedPlaylistVideos } from "../playlistVideoOrder";
@@ -229,6 +230,7 @@ export function registerUserPlaylistRoutes(
     const { pattern, match_type = "contains", field = "title" } = await c.req.json<Record<string, any>>();
     if (!pattern?.trim()) return c.json({ error: "pattern required" }, 400);
     if (!["contains", "regex"].includes(match_type)) return c.json({ error: "invalid match_type" }, 400);
+    if (match_type === "regex" && !isSupportedRulePattern(pattern.trim())) return c.json({ error: UNSUPPORTED_RULE_PATTERN }, 400);
     if (!["title", "description", "both"].includes(field)) return c.json({ error: "invalid field" }, 400);
     if (!await ownsPlaylist(uid, c.req.param("id"))) return c.json({ error: "not found" }, 404);
     const row = await database.prepare("INSERT INTO user_playlist_rules (playlist_id, pattern, match_type, field) VALUES (?, ?, ?, ?) RETURNING *")

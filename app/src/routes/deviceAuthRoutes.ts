@@ -8,6 +8,7 @@ import {
   inspectDeviceAuthorization,
   normalizeDeviceUserCode,
 } from "../deviceAuth";
+import { anonymousFlowRetryAfter } from "../authFlowLimit";
 import { log } from "../logger";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean; permissionGroupUuid?: string } };
@@ -22,6 +23,7 @@ interface DeviceAuthRouteAccess {
 export function registerDeviceAuthRoutes(api: Api, access: DeviceAuthRouteAccess): void {
   api.post("/auth/device/code", async (c) => {
     c.header("Cache-Control", "no-store");
+    if (anonymousFlowRetryAfter(c) > 0) return c.json({ error: "slow_down" }, 429);
     const { device_name } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
     const authorization = await beginDeviceAuthorization(device_name);
     const verificationUri = `${requestOrigin(c)}/tv/pair`;

@@ -1,9 +1,13 @@
-import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readSync, renameSync, statSync } from "node:fs";
+import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readSync, renameSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, extname, join, resolve } from "node:path";
 import { configuredTimeZone, formatZonedTimestamp, zonedDayHour } from "./timeZone";
 
 const LOG_PATH = process.env.LOG_PATH ?? resolve(import.meta.dir, "../../data/logs/ytzero.log");
 const MAX_READ_BYTES = 512 * 1024;
+// Daily archives kept next to the live log; older ones are deleted so the log
+// directory cannot grow without bound. 0 keeps everything.
+const configuredRetention = Number(process.env.LOG_RETENTION_DAYS ?? 30);
+const LOG_RETENTION_DAYS = Number.isInteger(configuredRetention) && configuredRetention >= 0 ? configuredRetention : 30;
 
 type LogLevel = "info" | "warn" | "error";
 export type LogStreamEvent = { line: string; size: number };
@@ -37,12 +41,26 @@ function archivePath(path: string, day: string) {
   return candidate;
 }
 
+function pruneArchives(path: string, keep: number) {
+  if (keep <= 0) return;
+  const ext = extname(path);
+  const prefix = `${basename(path, ext)}-`;
+  const archives = readdirSync(dirname(path))
+    .filter((name) => name.startsWith(prefix) && name.endsWith(ext) && /^\d{4}-\d{2}-\d{2}(\.\d+)?$/.test(name.slice(prefix.length, name.length - ext.length)))
+    .sort()
+    .reverse();
+  for (const name of archives.slice(keep)) {
+    try { unlinkSync(join(dirname(path), name)); } catch { /* another replica may have removed it */ }
+  }
+}
+
 /** Rotate before the first write of a new configured local day. */
-export function rotateDailyLog(path: string, currentDay: string, knownDay: string | null = null, timeZone = "UTC") {
+export function rotateDailyLog(path: string, currentDay: string, knownDay: string | null = null, timeZone = "UTC", keepArchives = LOG_RETENTION_DAYS) {
   if (!existsSync(path)) return currentDay;
   const fileDay = knownDay ?? zonedDayHour(statSync(path).mtime, timeZone).day;
   if (fileDay === currentDay) return currentDay;
   renameSync(path, archivePath(path, fileDay));
+  pruneArchives(path, keepArchives);
   return currentDay;
 }
 

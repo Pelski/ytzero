@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createLoginThrottle, LOGIN_FAILURES_PER_ADDRESS, LOGIN_FAILURES_PER_USERNAME, LOGIN_WINDOW_MS } from "./loginThrottle";
+import { createLoginThrottle, LOGIN_FAILURES_PER_ADDRESS, LOGIN_FAILURES_PER_PEER, LOGIN_FAILURES_PER_USERNAME, LOGIN_WINDOW_MS } from "./loginThrottle";
 
 describe("login throttle", () => {
   test("locks a username after repeated failures, then releases after the window", () => {
@@ -60,5 +60,15 @@ describe("login throttle", () => {
     t = LOGIN_WINDOW_MS;
     throttle.fail("z", "z");
     expect(throttle.size()).toBe(2);
+  });
+
+  test("a peer that presents a new forwarded address for every guess is still stopped", () => {
+    const throttle = createLoginThrottle(() => 0);
+    for (let i = 0; i < LOGIN_FAILURES_PER_PEER; i++) {
+      expect(throttle.retryAfter(`203.0.113.${i}`, "owner", "192.168.1.50")).toBe(0);
+      throttle.fail(`203.0.113.${i}`, "owner", "192.168.1.50");
+    }
+    expect(throttle.retryAfter("198.51.100.7", "owner", "192.168.1.50")).toBeGreaterThan(0);
+    expect(throttle.retryAfter("198.51.100.7", "owner", "192.168.1.51")).toBe(0);
   });
 });

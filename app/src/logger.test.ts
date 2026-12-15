@@ -54,4 +54,17 @@ describe("daily log rotation", () => {
 
     expect(existsSync(path)).toBe(true);
   });
+
+  test("deletes archives beyond the retention count, oldest first", () => {
+    const path = tempLogPath();
+    const archive = (day: string) => join(dirname(path), `ytzero-${day}.log`);
+    for (const day of ["2026-07-21", "2026-07-22", "2026-07-23"]) writeFileSync(archive(day), day);
+    writeFileSync(join(dirname(path), "ytzero-notes.log"), "not an archive");
+    writeFileSync(path, "yesterday\n");
+
+    rotateDailyLog(path, "2026-07-25", "2026-07-24", "UTC", 2);
+
+    expect(["2026-07-21", "2026-07-22", "2026-07-23", "2026-07-24"].map((day) => existsSync(archive(day)))).toEqual([false, false, true, true]);
+    expect(existsSync(join(dirname(path), "ytzero-notes.log"))).toBe(true);
+  });
 });

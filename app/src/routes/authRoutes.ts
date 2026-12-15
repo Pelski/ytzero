@@ -2,7 +2,8 @@ import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { getSetting, setSetting } from "../db";
 import { log } from "../logger";
-import { requestClientAddress } from "../clientAddress";
+import { anonymousFlowRetryAfter } from "../authFlowLimit";
+import { requestClientAddress, requestPeerAddress } from "../clientAddress";
 import { loginThrottle } from "../loginThrottle";
 import { generateTemporaryPassword, uniqueProfileUsername } from "../profileCredentials";
 import {
@@ -89,14 +90,15 @@ api.post("/auth/password/login", async (c) => {
   const { username, password } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
   if (method !== "shared" && method !== "per_profile") return c.json({ error: "password login not enabled" }, 400);
   const address = requestClientAddress(c);
+  const peer = requestPeerAddress(c);
   const name = String(username ?? "");
-  const retryAfter = loginThrottle.retryAfter(address, name);
+  const retryAfter = loginThrottle.retryAfter(address, name, peer);
   if (retryAfter > 0) {
     c.header("Retry-After", String(retryAfter));
     return c.json({ error: "too many attempts", code: "login_throttled" }, 429);
   }
   // Counted before any await so parallel guesses cannot slip past the limit; refunded on success.
-  loginThrottle.fail(address, name);
+  loginThrottle.fail(address, name, peer);
   const reject = () => {
     log.warn("auth.login_failed", { method });
     return c.json({ error: "invalid credentials" }, 401);
@@ -107,7 +109,7 @@ api.post("/auth/password/login", async (c) => {
     // Verified even for a wrong username, so both failures take the same time.
     const passwordValid = await sharedAuth.verifyPassword(supplied);
     if ((expectedUser && name !== expectedUser) || !passwordValid) return reject();
-    loginThrottle.succeed(address, name);
+    loginThrottle.succeed(address, name, peer);
     c.header("Set-Cookie", authSessionCookie(await createSession(null, "account")));
     log.info("auth.login", { method, scope: "account" });
     return c.json({ ok: true });
@@ -117,7 +119,7 @@ api.post("/auth/password/login", async (c) => {
     ? await sharedAuth.verifyHash(supplied, row.password_hash)
     : await sharedAuth.verifyDecoy(supplied);
   if (!row || !passwordValid) return reject();
-  loginThrottle.succeed(address, name);
+  loginThrottle.succeed(address, name, peer);
   c.header("Set-Cookie", authSessionCookie(await createSession(row.id, "profile")));
   c.header("Set-Cookie", profileCookie(row.id), { append: true });
   log.info("auth.login", { method, scope: "profile", id: row.id });
@@ -127,6 +129,7 @@ api.post("/auth/password/login", async (c) => {
 api.post("/auth/passkey/login/options", async (c) => {
   const method = authMethod();
   if (method !== "shared" && method !== "per_profile") return c.json({ error: "not enabled" }, 400);
+  if (anonymousFlowRetryAfter(c) > 0) return c.json({ error: "too many attempts", code: "login_throttled" }, 429);
   const { options, flowId } = await passkeyLoginOptions(c, null);
   return c.json({ options, flowId });
 });
@@ -199,6 +202,7 @@ function oidcErrorDetail(e: any): Record<string, unknown> {
 
 api.get("/auth/oidc/login", async (c) => {
   try {
+    if (anonymousFlowRetryAfter(c) > 0) return c.text("Too many sign-in attempts. Try again later.", 429);
     const { url, flowId } = await oidcAuthUrl(c);
     c.header(
       "Set-Cookie",

@@ -100,7 +100,11 @@ export function requestOrigin(c: any): string {
 // on fetch/XHR). In dev the UI runs on a different port than the API and proxies
 // /api through, so WebAuthn must validate against the browser origin — not the
 // API's own host. Falls back to the derived origin for non-CORS requests.
+// With an explicit WEBAUTHN_RP_ID (usually a parent domain shared with other
+// sites) the client's Origin is not enough: a sibling site under that domain
+// could relay a ceremony, so only the app's own origin is accepted.
 export function webauthnOrigin(c: any): string {
+  if (process.env.WEBAUTHN_RP_ID) return requestOrigin(c);
   return c.req.header("origin") || requestOrigin(c);
 }
 
