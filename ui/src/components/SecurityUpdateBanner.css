@@ -1,0 +1,11 @@
+.security-update-banner { align-items: center; background: #c9303d; color: #fff; display: flex; gap: 12px; padding: 10px calc(32px + var(--safe-right)) 10px calc(32px + var(--safe-left)); }
+.security-update-banner__icon { flex: 0 0 auto; height: 20px; width: 20px; }
+.security-update-banner__copy { display: flex; flex: 1; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; line-height: 1.35; min-width: 0; }
+.security-update-banner__copy strong { font-weight: 700; }
+.security-update-banner .ui-button { background: #fff; color: #a3202c; flex: 0 0 auto; }
+.security-update-banner .ui-button:hover { background: #ffe5e7; }
+@media (max-width: 760px) {
+  .security-update-banner { align-items: flex-start; flex-wrap: wrap; padding: 10px calc(12px + var(--safe-right)) 10px calc(12px + var(--safe-left)); }
+  .security-update-banner__copy { flex-basis: calc(100% - 32px); }
+  .security-update-banner .ui-button { margin-left: 32px; }
+}

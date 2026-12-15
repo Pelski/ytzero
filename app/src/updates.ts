@@ -3,7 +3,7 @@ import { database } from "./database";
 import { log } from "./logger";
 import { COMMIT, isReleaseNewer, VERSION } from "./version";
 import { createNotification } from "./notifications";
-import { parseGitHubReleases, releasesNewerThan, type GitHubReleaseSummary } from "./githubReleases";
+import { parseGitHubReleases, pendingSecurityRelease, releasesNewerThan, type GitHubReleaseSummary } from "./githubReleases";
 
 export interface UpdateCheckResult {
   currentVersion: string;
@@ -22,6 +22,8 @@ const RELEASES_FALLBACK_URL = "https://github.com/Pelski/ytzero/releases";
 const CACHE_MS = 15 * 60_000;
 let cachedResult: { expiresAt: number; value: UpdateCheckResult } | null = null;
 let pendingCheck: Promise<UpdateCheckResult> | null = null;
+/** The last successful check, kept past the cache window so the security notice survives GitHub outages. */
+let lastResult: UpdateCheckResult | null = null;
 
 async function fetchLatestReleases(): Promise<UpdateCheckResult> {
   const response = await fetch(RELEASES_URL, {
@@ -54,9 +56,27 @@ export async function checkLatestRelease(): Promise<UpdateCheckResult> {
   if (pendingCheck) return pendingCheck;
   pendingCheck = fetchLatestReleases().then((value) => {
     cachedResult = { expiresAt: Date.now() + CACHE_MS, value };
+    lastResult = value;
     return value;
   }).finally(() => { pendingCheck = null; });
   return pendingCheck;
+}
+
+/**
+ * The pending security release the owner should install. GitHub is contacted only when
+ * this profile enabled automatic update checks; otherwise the last check (manual or
+ * automatic) answers, so turning checks off keeps the instance from calling out.
+ */
+export async function pendingSecurityUpdate(userId: number): Promise<GitHubReleaseSummary | null> {
+  let result = lastResult;
+  if (INTERVAL_HOURS.has(Number(getUserSetting(userId, "update_check_interval")))) {
+    try {
+      result = await checkLatestRelease();
+    } catch (error) {
+      log.warn("updates.security_check_failed", { error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return result ? pendingSecurityRelease(VERSION, result.releases) : null;
 }
 
 const INTERVAL_HOURS = new Set([1, 3, 6, 12, 24, 72, 168]);

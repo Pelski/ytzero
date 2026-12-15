@@ -5,6 +5,7 @@ import { normalizeScheduledProgressPlacement } from "../../../shared/scheduledPr
 import AppRoutes from "../AppRoutes";
 import ChildLockScreen from "../components/ChildLockScreen";
 import ChildNowWatching from "../components/ChildNowWatching";
+import SecurityUpdateBanner from "../components/SecurityUpdateBanner";
 import { Toast } from "../components/ui";
 import { DeArrowProvider } from "../dearrow";
 import { ENHANCE_CONFIGURATION_ELEMENT_ID, serializeEnhanceConfiguration } from "../enhanceBridge";
@@ -94,6 +95,7 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
               onPlay={play}
             />
             <main className="main" data-remote-start>
+              {isAdmin && location.pathname === "/" && <SecurityUpdateBanner />}
               <div className="content">
                 <AppRoutes appIconColor={preferences.appIconColor} childStatus={profile.childStatus}
                   channelOpenSync={normalizeChannelOpenSyncMode(preferences.appSettings?.channel_open_sync)}

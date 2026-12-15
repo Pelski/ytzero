@@ -312,6 +312,7 @@ export const api = {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json() as Promise<AppChangelog>;
   },
+  securityUpdate: () => http<{ release: { version: string; name: string; url: string } | null }>("/updates/security"),
   checkUpdates: () => http<UpdateCheck>("/updates/check", { method: "POST", body: "{}" }),
   notifications: () => sharedGet<{ notifications: AppNotification[]; unread: number }>("notifications", "/notifications"),
   readNotification: (id: number) => http<{ ok: true }>(`/notifications/${id}/read`, { method: "POST", body: "{}" }),

@@ -3,7 +3,7 @@ import { streamSSE } from "hono/streaming";
 import { appEventVisibleToUser, publishAppEvent, subscribeToAppEvents } from "../appEvents";
 import { database } from "../database";
 import { log, readRecentLogs, subscribeToLogs } from "../logger";
-import { checkLatestRelease } from "../updates";
+import { checkLatestRelease, pendingSecurityUpdate } from "../updates";
 import { COMMIT, VERSION } from "../version";
 import { refreshAll } from "../refresher";
 import { currentClusterStatus } from "../clusterRuntime";
@@ -124,6 +124,12 @@ api.post("/updates/check", async (c) => {
     log.warn("updates.manual_check_failed", { error: error instanceof Error ? error.message : String(error) });
     return c.json({ error: "GitHub update check failed" }, 502);
   }
+});
+
+api.get("/updates/security", async (c) => {
+  if (!isAdmin(c)) return c.json({ error: "admin only" }, 403);
+  const release = await pendingSecurityUpdate(currentUserId(c));
+  return c.json({ release: release && { version: release.version, name: release.name, url: release.url } });
 });
 
 api.get("/notifications", async (c) => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { parseGitHubReleases, releasesNewerThan } from "./githubReleases";
+import { parseGitHubReleases, pendingSecurityRelease, releasesNewerThan } from "./githubReleases";
 
 describe("GitHub update releases", () => {
   const releases = parseGitHubReleases([
@@ -52,5 +52,26 @@ describe("GitHub update releases", () => {
   test("returns an empty list for malformed GitHub payloads", () => {
     expect(parseGitHubReleases(null)).toEqual([]);
     expect(parseGitHubReleases({ tag_name: "2026.08.1" })).toEqual([]);
+  });
+});
+
+describe("security-fix releases", () => {
+  const releases = parseGitHubReleases([
+    { tag_name: "2027.01.3", body: "- Small fix" },
+    { tag_name: "2027.01.2", body: "Patched login.\n\n[[security-fix]]\n\n## Security\n- Fixed [[Security-Fix]] bypass" },
+    { tag_name: "2026.12.1", body: "[[security-fix]]\n- Old fix" },
+  ]);
+
+  test("flags the marker and removes it from the text", () => {
+    const flagged = releases.find((release) => release.version === "2027.01.2")!;
+    expect(flagged.securityFix).toBe(true);
+    expect(flagged.body).toBe("Patched login.\n\n## Security\n- Fixed bypass");
+    expect(flagged.notes).toEqual(["Fixed bypass"]);
+    expect(releases.find((release) => release.version === "2027.01.3")!.securityFix).toBe(false);
+  });
+
+  test("reports only a security release newer than the running version", () => {
+    expect(pendingSecurityRelease("2026.12.5", releases)?.version).toBe("2027.01.2");
+    expect(pendingSecurityRelease("2027.01.2", releases)).toBeNull();
   });
 });

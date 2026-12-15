@@ -4,7 +4,7 @@ import { useSettingsPageController } from "./useSettingsPageController";
 import { SettingsDisplayView } from "../components/settings/SettingsDisplayView";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { AlertTriangle, ArchiveRestore, ArrowRight, BellRing, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Download, ExternalLink, Eye, EyeOff, FileText, Filter, FolderUp, GripVertical, Info, LoaderCircle, Pencil, Play, Plug, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Tv, UserMinus, UserPlus, UsersRound, Wrench, X, Zap } from "lucide-react";
+import { AlertTriangle, ArchiveRestore, ArrowRight, BellRing, Check, CheckCircle2, ChevronDown, ChevronUp, Clock, Download, ExternalLink, Eye, EyeOff, FileText, Filter, FolderUp, GripVertical, Info, LoaderCircle, Pencil, Play, Plug, Plus, RefreshCw, RotateCcw, Search, ShieldAlert, ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Tv, UserMinus, UserPlus, UsersRound, Wrench, X, Zap } from "lucide-react";
 import { api, type AppChangelog, type AppLogs, type AppLogStreamEvent, type AppVersion, type AuthMethod, type Channel, type ChildLockStatus, type FilterRule, type MembersOnlyVisibility, type PluginManifest, type PluginSettingsResponse, type Profile, type ProfilePermissionArea, type ProfilePermissions, type Rule, type Tag, type UpdateCheck, type UserPlaylist, type UserPlaylistRule, type Video, SB_CATEGORIES } from "../api";
 import { NAV_ITEMS, normalizeNav, parseNavConfig, type NavConfigEntry } from "../nav";
 import { img } from "../img";
@@ -1314,10 +1314,10 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
                     return groups.map((group) => <section className="settings-release-group" key={group.key}>
                       <SectionHeader title={group.title} variant="subtle" />
                       <div className="settings-release-list">
-                        {group.releases.map((release) => <article className="settings-release" key={release.version}>
+                        {group.releases.map((release) => <article className={release.securityFix ? "settings-release settings-release--security" : "settings-release"} key={release.version}>
                           <header className="settings-release-head">
                             <div>
-                              <div className="settings-release-title"><strong>{release.name}</strong></div>
+                              <div className="settings-release-title"><strong>{release.name}</strong>{release.securityFix && <Badge variant="danger" size="sm"><ShieldAlert size={11} />{t("releaseSecurityFix")}</Badge>}</div>
                               {release.publishedAt && <span>{formatAppDate(release.publishedAt, locale, timeZone)}</span>}
                             </div>
                             <div className="settings-release-actions">

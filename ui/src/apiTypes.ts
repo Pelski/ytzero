@@ -1048,6 +1048,8 @@ export interface AppRelease {
   notes: string[];
   /** GitHub-flavoured Markdown release description; absent for entries built from commit subjects. */
   body?: string;
+  /** The release fixes a security issue (`[[security-fix]]` in its description). */
+  securityFix?: boolean;
   current?: boolean;
   available?: boolean;
   upcoming?: boolean;
