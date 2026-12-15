@@ -148,7 +148,10 @@ api.post("/auth/passkey/register/options", async (c) => {
 
 api.post("/auth/passkey/register/verify", async (c) => {
   const { flowId, response, label } = await c.req.json<Record<string, any>>().catch((): Record<string, any> => ({}));
-  await passkeyRegisterVerify(c, flowId, response, label);
+  // Same rule as register/options, re-checked for the redeeming request.
+  const registered = await passkeyRegisterVerify(c, flowId, response, label, (userId) =>
+    userId === null ? isPrimaryUser(c) : currentUserId(c) === userId);
+  if (!registered) return c.json({ error: "not allowed" }, 403);
   return c.json({ ok: true });
 });
 

@@ -159,28 +159,35 @@ export function clearAuthSessionCookie() {
 
 // ---------- short-lived challenge / state store (WebAuthn + OIDC) ----------
 
+// Each flow is bound to the ceremony that issued it through a value prefix (the
+// same convention as `tv-device:` pairing flows). A challenge issued for one
+// purpose can never be redeemed by another endpoint: a public login challenge
+// must not be usable to register a credential.
+type FlowKind = "webauthn-register" | "webauthn-login" | "oidc";
 type Flow = { value: string; userId: number | null; nonce?: string };
 const FLOW_TTL_MS = 5 * 60 * 1000;
 const databaseTimestamp = (milliseconds: number) => new Date(milliseconds).toISOString().replace("T", " ").slice(0, 19);
 
-async function putFlow(value: string, userId: number | null, nonce?: string): Promise<string> {
+async function putFlow(kind: FlowKind, value: string, userId: number | null, nonce?: string): Promise<string> {
   const id = crypto.randomUUID();
   const expiresAt = databaseTimestamp(Date.now() + FLOW_TTL_MS);
   await database.prepare("INSERT INTO auth_flows (id, value, user_id, nonce, expires_at) VALUES (?, ?, ?, ?, ?)")
-    .run(id, value, userId, nonce ?? null, expiresAt);
+    .run(id, `${kind}:${value}`, userId, nonce ?? null, expiresAt);
   // Opportunistic bounded-state cleanup; correctness never depends on it.
   void database.prepare("DELETE FROM auth_flows WHERE expires_at <= datetime('now')").run().catch(() => {});
   return id;
 }
-async function takeFlow(id: string | undefined): Promise<Flow | null> {
+async function takeFlow(kind: FlowKind, id: string | undefined): Promise<Flow | null> {
   if (!id) return null;
   // DELETE ... RETURNING makes a challenge single-use even when two callbacks
   // reach different replicas concurrently. Compare expiry in the database so
   // UTC text timestamps are never interpreted in the process-local timezone.
-  const flow = await database.prepare("DELETE FROM auth_flows WHERE id = ? AND expires_at > datetime('now') RETURNING value, user_id, nonce")
-    .get<{ value: string; user_id: number | null; nonce: string | null }>(id);
+  // Flow kinds contain no LIKE wildcards; a flow of another kind is left untouched.
+  const prefix = `${kind}:`;
+  const flow = await database.prepare("DELETE FROM auth_flows WHERE id = ? AND value LIKE ? AND expires_at > datetime('now') RETURNING value, user_id, nonce")
+    .get<{ value: string; user_id: number | null; nonce: string | null }>(id, `${prefix}%`);
   if (!flow) return null;
-  return { value: flow.value, userId: flow.user_id, ...(flow.nonce ? { nonce: flow.nonce } : {}) };
+  return { value: flow.value.slice(prefix.length), userId: flow.user_id, ...(flow.nonce ? { nonce: flow.nonce } : {}) };
 }
 
 // ---------- WebAuthn / passkeys ----------
@@ -229,18 +236,23 @@ export async function passkeyRegisterOptions(c: any, userId: number | null, user
     excludeCredentials: existing.map((cr) => ({ id: cr.credential_id })),
     authenticatorSelection: { residentKey: "preferred", userVerification: "preferred" },
   });
-  const flowId = await putFlow(options.challenge, userId);
+  const flowId = await putFlow("webauthn-register", options.challenge, userId);
   return { options, flowId };
 }
 
+// `mayRegisterFor` re-authorizes the redeeming request against the flow's target
+// (NULL = shared): the request that finishes registration must belong to the
+// principal that was allowed to start it. Returns null when it does not.
 export async function passkeyRegisterVerify(
   c: any,
   flowId: string | undefined,
   response: RegistrationResponseJSON,
-  label?: string
-) {
-  const flow = await takeFlow(flowId);
+  label: string | undefined,
+  mayRegisterFor: (userId: number | null) => boolean
+): Promise<{ user_id: number | null } | null> {
+  const flow = await takeFlow("webauthn-register", flowId);
   if (!flow) throw new Error("challenge expired");
+  if (!mayRegisterFor(flow.userId)) return null;
   const verification = await verifyRegistrationResponse({
     response,
     expectedChallenge: flow.value,
@@ -274,7 +286,7 @@ export async function passkeyLoginOptions(c: any, userId: number | null) {
       transports: cr.transports ? JSON.parse(cr.transports) : undefined,
     })),
   });
-  const flowId = await putFlow(options.challenge, userId);
+  const flowId = await putFlow("webauthn-login", options.challenge, userId);
   return { options, flowId };
 }
 
@@ -291,12 +303,19 @@ export async function passkeyLoginVerify(
   flowId: string | undefined,
   response: AuthenticationResponseJSON
 ): Promise<{ user_id: number | null }> {
-  const flow = await takeFlow(flowId);
+  const method = authMethod();
+  if (method !== "shared" && method !== "per_profile") throw new Error("passkey login not enabled");
+  const flow = await takeFlow("webauthn-login", flowId);
   if (!flow) throw new Error("challenge expired");
+  // Accept only credentials passkeyLoginOptions offers for the active method:
+  // shared credentials (user_id NULL) under shared login, profile credentials
+  // otherwise, and only the flow's profile when it targeted one.
   const cred = await database
-    .prepare("SELECT * FROM webauthn_credentials WHERE credential_id = ?")
+    .prepare(method === "shared"
+      ? "SELECT * FROM webauthn_credentials WHERE credential_id = ? AND user_id IS NULL"
+      : "SELECT * FROM webauthn_credentials WHERE credential_id = ? AND user_id IS NOT NULL")
     .get<CredRow>(response.id);
-  if (!cred) throw new Error("unknown credential");
+  if (!cred || (flow.userId !== null && cred.user_id !== flow.userId)) throw new Error("unknown credential");
   const verification = await verifyAuthenticationResponse({
     response,
     expectedChallenge: flow.value,
@@ -377,7 +396,7 @@ export async function oidcAuthUrl(c: any): Promise<{ url: string; flowId: string
     nonce,
   });
   // Store the verifier keyed by a flow id we put in a cookie; correlate on callback.
-  const flowId = await putFlow(JSON.stringify({ codeVerifier, state }), null, nonce);
+  const flowId = await putFlow("oidc", JSON.stringify({ codeVerifier, state }), null, nonce);
   return { url: url.href, flowId };
 }
 
@@ -404,7 +423,7 @@ export async function oidcCallback(
   flowId: string | undefined,
   currentUrl: string
 ): Promise<{ user_id: number | null; mode: "mapped" | "gateway"; is_admin: boolean; permission_group_uuid: string | null }> {
-  const flow = await takeFlow(flowId);
+  const flow = await takeFlow("oidc", flowId);
   if (!flow) throw new Error("login flow expired");
   const { codeVerifier, state } = JSON.parse(flow.value) as { codeVerifier: string; state: string };
   const config = await getOidcConfig();

@@ -148,6 +148,8 @@ Profile switching is disabled internally — the profile menu offers a sign-out 
 
 Passkeys (WebAuthn) are supported for the **Shared** and **Login per profile** methods, alongside or instead of passwords.
 
+- A passkey is tied to where it was added: a passkey added from **Authentication settings** belongs to the shared household login and signs in only while **Shared** is active; a passkey a profile added for itself signs in only while **Login per profile** is active.
+- Adding a passkey requires a signed-in session: the primary profile for the shared login, or the profile the passkey is for.
 - The WebAuthn Relying Party ID and origin are derived from the request host. Behind a reverse proxy, set [`APP_URL`](Configuration) (and `WEBAUTHN_RP_ID` if needed) so registration and login validate against the correct domain.
 - Passkeys require a secure context (HTTPS, or `localhost`).
 
