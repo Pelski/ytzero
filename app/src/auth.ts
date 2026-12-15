@@ -440,28 +440,67 @@ export async function oidcCallback(
 
   if (mode === "gateway") return { user_id: null, mode, is_admin, permission_group_uuid: null };
 
-  // mapped: resolve the configured claim to a profile.
+  const user_id = await resolveMappedOidcProfile(claims as Record<string, unknown>);
+  const permission_group_uuid = matchedExternalRoleUuid(externalRoleMappingConfig("auth_oidc_role_mappings"), groups);
+  return { user_id, mode, is_admin, permission_group_uuid };
+}
+
+// Mapped mode. The first identity (issuer + subject) that signs in to a profile
+// is bound to it and keeps it even if its claims change later. The configured
+// claim only selects a profile that no identity has used yet, so a claim a user
+// can edit on their own IdP account (email, usernames) can never move a bound
+// profile to another account. An email claim must be verified by the provider.
+export async function resolveMappedOidcProfile(claims: Record<string, unknown>): Promise<number> {
+  const issuer = typeof claims.iss === "string" ? claims.iss : "";
+  const subject = typeof claims.sub === "string" ? claims.sub : "";
+  if (!issuer || !subject) throw new Error("identity claim missing");
+  const bound = await database.prepare("SELECT id FROM users WHERE oidc_issuer = ? AND oidc_sub = ?")
+    .get<{ id: number }>(issuer, subject);
+  if (bound) return bound.id;
+
   const claimName = getSetting("auth_oidc_claim") || "preferred_username";
-  const claimValue = String((claims as any)[claimName] ?? (claims as any).sub ?? "");
+  const emailClaim = claimName.toLowerCase() === "email";
+  const claimed = claims[claimName];
+  if (emailClaim && claimed != null && claims.email_verified !== true && claims.email_verified !== "true") {
+    throw new Error("identity email is not verified");
+  }
+  const claimValue = String(claimed ?? subject).trim();
   if (!claimValue) throw new Error("identity claim missing");
 
-  let row = await database.prepare("SELECT id FROM users WHERE oidc_subject = ?").get<{ id: number }>(claimValue);
-  if (!row) {
-    if (getSetting("auth_oidc_autocreate") === "1") {
-      const nextOrder = (await database.prepare("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM users").get<{ n: number }>())!.n;
-      const name = String((claims as any).name ?? (claims as any).preferred_username ?? claimValue);
-      const created = await database
-        .prepare("INSERT INTO users (name, avatar_color, oidc_subject, sort_order, portable_uuid) VALUES (?, ?, ?, ?, ?) RETURNING id")
-        .get<{ id: number }>(name, "#7c5cff", claimValue, nextOrder, crypto.randomUUID());
-      if (!created) throw new Error("profile creation did not return an id");
-      await assignDefaultPermissionGroup(created.id);
-      row = created;
-    } else {
-      throw new Error("no profile mapped to this identity");
-    }
+  // Same comparison the profile API uses when it stores mapped identities.
+  const comparison = emailClaim ? "lower(oidc_subject) = lower(?)" : "oidc_subject = ?";
+  const row = await database.prepare(`SELECT id, oidc_sub FROM users WHERE ${comparison}`)
+    .get<{ id: number; oidc_sub: string | null }>(claimValue);
+  if (row) {
+    const bind = row.oidc_sub === null
+      ? await database.prepare("UPDATE users SET oidc_issuer = ?, oidc_sub = ? WHERE id = ? AND oidc_sub IS NULL RETURNING id")
+        .get<{ id: number }>(issuer, subject, row.id)
+      : null;
+    if (!bind) throw new Error("profile is bound to another identity");
+    return row.id;
   }
-  const permission_group_uuid = matchedExternalRoleUuid(externalRoleMappingConfig("auth_oidc_role_mappings"), groups);
-  return { user_id: row.id, mode, is_admin, permission_group_uuid };
+  if (getSetting("auth_oidc_autocreate") !== "1") throw new Error("no profile mapped to this identity");
+  const nextOrder = (await database.prepare("SELECT COALESCE(MAX(sort_order), -1) + 1 AS n FROM users").get<{ n: number }>())!.n;
+  const name = String(claims.name ?? claims.preferred_username ?? claimValue);
+  const created = await database
+    .prepare("INSERT INTO users (name, avatar_color, oidc_subject, oidc_issuer, oidc_sub, sort_order, portable_uuid) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id")
+    .get<{ id: number }>(name, "#7c5cff", claimValue, issuer, subject, nextOrder, crypto.randomUUID());
+  if (!created) throw new Error("profile creation did not return an id");
+  await assignDefaultPermissionGroup(created.id);
+  return created.id;
+}
+
+// Changing a profile's mapped value hands it to whichever identity presents the
+// new value first, so the previous binding is released. An unchanged value keeps it.
+export async function mapOidcProfileIdentity(id: number, identity: string | null): Promise<void> {
+  const current = await database.prepare("SELECT oidc_subject FROM users WHERE id = ?").get<{ oidc_subject: string | null }>(id);
+  if (!current || current.oidc_subject === identity) return;
+  await database.prepare("UPDATE users SET oidc_subject = ?, oidc_issuer = NULL, oidc_sub = NULL WHERE id = ?").run(identity, id);
+}
+
+// Bindings are only meaningful for the issuer that created them.
+export async function releaseOidcIdentityBindings(): Promise<void> {
+  await database.prepare("UPDATE users SET oidc_issuer = NULL, oidc_sub = NULL WHERE oidc_sub IS NOT NULL").run();
 }
 
 // ---------- proxy header ----------

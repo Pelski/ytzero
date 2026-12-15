@@ -23,6 +23,8 @@ import {
   passkeyRegisterVerify,
   proxyHeaderValue,
   proxyGroupsHeaderValue,
+  releaseOidcIdentityBindings,
+  mapOidcProfileIdentity,
   requestOrigin,
   resolveProxyUser,
   sharedAuth,
@@ -311,7 +313,11 @@ api.put("/auth/config", async (c) => {
 
   if (body.oidc) {
     const o = body.oidc;
-    if (o.issuer !== undefined) await setSetting("auth_oidc_issuer", String(o.issuer).trim());
+    if (o.issuer !== undefined) {
+      const issuer = String(o.issuer).trim();
+      if (issuer !== (getSetting("auth_oidc_issuer") || "")) await releaseOidcIdentityBindings();
+      await setSetting("auth_oidc_issuer", issuer);
+    }
     if (o.client_id !== undefined) await setSetting("auth_oidc_client_id", String(o.client_id).trim());
     if (o.client_secret) await setSetting("auth_oidc_client_secret", String(o.client_secret)); // keep existing if not provided
     if (o.scopes !== undefined) await setSetting("auth_oidc_scopes", String(o.scopes));
@@ -336,7 +342,7 @@ api.put("/auth/config", async (c) => {
     for (const p of body.profiles) {
       const id = Number(p.id);
       if (!await database.prepare("SELECT 1 FROM users WHERE id = ?").get(id)) continue;
-      if (p.oidc_subject !== undefined) await database.prepare("UPDATE users SET oidc_subject = ? WHERE id = ?").run(String(p.oidc_subject).trim() || null, id);
+      if (p.oidc_subject !== undefined) await mapOidcProfileIdentity(id, String(p.oidc_subject).trim() || null);
       if (p.proxy_match !== undefined) await database.prepare("UPDATE users SET proxy_match = ? WHERE id = ?").run(String(p.proxy_match).trim() || null, id);
     }
   }

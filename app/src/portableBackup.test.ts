@@ -400,7 +400,8 @@ describe("portable backup classification and restore", () => {
     setSetting("child_lock_enabled", "1");
     setSetting("child_lock_pin_hash", "CHILD-PIN-HASH-DO-NOT-EXPORT");
     setSetting("profile_admin_only_areas", '["settings","profiles"]');
-    db.prepare("UPDATE users SET oidc_subject = ?, is_admin = 1 WHERE id = 1").run("profile-identity-do-not-export@example.com");
+    db.prepare("UPDATE users SET oidc_subject = ?, oidc_issuer = ?, oidc_sub = ?, is_admin = 1 WHERE id = 1")
+      .run("profile-identity-do-not-export@example.com", "https://issuer-do-not-export.example", "BOUND-SUBJECT-DO-NOT-EXPORT");
     db.prepare("UPDATE channels SET feed_refresh_attempted_at = ?, feed_refresh_failures = ? WHERE channel_id = 'UCportable'")
       .run("2099-12-31 23:59:58", 987654321);
     db.prepare(`INSERT INTO channel_posts(post_id,channel_id,body,url) VALUES('cache-post-do-not-export','UCportable','COMMUNITY-CACHE-DO-NOT-EXPORT','https://youtube.com/post/cache-post-do-not-export')`).run();
@@ -423,6 +424,8 @@ describe("portable backup classification and restore", () => {
     expect(serialized).not.toContain("profile_admin_only_areas");
     expect(serialized).toContain('"appearance"');
     expect(serialized).not.toContain("profile-identity-do-not-export@example.com");
+    expect(serialized).not.toContain("issuer-do-not-export");
+    expect(serialized).not.toContain("BOUND-SUBJECT-DO-NOT-EXPORT");
     expect(serialized).not.toContain('"is_admin"');
     expect(serialized).not.toContain("2099-12-31 23:59:58");
     expect(serialized).not.toContain("987654321");

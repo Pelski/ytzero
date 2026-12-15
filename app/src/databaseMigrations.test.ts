@@ -113,6 +113,7 @@ describe("cross-database schema migrations", () => {
 
   test("repairs cluster download columns when an earlier migration 105 was already recorded", async () => {
     const database = new AsyncDatabaseClient("sqlite", ":memory:");
+    await database.exec("CREATE TABLE users (id INTEGER PRIMARY KEY)");
     await database.exec("CREATE TABLE downloads (video_id TEXT PRIMARY KEY)");
     await database.exec("CREATE TABLE videos (video_id TEXT PRIMARY KEY, channel_id TEXT, published_at TEXT, live_status TEXT, is_private INTEGER NOT NULL DEFAULT 0, is_unavailable INTEGER NOT NULL DEFAULT 0)");
     await database.exec("CREATE TABLE user_playlists (id INTEGER PRIMARY KEY)");

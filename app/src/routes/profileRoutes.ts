@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono";
 import { mkdirSync, rmSync } from "node:fs";
 import { resolve } from "node:path";
 import { publishAppEvent } from "../appEvents";
-import { authMethod, hashPassword } from "../auth";
+import { authMethod, hashPassword, mapOidcProfileIdentity } from "../auth";
 import {
   childStatus,
   clearChildLockFailures,
@@ -247,7 +247,7 @@ api.patch("/profiles/:id", async (c) => {
     if (!identity) return c.json({ error: `${mapping.claim} identity required` }, 400);
     if (!validOidcIdentity(identity, mapping.claim)) return c.json({ error: `invalid ${mapping.claim} identity` }, 400);
     if (await oidcIdentityExists(identity, mapping.claim, id)) return c.json({ error: "OIDC identity is already assigned" }, 409);
-    await database.prepare("UPDATE users SET oidc_subject = ? WHERE id = ?").run(identity, id);
+    await mapOidcProfileIdentity(id, identity);
   }
   // is_child: admin-only, so a child profile can never unmark itself. The
   // primary profile is the household admin and cannot be a child profile.

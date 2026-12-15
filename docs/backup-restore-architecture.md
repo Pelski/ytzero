@@ -643,7 +643,10 @@ contains no token, digest, signing key or label.
   target profile's current preference unchanged (new profiles default to the
   neutral tone).
 - `users`: display name, color, avatar reference, order, and child/adult role.
-  Exclude usernames, hashes, OIDC subjects, proxy mappings, and PIN hashes.
+  Exclude usernames, hashes, OIDC subjects, the OIDC issuer/subject a mapped
+  profile is bound to (`oidc_issuer`, `oidc_sub`; machine-bound security state
+  that is meaningless for another identity provider), proxy mappings, and PIN
+  hashes.
 - `user_channels`: subscriptions and portable per-channel playback/caption/
   members-only overrides. The per-channel Shorts main-feed opt-in is portable
   configuration in `profile.subscriptions` schema v2; older v1 archives inherit
