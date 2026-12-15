@@ -6,6 +6,8 @@ export interface GitHubReleaseSummary {
   publishedAt: string;
   url: string;
   notes: string[];
+  /** The release description as written on GitHub (GitHub-flavoured Markdown). */
+  body: string;
 }
 
 interface GitHubRelease {
@@ -25,6 +27,13 @@ export function releaseNotesFromBody(body: unknown): string[] {
     .map((line) => line.trim())
     .filter((line) => /^[-*]\s+/.test(line))
     .map((line) => line.replace(/^[-*]\s+/, ""));
+}
+
+const MAX_RELEASE_BODY_CHARS = 20_000;
+
+/** The Markdown release description, bounded so a release cannot bloat the update check response. */
+export function releaseBody(body: unknown): string {
+  return typeof body === "string" ? body.replace(/\r\n?/g, "\n").trim().slice(0, MAX_RELEASE_BODY_CHARS) : "";
 }
 
 export function parseGitHubReleases(value: unknown): GitHubReleaseSummary[] {
@@ -50,6 +59,7 @@ export function parseGitHubReleases(value: unknown): GitHubReleaseSummary[] {
       publishedAt: typeof release.published_at === "string" ? release.published_at : "",
       url: typeof release.html_url === "string" ? release.html_url : "https://github.com/Pelski/ytzero/releases",
       notes: releaseNotesFromBody(release.body),
+      body: releaseBody(release.body),
     }));
 
   return releases.sort((left, right) => compareVersions(right.version, left.version) ?? 0);

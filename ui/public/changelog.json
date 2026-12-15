@@ -1,10 +1,134 @@
 {
   "releases": [
     {
+      "version": "2026.12.9",
+      "name": "2026.12.9 - Locked doors",
+      "publishedAt": "2026-12-15T22:14:05Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.9",
+      "body": "A security and stability release. Updating is strongly recommended for every instance that uses built-in login or OIDC.\n\n## Security\n\n- **Passkeys can no longer be added without signing in.** With *Shared login* or *Login per profile* active, an unauthenticated visitor could register their own passkey and sign in as the primary profile, then change the authentication settings and lock the owner out. A passkey can now be added only from a signed-in session: the primary profile for the shared login, or the profile the passkey is for. Each passkey also signs in only under the method it belongs to: shared passkeys under *Shared login*, profile passkeys under *Login per profile*. (GHSA-cq69-77mq-xprh)\n- **OIDC mapped profiles are tied to the account that first used them.** In *Identity → one profile* mode, any account at your identity provider could sign in to a profile by setting that profile's mapped email on itself. The first account that signs in to a profile is now bound to it, by the provider's issuer and account ID (`sub`). It keeps the profile even if its email or username changes, and no other account can take the profile over. With the `email` claim, the provider must also mark the address as verified. Existing profiles are bound on their next sign-in. To hand a profile to a different account, change its mapped value, or clear it, save, and enter it again. Changing the issuer URL releases every binding. (GHSA-2rg7-x6rq-8pgv)\n\n> [!IMPORTANT]\n> **Don't expose YT Zero directly to the internet.** Built-in login protects your profiles, but it shouldn't be the only thing standing between your instance and the whole internet. Keep YT Zero on your home network and reach it remotely through a VPN such as WireGuard or Tailscale. If you must publish it, put it behind a reverse proxy with HTTPS and an extra authentication layer (for example Authelia, Authentik or your proxy's access control). Keep the image up to date, use strong unique passwords, and limit who has accounts at your identity provider.\n\n## Fixes\n\n- **The container no longer stops after a video is marked as watched.** With the TubeArchivist plugin's watched sync enabled, sending the watched state to TubeArchivist could hit a database error that ended the whole process, and the container stayed down until it was restarted by hand. Background work started during a database change now runs safely after that change is saved, and a failed watched sync is retried instead of stopping the app. (#253)",
+      "notes": [
+        "**Passkeys can no longer be added without signing in.** With *Shared login* or *Login per profile* active, an unauthenticated visitor could register their own passkey and sign in as the primary profile, then change the authentication settings and lock the owner out. A passkey can now be added only from a signed-in session: the primary profile for the shared login, or the profile the passkey is for. Each passkey also signs in only under the method it belongs to: shared passkeys under *Shared login*, profile passkeys under *Login per profile*. (GHSA-cq69-77mq-xprh)",
+        "**OIDC mapped profiles are tied to the account that first used them.** In *Identity → one profile* mode, any account at your identity provider could sign in to a profile by setting that profile's mapped email on itself. The first account that signs in to a profile is now bound to it, by the provider's issuer and account ID (`sub`). It keeps the profile even if its email or username changes, and no other account can take the profile over. With the `email` claim, the provider must also mark the address as verified. Existing profiles are bound on their next sign-in. To hand a profile to a different account, change its mapped value, or clear it, save, and enter it again. Changing the issuer URL releases every binding. (GHSA-2rg7-x6rq-8pgv)",
+        "**The container no longer stops after a video is marked as watched.** With the TubeArchivist plugin's watched sync enabled, sending the watched state to TubeArchivist could hit a database error that ended the whole process, and the container stayed down until it was restarted by hand. Background work started during a database change now runs safely after that change is saved, and a failed watched sync is retried instead of stopping the app. (#253)"
+      ]
+    },
+    {
+      "version": "2026.12.7",
+      "name": "2026.12.7 - Lost in translation",
+      "publishedAt": "2026-12-14T21:28:58Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.7",
+      "body": "A small follow-up that lets each profile keep a video's original audio instead of a dubbed track.\n\n## Improvements\n\n- **Choose between the original audio and a dub.** Since 2026.12.1, audio mode, streams and downloads have preferred the dubbed track matching the profile language. With auto-dubbing now widespread, that often meant an AI dub instead of the original voice. Settings → Playback → *Audio track* now lets each profile pick *Dub in my language* (the current behaviour, still the default) or *Original audio*, which always uses the video's source track. The choice applies to new downloads, local playback and audio mode. Audio already saved in a downloaded file stays as it is; download the video again to replace it. (#252)",
+      "notes": [
+        "**Choose between the original audio and a dub.** Since 2026.12.1, audio mode, streams and downloads have preferred the dubbed track matching the profile language. With auto-dubbing now widespread, that often meant an AI dub instead of the original voice. Settings → Playback → *Audio track* now lets each profile pick *Dub in my language* (the current behaviour, still the default) or *Original audio*, which always uses the video's source track. The choice applies to new downloads, local playback and audio mode. Audio already saved in a downloaded file stays as it is; download the video again to replace it. (#252)"
+      ]
+    },
+    {
+      "version": "2026.12.6",
+      "name": "2026.12.6 - Easy on the memory",
+      "publishedAt": "2026-12-13T21:39:06Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.6",
+      "body": "A follow-up that keeps large downloads from exhausting server memory, plus a round of dependency upgrades.\n\n## Fixes\n\n- **Large downloads play without filling memory.** Playing a downloaded video with the local player could make the server read the whole file into memory as fast as the disk allowed. On multi-gigabyte videos that ended in an out-of-memory kill and a restart loop every minute or two. Downloads, local channel videos and the Invidious-compatible API now stream from disk at the pace the player reads, so memory stays flat no matter how large the file is. (#251)\n\n## Under the hood\n\n- **Bun 1.4.** Docker images now run on Bun 1.4.\n- **Dependency upgrades.** Hono 5, React Router 7, Vite 8, TypeScript 7 and several smaller libraries are updated to their latest major versions. Nothing should look or behave differently.",
+      "notes": [
+        "**Large downloads play without filling memory.** Playing a downloaded video with the local player could make the server read the whole file into memory as fast as the disk allowed. On multi-gigabyte videos that ended in an out-of-memory kill and a restart loop every minute or two. Downloads, local channel videos and the Invidious-compatible API now stream from disk at the pace the player reads, so memory stays flat no matter how large the file is. (#251)",
+        "**Bun 1.4.** Docker images now run on Bun 1.4.",
+        "**Dependency upgrades.** Hono 5, React Router 7, Vite 8, TypeScript 7 and several smaller libraries are updated to their latest major versions. Nothing should look or behave differently."
+      ]
+    },
+    {
+      "version": "2026.12.5",
+      "name": "2026.12.5 - Right of way",
+      "publishedAt": "2026-12-10T00:33:47Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.5",
+      "body": "A quick follow-up to 2026.12.4.\n\n## Fixes\n\n- **Syncing one channel no longer waits behind background work.** A sync you start yourself for a single channel now counts as a manual action and runs right away. Automatic and bulk syncs still follow the request budget.\n- **Cleaner shutdown.** Background work waiting for the request budget no longer keeps the server process running, and saving the traffic state while the database is closing only logs a warning instead of crashing.",
+      "notes": [
+        "**Syncing one channel no longer waits behind background work.** A sync you start yourself for a single channel now counts as a manual action and runs right away. Automatic and bulk syncs still follow the request budget.",
+        "**Cleaner shutdown.** Background work waiting for the request budget no longer keeps the server process running, and saving the traffic state while the database is closing only logs a warning instead of crashing."
+      ]
+    },
+    {
+      "version": "2026.12.4",
+      "name": "2026.12.4 - Mind the traffic",
+      "publishedAt": "2026-12-10T00:22:50Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.4",
+      "body": "Background work now adapts to how much traffic this server is allowed to send, so syncing keeps going without crowding out what you open yourself.\n\n## Improvements\n\n- **Adaptive request budget.** All outgoing requests share one budget that learns how many requests per minute this server's address can send. When the site starts limiting requests, background work slows down right away and recovers gradually; what you open yourself is never delayed. Background work uses at most 80% of the budget, so there is always room for manual actions.\n- **Outgoing traffic view.** Settings → System → *Outgoing traffic* shows the current budget, recent rate, limited and failed requests, a 24-hour chart, a breakdown by request type and the history of budget changes.\n- **Fewer wasted requests.** Live status is checked on every pass only for channels that are live or have something scheduled; channels that streamed before are checked every 30 minutes and the rest every few hours. Imported videos that were deleted are marked unavailable instead of being retried over and over.\n\n## Fixes\n\n- **Shorts detection from feeds.** Shorts are recognised directly from their feed links, and checks that were refused no longer back off as if they had failed for good.",
+      "notes": [
+        "**Adaptive request budget.** All outgoing requests share one budget that learns how many requests per minute this server's address can send. When the site starts limiting requests, background work slows down right away and recovers gradually; what you open yourself is never delayed. Background work uses at most 80% of the budget, so there is always room for manual actions.",
+        "**Outgoing traffic view.** Settings → System → *Outgoing traffic* shows the current budget, recent rate, limited and failed requests, a 24-hour chart, a breakdown by request type and the history of budget changes.",
+        "**Fewer wasted requests.** Live status is checked on every pass only for channels that are live or have something scheduled; channels that streamed before are checked every 30 minutes and the rest every few hours. Imported videos that were deleted are marked unavailable instead of being retried over and over.",
+        "**Shorts detection from feeds.** Shorts are recognised directly from their feed links, and checks that were refused no longer back off as if they had failed for good."
+      ]
+    },
+    {
+      "version": "2026.12.3",
+      "name": "2026.12.3 - To download or not to download",
+      "publishedAt": "2026-12-09T18:15:08Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.3",
+      "body": "A small follow-up that makes changing the filename template and re-downloading removed videos practical.\n\n## Improvements\n\n- **Rename existing files when the filename template changes.** Saving a new filename template under Downloads → Configuration now asks whether to rename files that were already downloaded. Choosing *Rename files* moves each video together with its subtitles, thumbnail, NFO and manifest to the new name and removes folders that became empty; *Keep current names* only applies the template to future downloads. A file whose new name is already taken is left untouched and reported.\n- **Let automation download removed videos again.** Videos whose copies were removed, by hand, by cleanup or by deleting the files from disk, are now listed under Downloads → Library → *Removed downloads*. Clearing the mark for one video or for all of them lets your automation rules queue them again, as long as they still match a rule.",
+      "notes": [
+        "**Rename existing files when the filename template changes.** Saving a new filename template under Downloads → Configuration now asks whether to rename files that were already downloaded. Choosing *Rename files* moves each video together with its subtitles, thumbnail, NFO and manifest to the new name and removes folders that became empty; *Keep current names* only applies the template to future downloads. A file whose new name is already taken is left untouched and reported.",
+        "**Let automation download removed videos again.** Videos whose copies were removed, by hand, by cleanup or by deleting the files from disk, are now listed under Downloads → Library → *Removed downloads*. Clearing the mark for one video or for all of them lets your automation rules queue them again, as long as they still match a rule."
+      ]
+    },
+    {
+      "version": "2026.12.2",
+      "name": "2026.12.2 - Native installs fixed",
+      "publishedAt": "2026-12-09T08:59:25Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.2",
+      "body": "A small follow-up to the holiday release that fixes native installations.\n\n## Fixes\n\n- **Native installs start again.** Installations made with `scripts/install.sh` (Proxmox LXC, VMs, bare metal) failed to start since 2026.08.36 with `Cannot find module '../../shared/...'`, because the release archive did not include the shared modules the server depends on. The archive now ships them, and the installer lays out the app next to them. Re-running the installer updates an existing installation in place; your data and `/etc/ytzero/ytzero.env` are left untouched. Docker images were not affected. (#248)\n- **YouTube error 153 in Safari.** When the embedded player reports error 153, the warning now links to a troubleshooting guide. A common cause is Cloudflare's *Add security headers* Managed Transform overriding the page's `Referrer-Policy`; the guide explains how to fix it.",
+      "notes": [
+        "**Native installs start again.** Installations made with `scripts/install.sh` (Proxmox LXC, VMs, bare metal) failed to start since 2026.08.36 with `Cannot find module '../../shared/...'`, because the release archive did not include the shared modules the server depends on. The archive now ships them, and the installer lays out the app next to them. Re-running the installer updates an existing installation in place; your data and `/etc/ytzero/ytzero.env` are left untouched. Docker images were not affected. (#248)",
+        "**YouTube error 153 in Safari.** When the embedded player reports error 153, the warning now links to a troubleshooting guide. A common cause is Cloudflare's *Add security headers* Managed Transform overriding the page's `Referrer-Policy`; the guide explains how to fix it."
+      ]
+    },
+    {
+      "version": "2026.12.1",
+      "name": "2026.12.1 - Merry Christmas!",
+      "publishedAt": "2026-12-08T15:13:48Z",
+      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.12.1",
+      "body": "YT Zero is no longer actively developed (see #240), but I still use it every day, so fixes keep landing from time to time. This holiday release collects a long list of them, together with a few things that made the season brighter: seasonal themes, a native live chat, a much faster Pulse, and new ways to make cards your own.\n\n## Seasonal themes\n\nYT Zero can now dress up for the occasion. Pick one of 20 themes, from Christmas, New Year and Halloween to calm moods like Winter, Rain, Space or Retro, or leave it on **Automatic** and let the calendar decide.\n\n- Each theme brings gentle particles and a matching accessory on the app logo, with its own colours and a subtle animation.\n- Choose where the particles live: behind the page (default), over the page, only in the top bar, or nowhere at all.\n- Hide the occasions you don't celebrate, and adjust the dates of every theme. One click turns the four seasons into a year-round backdrop, while holidays still take over on their days.\n- Effects pause in fullscreen and respect reduced-motion settings.\n\n## Live chat, right next to the stream\n\nLive streams now show their chat natively, in the same panel as Watch together. In theater mode the chat sits on the player's edge and folds away when you want the picture alone; on narrow screens it moves under the player. Temporary hiccups reconnect quietly instead of declaring the chat unavailable.\n\n## Make it yours\n\n- **Card materials**: keep the familiar look or switch cards to Crystal, Frost, Dew, Silk, Smoke, Ember, Nacre, Onyx or Brushed metal.\n- **Card tint**: add a soft wash of any colour to cards, with adjustable strength; text stays readable.\n- **Interface font**: choose any font installed on your device, per profile.\n- **Feed day dividers** and a choice of where started scheduled videos appear: Scheduled, Continue watching, or both.\n\n## Playlists that behave\n\n- Reorder personal playlists by dragging or with the move buttons.\n- Play or resume any playlist straight from the sidebar, as video or audio only.\n- Removing a video from a playlist now sticks, and clearing temporary videos no longer empties playlists, the queue or liked videos.\n\n## A faster, more meaningful Pulse\n\nPulse has been rebuilt: it loads in milliseconds even on very large libraries and shows new statistics, including finished videos, length habits, subscription coverage, unwatched followed channels, plan follow-through and streak records. The yearly chart is grouped by week, and time saved by SponsorBlock skips in YT Zero Enhance is now counted.\n\n## Smarter playback and language\n\n- Audio mode, streams and downloads prefer the dubbed track in your language when a video has one; player and caption language follow your profile.\n- Videos that cannot be embedded open directly in the built-in player.\n- Videos YouTube refuses to the server can still be opened by retrying with your account cookies.\n- A new quality menu lets you pick the quality and codec of direct streams, with stable volume, voice boost and a sleep timer.\n- Auto-fullscreen on rotate follows the phone's physical orientation, so it works with Android rotation lock on.\n- Opening a video autoplays by default, with a setting to turn it off.\n\n## For families and downloads\n\n- A child can ask for a video again after retention removed their copy.\n- Scheduled download rules can set a maximum video duration.\n- Downloaded videos have a **Download subtitles** button for captions YouTube published later.\n\n## Open for other apps\n\nAn opt-in, Invidious-compatible API with per-profile client tokens lets third-party clients connect to your instance. See [Third-Party Clients](https://github.com/Pelski/ytzero/wiki/Third-Party-Clients) in the wiki.\n\n## Worth a look\n\n- Search suggests your followed channels as you type; an opt-in plugin adds YouTube query completions.\n- Local channels can be created from a folder on the server.\n- Public share links can include the current time.\n- Watching an external video no longer follows its channel without asking.\n- Marking a partially watched video as watched removes it from Continue watching.\n- With Shorts disabled entirely, unclassified videos no longer slip into the feed.\n- Private and deleted videos disappear from feeds, channels, Live and related videos.\n- Streams that never started no longer hold the Live page.\n- Video titles stay in the language you chose.\n- Clickbait-free thumbnails work for videos without community submissions.\n- Relative dates no longer read \"0 years ago\".\n- Faster page loads across the app, with a lighter main feed and smaller downloads per language.\n- Infinite scroll fades new videos in, and loading placeholders match the page they stand in for.\n- Text fields work properly with remote and D-pad navigation.\n\nMerry Christmas and a happy New Year! 🎄\n\n<!-- Release notes generated using configuration in .github/release.yml at 2026.12.1 -->\n\n**Full Changelog**: https://github.com/Pelski/ytzero/compare/2026.09.9...2026.12.1",
+      "notes": [
+        "Each theme brings gentle particles and a matching accessory on the app logo, with its own colours and a subtle animation.",
+        "Choose where the particles live: behind the page (default), over the page, only in the top bar, or nowhere at all.",
+        "Hide the occasions you don't celebrate, and adjust the dates of every theme. One click turns the four seasons into a year-round backdrop, while holidays still take over on their days.",
+        "Effects pause in fullscreen and respect reduced-motion settings.",
+        "**Card materials**: keep the familiar look or switch cards to Crystal, Frost, Dew, Silk, Smoke, Ember, Nacre, Onyx or Brushed metal.",
+        "**Card tint**: add a soft wash of any colour to cards, with adjustable strength; text stays readable.",
+        "**Interface font**: choose any font installed on your device, per profile.",
+        "**Feed day dividers** and a choice of where started scheduled videos appear: Scheduled, Continue watching, or both.",
+        "Reorder personal playlists by dragging or with the move buttons.",
+        "Play or resume any playlist straight from the sidebar, as video or audio only.",
+        "Removing a video from a playlist now sticks, and clearing temporary videos no longer empties playlists, the queue or liked videos.",
+        "Audio mode, streams and downloads prefer the dubbed track in your language when a video has one; player and caption language follow your profile.",
+        "Videos that cannot be embedded open directly in the built-in player.",
+        "Videos YouTube refuses to the server can still be opened by retrying with your account cookies.",
+        "A new quality menu lets you pick the quality and codec of direct streams, with stable volume, voice boost and a sleep timer.",
+        "Auto-fullscreen on rotate follows the phone's physical orientation, so it works with Android rotation lock on.",
+        "Opening a video autoplays by default, with a setting to turn it off.",
+        "A child can ask for a video again after retention removed their copy.",
+        "Scheduled download rules can set a maximum video duration.",
+        "Downloaded videos have a **Download subtitles** button for captions YouTube published later.",
+        "Search suggests your followed channels as you type; an opt-in plugin adds YouTube query completions.",
+        "Local channels can be created from a folder on the server.",
+        "Public share links can include the current time.",
+        "Watching an external video no longer follows its channel without asking.",
+        "Marking a partially watched video as watched removes it from Continue watching.",
+        "With Shorts disabled entirely, unclassified videos no longer slip into the feed.",
+        "Private and deleted videos disappear from feeds, channels, Live and related videos.",
+        "Streams that never started no longer hold the Live page.",
+        "Video titles stay in the language you chose.",
+        "Clickbait-free thumbnails work for videos without community submissions.",
+        "Relative dates no longer read \"0 years ago\".",
+        "Faster page loads across the app, with a lighter main feed and smaller downloads per language.",
+        "Infinite scroll fades new videos in, and loading placeholders match the page they stand in for.",
+        "Text fields work properly with remote and D-pad navigation."
+      ]
+    },
+    {
       "version": "2026.09.9",
       "name": "2026.09.9 - From Couch to Channel",
       "publishedAt": "2026-09-28T17:33:16Z",
       "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.9",
+      "body": "This release brings YT Zero to the big screen (tested only on tvOS), gives you smarter control over channel syncing, and makes family viewing smoother and safer.\n\n## Watch YT Zero on TV\n\nMeet the new TV app: a remote-first experience built for the living room. Browse your feed, channels, Shorts, bookmarks, followed playlists, and search results from the couch; open video details, manage your profile, and use a session queue without reaching for another device.\n\nOn Apple TV, the app can discover YT Zero instances on your local network, then securely pair using the existing QR or manual code flow. Native playback supports resume progress, completion tracking, queue playback, and the profile rules you already use on the web. The new interface has been carefully tuned for remote focus, large-screen readability, accessibility settings, and a polished TV-native feel.\n\n## Choose how channels stay fresh\n\nChannel pages can now refresh automatically when you open them. Choose the depth that fits your library:\n\n- **Off** leaves channel pages unchanged.\n- **Recent uploads** performs a quick check for the newest videos.\n- **Full history** performs a deeper sync to find older content too.\n\nFull channel syncs now follow paginated video history, so YT Zero can keep working through a channel’s complete back catalogue rather than stopping at the first page.\n\n## Better family download requests\n\nChildren using download-only profiles can now ask for a video directly from its watch page when it is not available offline. A parent can approve or decline the request from YT Zero, with PIN protection where configured; approval starts the download and unlocks playback when it is ready.\n\nParents can also opt to auto-approve requests from followed channels—or every request—and receive notifications for requests that need attention.\n\n## Keep watched videos in your feeds\n\nPrefer to keep a complete view of what your subscriptions publish? A new setting lets watched videos remain in feeds, retaining their watched styling and full progress bar instead of disappearing.\n\n## Safer YouTube cookies\n\nWhen YouTube stops recognizing an uploaded cookie session, YT Zero now protects the original cookie file instead of overwriting it with anonymous visitor cookies. Your existing session remains intact until you replace it with a fresh export.\n\n## Worth a look\n\n- Global caption settings now reliably keep captions off when that is your preference.\n- Fullscreen keyboard handling is more reliable on the watch page.\n- Player focus and interaction details have been refined for a smoother overall viewing experience.\n\n<!-- Release notes generated using configuration in .github/release.yml at 2026.09.9 -->\n\n\n\n**Full Changelog**: https://github.com/Pelski/ytzero/compare/2026.09.8...2026.09.9",
       "notes": [
         "**Off** leaves channel pages unchanged.",
         "**Recent uploads** performs a quick check for the newest videos.",
@@ -19,106 +143,8 @@
       "name": "2026.09.8 - Share, Watch, and Stay in Control",
       "publishedAt": "2026-09-09T09:28:04Z",
       "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.8",
+      "body": "Public sharing arrives in YT Zero. Create optional, read-only links for individual videos and playlists, with controls for local-media access, link rotation, and revocation.\n\nDownloaded video playback and the watch experience are smoother on mobile, including a more compact audio player and a more stable watch-page layout.\n\nYou can now choose how comments behave: keep them hidden, load them on scroll, or load them when a video opens. A new fallback image also improves videos without thumbnails.\n\nYouTube cookie jars are kept current automatically, and the download settings now indicate when cookies are no longer working. Metadata lookups can also use your configured cookies when needed.\n\nImports and channel refreshes are more efficient through request coalescing and short-lived caching. This release also keeps tooltips within the screen, removes a duplicate queue tooltip, and includes several smaller usability fixes.\n\n<!-- Release notes generated using configuration in .github/release.yml at 2026.09.8 -->\n\n\n\n**Full Changelog**: https://github.com/Pelski/ytzero/compare/2026.09.7...2026.09.8",
       "notes": []
-    },
-    {
-      "version": "2026.09.7",
-      "name": "2026.09.7 - Smarter Sync, Wider Alerts",
-      "publishedAt": "2026-09-07T14:24:32Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.7",
-      "notes": [
-        "TubeArchivist watch status now syncs both ways, including changes back to unwatched, while video cards show when a video is already available in your archive.",
-        "Notifications now support followed channels, automatic tag rules, and per-source overrides.",
-        "Forward notifications externally through Apprise, webhooks, or ntfy, with per-profile delivery targets and a built-in test notification.",
-        "Includes small polish and stability improvements throughout the app."
-      ]
-    },
-    {
-      "version": "2026.09.6",
-      "name": "2026.09.6 - Smarter Playlist Playback",
-      "publishedAt": "2026-09-06T22:51:11Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.6",
-      "notes": []
-    },
-    {
-      "version": "2026.09.5",
-      "name": "2026.09.5 - Control Your Queue, Scale Your Library",
-      "publishedAt": "2026-09-03T22:29:09Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.5",
-      "notes": [
-        "PostgreSQL deployments can now scale with coordinated HTTP replicas and a single background worker, plus a new Cluster settings dashboard.",
-        "Downloads are easier to manage: pin completed files, browse them by playlist, and automatically download or protect followed playlists.",
-        "Video-card scheduling controls can now be hidden from settings.",
-        "Polished the feed with corrected avatar layout and smaller interface fixes."
-      ]
-    },
-    {
-      "version": "2026.09.3",
-      "name": "2026.09.3 - Downloads That Stay, Deployments That Scale",
-      "publishedAt": "2026-09-03T12:26:59Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.3",
-      "notes": [
-        "Pin downloads to keep them safe from automatic cleanup, or enable playlist-based offline availability with optional cleanup protection. The Downloads library now includes search, a kept-items filter, and playlist grouping.",
-        "Run YT Zero on clustered PostgreSQL deployments with coordinated HTTP replicas and a single background worker, including cluster health and status visibility.",
-        "Customize video cards further: hide the scheduling row and add an action to switch directly between video and audio playback modes.",
-        "Corrected French translations across the server and interface.",
-        "Includes small internal fixes and polish for a smoother overall experience."
-      ]
-    },
-    {
-      "version": "2026.09.2",
-      "name": "2026.09.2 - Native Installs, Ready to Go",
-      "publishedAt": "2026-09-02T22:34:19Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.2",
-      "notes": [
-        "Native Linux and Proxmox installations now have the complete release archive they need to install and update successfully.",
-        "GitHub releases now include a versioned native package with the built web client, application source, lockfile, version metadata, and a SHA-256 checksum for verification."
-      ]
-    },
-    {
-      "version": "2026.09.1",
-      "name": "2026.09.1 - Watch Your Way",
-      "publishedAt": "2026-09-02T22:00:41Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.09.1",
-      "notes": [
-        "Build a temporary play queue for the current browser tab, then save it as a personal playlist whenever you like.",
-        "Choose which channels and playlists can notify you, independently of your general notification settings.",
-        "Set custom playback-speed options up to 4×.",
-        "Manage household access with profile groups and a detailed permission matrix.",
-        "Use YT Zero in French, Spanish, Brazilian Portuguese, Russian, Japanese, or Hungarian—alongside English, Polish, and German. The interface and playlist titles now consistently follow your profile language.",
-        "Keep incognito viewing out of related-video recommendations for stronger privacy.",
-        "Stream subtitles on demand without creating files on disk, while keeping downloaded and TubeArchivist subtitles available offline.",
-        "Improve direct playback for cookie-authenticated yt-dlp streams and reduce memory use with TubeArchivist."
-      ]
-    },
-    {
-      "version": "2026.08.36",
-      "name": "2026.08.36 - Queue It, Watch It Your Way",
-      "publishedAt": "2026-08-25T15:13:56Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.08.36",
-      "notes": [
-        "Build a session play queue from video cards and suggestions, play items in order, and save the queue as a personal playlist whenever you want to keep it.",
-        "Stream available subtitles on demand in the local and direct players—without downloading video files or writing subtitle sidecars to disk. Existing downloaded subtitles remain available offline.",
-        "Choose the interface language per profile: French, Spanish, Brazilian Portuguese, Russian, and Japanese join English, Polish, and German.",
-        "Enjoy a set of small visual and interaction refinements, including an improved play-queue menu and watch-page controls."
-      ]
-    },
-    {
-      "version": "2026.08.35",
-      "name": "2026.08.35 - YT Zero",
-      "publishedAt": "2026-08-25T12:14:28Z",
-      "url": "https://github.com/Pelski/ytzero/releases/tag/2026.08.35",
-      "notes": [
-        "Start downloads, scheduling, or playlist additions directly from YouTube search results.",
-        "Choose video or audio when starting or continuing a playlist. Audio mode now uses completed local downloads, continues across playlist tracks, and has improved iOS lock-screen playback and buffering.",
-        "Added **Direct stream** as a remote-player option: play a compatible video through YT Zero without creating a download. It can also take over when the YouTube embed is unavailable.",
-        "Local-player subtitles now show only tracks actually available for the video, with sensible language fallbacks.",
-        "Added video bookmarks with timestamps and notes.",
-        "New videos that need importing now show a loading state before the selected player is ready.",
-        "YouTube pages and search metadata now follow the app language, including improved localized count and date parsing.",
-        "Reduced unnecessary YouTube traffic with backoff for Shorts classification and temporary address-level refusals.",
-        "General performance and build-loading improvements."
-      ]
     }
   ]
 }

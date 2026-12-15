@@ -1046,6 +1046,8 @@ export interface AppRelease {
   publishedAt: string;
   url: string;
   notes: string[];
+  /** GitHub-flavoured Markdown release description; absent for entries built from commit subjects. */
+  body?: string;
   current?: boolean;
   available?: boolean;
   upcoming?: boolean;

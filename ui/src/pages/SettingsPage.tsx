@@ -30,7 +30,8 @@ import { FollowedPlaylistSettingsList } from "../components/settings/FollowedPla
 import { scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PlaylistSettingsListSkeleton, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
-import { ChangelogNote, LogLine, SettingsLoadingState } from "../components/settings/SettingsSupport";
+import { LogLine, SettingsLoadingState } from "../components/settings/SettingsSupport";
+import { ReleaseNotes } from "../components/settings/ReleaseNotes";
 import {
   AuthSettingsSkeleton,
   ChangelogReleasesSkeleton,
@@ -1325,9 +1326,8 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
                               </ButtonAnchor>
                             </div>
                           </header>
-                          {release.notes.length > 0 && (
-                            <ul>{release.notes.map((note, noteIndex) => <li key={`${release.version}-${noteIndex}`}><ChangelogNote>{note}</ChangelogNote></li>)}</ul>
-                          )}
+                          {/* Entries without a description (built from commit subjects) fall back to their note lines. */}
+                          <ReleaseNotes markdown={release.body || release.notes.map((note) => `- ${note}`).join("\n")} />
                         </article>)}
                       </div>
                     </section>);

@@ -87,11 +87,6 @@
 .settings-release-head strong { font-size: 14px; }
 .settings-release-head > div:first-child > span { color: var(--text-2); font-size: 11.5px; }
 .settings-release-actions { display: flex; align-items: center; flex: 0 0 auto; gap: 6px; }
-.settings-release ul { display: grid; gap: 6px; margin: 12px 0 0; padding-left: 18px; }
-.settings-release li { color: var(--text-2); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
-.settings-release-note-link { color: var(--accent); font-weight: 600; text-decoration: none; text-underline-offset: 2px; }
-.settings-release-note-link:hover { text-decoration: underline; }
-.settings-release-note-link:focus-visible { border-radius: 3px; outline: 2px solid var(--accent); outline-offset: 2px; }
 @container settings-section (max-width: 520px) {
   .settings-changelog-head { align-items: stretch; flex-direction: column; }
   .settings-changelog-head .ui-button { width: 100%; }

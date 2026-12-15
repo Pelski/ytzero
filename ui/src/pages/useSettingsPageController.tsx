@@ -45,7 +45,7 @@ import DatabaseSettings from "../components/DatabaseSettings";
 import { queueSettingWrite, scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
-import { ChangelogNote, LogLine } from "../components/settings/SettingsSupport";
+import { LogLine } from "../components/settings/SettingsSupport";
 
 type Tab = "channels" | "tags" | "playlists" | "display" | "notifications" | "plugins" | "sharing" | "clients" | "advanced" | "profiles" | "auth" | "cluster";
 const TIME_ZONES = (() => {
