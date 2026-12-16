@@ -95,8 +95,8 @@ export default function AppShell({ isAdmin }: { isAdmin: boolean }) {
               onPlay={play}
             />
             <main className="main" data-remote-start>
-              {isAdmin && location.pathname === "/" && <SecurityUpdateBanner />}
               <div className="content">
+                {isAdmin && location.pathname === "/" && <SecurityUpdateBanner />}
                 <AppRoutes appIconColor={preferences.appIconColor} childStatus={profile.childStatus}
                   channelOpenSync={normalizeChannelOpenSyncMode(preferences.appSettings?.channel_open_sync)}
                   enabledPluginRoutes={plugins.enabledPluginRoutes}
