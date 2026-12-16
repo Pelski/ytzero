@@ -10,7 +10,8 @@ const assetsDirectory = resolve(distDirectory, "assets");
  * size of any single chunk. Route budgets cover only what a lazy route adds on
  * top of that eager set (its chunk, its static dependencies and its CSS).
  */
-const eagerBudgets = { javascript: 600_000, css: 107_000 };
+// React 19 added about 79 KB to the eager bundle (577 KB → 656 KB).
+const eagerBudgets = { javascript: 660_000, css: 107_000 };
 
 const routeBudgets: Array<{ chunk: RegExp; maximumBytes: number; label: string }> = [
   { chunk: /^SettingsPage-.*\.js$/, maximumBytes: 355_000, label: "settings route" },

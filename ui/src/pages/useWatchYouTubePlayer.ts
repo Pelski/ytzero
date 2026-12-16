@@ -12,7 +12,7 @@ export interface WatchYouTubePlayerOptions {
   enabled: boolean;
   /** The video to play now, or null while the route has none yet; the iframe stays alive. */
   target: WatchYouTubeTarget | null;
-  wrapRef: RefObject<HTMLDivElement>;
+  wrapRef: RefObject<HTMLDivElement | null>;
   playerRef: MutableRefObject<WatchPlayerHandle | null>;
   title: string;
   /** `hl` embed parameter. */

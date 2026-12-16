@@ -15,21 +15,21 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/browser": "^14.2.0",
     "@use-gesture/react": "^10.3.1",
     "canvas-confetti": "^1.9.4",
     "emoji-picker-react": "^5.0.0",
     "hls.js": "^1.6.16",
     "html2canvas": "^1.4.1",
     "lucide-react": "^1.18.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-router-dom": "^7.0.0"
   },
   "devDependencies": {
     "@types/canvas-confetti": "^1.9.0",
-    "@types/react": "^18.3.5",
-    "@types/react-dom": "^18.3.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.0.0",
     "typescript": "^7.0.0",
     "vite": "^8.4.2",
