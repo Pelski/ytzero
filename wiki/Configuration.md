@@ -163,6 +163,23 @@ For Docker Compose, the optional override can be used with the main file:
 docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
 ```
 
+The override runs PostgreSQL 19. A data directory created by an earlier major version (the file used PostgreSQL 17 before) is not upgraded in place: PostgreSQL refuses to start and logs that the database files are incompatible with the server. To move the data:
+
+```bash
+# 1. With the old image still running, dump everything.
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec postgres pg_dumpall -U ytzero > ytzero-postgres.sql
+# 2. Stop the stack and keep the old directory as a fallback.
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml down
+mv data/postgres data/postgres-17
+# 3. Start only PostgreSQL 19 on an empty directory and restore.
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d postgres
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml exec -T postgres psql -U ytzero -d postgres < ytzero-postgres.sql
+# 4. Start YT Zero.
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+```
+
+Run step 1 before pulling the updated compose file, or pin `image: postgres:17-alpine` until the dump is done. Delete `data/postgres-17` once YT Zero works on the new database.
+
 Back up PostgreSQL with the tools supplied by your PostgreSQL operator (for example `pg_dump` plus tested restore procedures). Portable YT Zero backups remain engine-independent, but they intentionally exclude secrets, downloads, caches, and database implementation metadata.
 
 On a brand-new installation you may set `DATABASE_URL` from the first start. YT Zero initializes an empty PostgreSQL database from its pristine schema. If the local SQLite file already contains channels, videos, history, or per-video state, automatic initialization is refused and the explicit Settings migration above is required.

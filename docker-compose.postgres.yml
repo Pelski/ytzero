@@ -8,9 +8,13 @@ services:
         condition: service_healthy
 
   postgres:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     environment:
+      # PostgreSQL 18+ images default to a version-specific directory; keep the
+      # data where earlier versions of this file put it. A data directory from
+      # another major version is refused at startup, never silently replaced.
+      PGDATA: /var/lib/postgresql/data
       POSTGRES_DB: ytzero
       POSTGRES_USER: ytzero
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
