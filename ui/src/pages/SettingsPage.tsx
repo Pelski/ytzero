@@ -31,7 +31,6 @@ import { scheduleSettingWrite } from "../settingsWriteQueue";
 import ProfilesSettings, { ProfilePasswordSettings } from "../components/settings/ProfileSettings";
 import { ChannelOwnership, FilterRuleGroups, PlaylistSettingsItem, PlaylistSettingsListSkeleton, PluginMultiselect, RuleRow, SidebarNavEditor, TagRow } from "../components/settings/SettingsEditors";
 import { LogLine, SettingsLoadingState } from "../components/settings/SettingsSupport";
-import { ReleaseNotes } from "../components/settings/ReleaseNotes";
 import {
   AuthSettingsSkeleton,
   ChangelogReleasesSkeleton,
@@ -53,6 +52,8 @@ import ChannelSettingsDialog, { hasCustomChannelSettings } from "../components/s
 import { filterPlaylistsByName } from "../playlistSearch";
 import { ClusterSettings } from "../components/settings/ClusterSettings";
 import PublicSharingSettings from "../components/settings/PublicSharingSettings";
+// The Markdown renderer loads only with the changelog, keeping it out of the settings route budget.
+const ReleaseNotes = lazy(() => import("../components/settings/ReleaseNotes").then((module) => ({ default: module.ReleaseNotes })));
 const AuthSettings = lazy(() => import("../components/AuthSettings"));
 const TubeArchivistSettings = lazy(() => import("../components/settings/TubeArchivistSettings")
   .then((module) => ({ default: module.TubeArchivistSettings })));
@@ -1327,7 +1328,7 @@ export default function SettingsPage({ showToast }: { showToast: (m: string) => 
                             </div>
                           </header>
                           {/* Entries without a description (built from commit subjects) fall back to their note lines. */}
-                          <ReleaseNotes markdown={release.body || release.notes.map((note) => `- ${note}`).join("\n")} />
+                          <Suspense fallback={null}><ReleaseNotes markdown={release.body || release.notes.map((note) => `- ${note}`).join("\n")} /></Suspense>
                         </article>)}
                       </div>
                     </section>);
