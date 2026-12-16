@@ -1,8 +1,8 @@
 diff --git a/ios/SecureStoreModule.swift b/ios/SecureStoreModule.swift
-index 584df218365e2ebf176f6d332970a3ba64d7a12e..d0cd59ae0f2fa69666a0a0f381aefaeec2d8c520 100644
+index 4e9b64cb63a3a4271679b251eb41e6a4d3d578ef..8d5df2e69c2c39c621c45ca35f35dfbc72e3918d 100644
 --- a/ios/SecureStoreModule.swift
 +++ b/ios/SecureStoreModule.swift
-@@ -188,6 +188,12 @@ public final class SecureStoreModule: Module {
+@@ -210,6 +210,12 @@ open class SecureStoreModule: Module {
        query[kSecAttrAccessGroup as String] = accessGroup
      }
  
@@ -16,7 +16,7 @@ index 584df218365e2ebf176f6d332970a3ba64d7a12e..d0cd59ae0f2fa69666a0a0f381aefaee
    }
  
 diff --git a/ios/SecureStoreOptions.swift b/ios/SecureStoreOptions.swift
-index 7e3fa4dfca55cdb9fada4b7fb794b8d91ef0e15c..f9d709f2b7ebea8cf5dbdf565f59c05ddeb2fce1 100644
+index ecaf891f696a85c16bc40a9379be2d97590070ca..11df31d7f25ef70a2d109c4b67670f86a0497645 100644
 --- a/ios/SecureStoreOptions.swift
 +++ b/ios/SecureStoreOptions.swift
 @@ -1,6 +1,9 @@
