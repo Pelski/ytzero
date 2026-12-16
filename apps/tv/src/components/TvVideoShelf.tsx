@@ -1,6 +1,7 @@
 import { useCallback, type Ref } from "react";
-import { StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { Language, Video } from "../types";
+import { type FocusDestination, TVFocusGuideView, type TvView } from "../tvTypes";
 import { colors } from "../theme";
 import { VideoCard } from "./VideoCard";
 import { TvHorizontalList } from "./TvHorizontalList";
@@ -9,7 +10,7 @@ type Props = {
   title: string;
   videos: Video[];
   cardWidth: number;
-  firstItemRef?: Ref<View>;
+  firstItemRef?: Ref<TvView>;
   language: Language;
   nextFocusUp?: FocusDestination;
   nextFocusDown?: FocusDestination;

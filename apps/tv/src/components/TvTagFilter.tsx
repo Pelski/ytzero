@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useMemo, useRef, type Ref } from "react";
-import { StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import { requestTvFocus } from "../focus";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Tag } from "../types";
 import { colors } from "../theme";
 import { TvHorizontalList } from "./TvHorizontalList";
@@ -12,7 +13,7 @@ type Props = {
   selected: number[];
   profileFocusTarget: FocusDestination;
   nextFocusDown?: FocusDestination;
-  firstTagRef?: Ref<View>;
+  firstTagRef?: Ref<TvView>;
   onToggle: (tagId: number) => void;
   onClear: () => void;
   clearLabel: string;
@@ -22,14 +23,14 @@ type Props = {
 const tagKey = (tag: Tag) => String(tag.id);
 
 export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown, firstTagRef, onToggle, onClear, clearLabel, onFocusChange }: Props) {
-  const firstChipRef = useRef<View>(null);
+  const firstChipRef = useRef<TvView>(null);
   const clear = useCallback(async () => {
     // Move off the Clear button before clearing selection removes that button.
     await requestTvFocus(firstChipRef.current);
     onClear();
   }, [onClear]);
   const changeFocus = useCallback((focused: boolean) => { onFocusChange?.(focused); }, [onFocusChange]);
-  const setRootRef = useCallback((target: View | null) => {
+  const setRootRef = useCallback((target: TvView | null) => {
     if (typeof firstTagRef === "function") firstTagRef(target);
     else if (firstTagRef) firstTagRef.current = target;
   }, [firstTagRef]);
@@ -69,7 +70,7 @@ export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown,
   );
 }
 
-const TagChip = forwardRef<View, { tag: Tag; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocusChange: (focused: boolean) => void; onPress: () => void }>(function TagChip(
+const TagChip = forwardRef<TvView, { tag: Tag; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocusChange: (focused: boolean) => void; onPress: () => void }>(function TagChip(
   { tag, selected, nextFocusUp, nextFocusDown, onFocusChange, onPress },
   ref,
 ) {
@@ -78,8 +79,8 @@ const TagChip = forwardRef<View, { tag: Tag; selected: boolean; nextFocusUp?: Fo
       ref={ref}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       onFocus={() => onFocusChange(true)}
       onBlur={() => onFocusChange(false)}
       onPress={onPress}
@@ -104,8 +105,8 @@ function ClearChip({ label, nextFocusUp, nextFocusDown, onFocusChange, onPress }
   return (
     <TvPressable
       accessibilityRole="button"
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       onFocus={() => onFocusChange(true)}
       onBlur={() => onFocusChange(false)}
       onPress={onPress}

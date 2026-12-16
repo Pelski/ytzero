@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createVideoPlayer, VideoView } from "expo-video";
 import { AppState, Modal, Platform, StyleSheet, Text, View } from "react-native";
+import { type TvView } from "../tvTypes";
 import { ApiError, type YtZeroApi } from "../api";
 import type { Translate } from "../i18n";
 import { PlaybackProgress, validPlaybackPosition, type PlaybackResult } from "../playback";
@@ -53,8 +54,8 @@ export function TvNativePlayer(props: Props) {
   const latest = useRef(props);
   latest.current = props;
   const view = useRef<VideoView>(null);
-  const retryButton = useRef<View>(null);
-  const detailsButton = useRef<View>(null);
+  const retryButton = useRef<TvView>(null);
+  const detailsButton = useRef<TvView>(null);
   const [modalVisible, setModalVisible] = useState(false);
   const [panelFocused, setPanelFocused] = useState(false);
   const initial = useRef({ video, startPosition });

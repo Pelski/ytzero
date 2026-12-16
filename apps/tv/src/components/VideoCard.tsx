@@ -3,8 +3,9 @@ import { TvLiveBadge } from "./TvLiveBadge";
 import { useVideoPress } from "../useVideoPress";
 import { useVideoFocusMemory } from "../focus";
 import { forwardRef, memo, useCallback, useMemo, useState } from "react";
-import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type FocusDestination } from "react-native";
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import type { Language, Video } from "../types";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { colors, typography } from "../theme";
 import { motion, useReducedMotion, useTvScale } from "../motion";
 import { formatVideoCardMetadata } from "../videoMetadata";
@@ -68,7 +69,7 @@ const VideoCopy = memo(function VideoCopy({ title, channelTitle, channelSource, 
   </View>;
 });
 
-export const VideoCard = forwardRef<View, Props>(function VideoCard(
+export const VideoCard = forwardRef<TvView, Props>(function VideoCard(
   { video, width, thumbnailSource, channelSource, nextFocusUp, nextFocusDown, language, onFocusChange, onLongPress, onPress, viewsLabel },
   ref,
 ) {
@@ -125,8 +126,8 @@ export const VideoCard = forwardRef<View, Props>(function VideoCard(
       accessibilityRole="button"
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       delayLongPress={520}
       onFocus={handleFocus}
       onBlur={handleBlur}

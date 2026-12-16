@@ -1,8 +1,9 @@
 import { TvEmptyState } from "./TvEmptyState";
 import { TvCloseButton } from "./TvCloseButton";
 import { useEffect, useRef } from "react";
-import { FlatList, Modal, StyleSheet, Text, TVFocusGuideView, View } from "react-native";
+import { FlatList, Modal, StyleSheet, Text, View } from "react-native";
 import { requestTvFocus } from "../focus";
+import { TVFocusGuideView, type TvView } from "../tvTypes";
 import { useTvModalBack } from "../useTvModalBack";
 import type { Translate } from "../i18n";
 import type { Language } from "../types";
@@ -21,8 +22,8 @@ export function TvQueueSheet({ t, language, onClose, onOpen, preserveMenuKey }: 
   useTvModalBack(true, onClose, preserveMenuKey);
   const queue = useSessionQueue();
   const { height } = useViewport();
-  const targets = useRef(new Map<string, View>());
-  const closeTarget = useRef<View>(null);
+  const targets = useRef(new Map<string, TvView>());
+  const closeTarget = useRef<TvView>(null);
   const pendingFocus = useRef<{ videoId?: string } | null>(null);
   useEffect(() => {
     const pending = pendingFocus.current;
@@ -44,7 +45,7 @@ export function TvQueueSheet({ t, language, onClose, onOpen, preserveMenuKey }: 
     pendingFocus.current = { videoId: target?.video_id };
   };
   return <Modal transparent animationType="none" onRequestClose={onClose} visible
-    onShow={() => requestAnimationFrame(() => requestTvFocus(targets.current.get(queue.items[0]?.video_id ?? "") ?? closeTarget.current))}>
+    onShow={() => { requestAnimationFrame(() => requestTvFocus(targets.current.get(queue.items[0]?.video_id ?? "") ?? closeTarget.current)); }}>
     <TvModalCanvas>
     <TvFocusScope style={{ flex: 1 }}><TVFocusGuideView accessibilityViewIsModal autoFocus trapFocusUp trapFocusDown trapFocusLeft trapFocusRight style={styles.overlay}>
       <TvScreenTransition surface="glass" radius={38} style={[styles.panel, { maxHeight: height - 100 }]}>

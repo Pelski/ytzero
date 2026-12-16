@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View, type FocusDestination } from "react-native";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import { colors, typography } from "../theme";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { motion, useReducedMotion } from "../motion";
 import { TvPressable } from "./TvPressable";
 import { TvControlSurface } from "./TvSurface";
@@ -17,7 +18,7 @@ type Props = {
   value: boolean;
 };
 
-export const TvSwitch = forwardRef<View, Props>(function TvSwitch(
+export const TvSwitch = forwardRef<TvView, Props>(function TvSwitch(
   { nextFocusUp, nextFocusDown, description, disabled = false, busy = false, label, onValueChange, preferredFocus = false, value },
   ref,
 ) {
@@ -32,8 +33,8 @@ export const TvSwitch = forwardRef<View, Props>(function TvSwitch(
   return (
     <TvPressable
       ref={ref}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       focusScale={1.025}
       accessibilityLabel={label}
       accessibilityRole="switch"

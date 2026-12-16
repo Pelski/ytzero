@@ -1,14 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ForwardedRef } from "react";
-import { findNodeHandle, Platform, TVEventHandler, useTVEventHandler, type FocusDestination, type View } from "react-native";
+import { findNodeHandle, Platform, TVEventHandler, useTVEventHandler } from "react-native";
 import { focusView } from "./playerControl";
+import { type FocusDestination, type TvView } from "./tvTypes";
 import { focusOnEntry, isFocusInteraction } from "./focusEntry";
 
 /** UIKit can focus native modal content that is outside React's root view. */
-export async function requestTvFocus(target: View | null | undefined, stillActive: () => boolean = () => true): Promise<boolean> {
+export async function requestTvFocus(target: TvView | null | undefined, stillActive: () => boolean = () => true): Promise<boolean> {
   if (!target || !stillActive()) return false;
   if (Platform.OS === "ios" && Platform.isTV) {
     const tag = findNodeHandle(target);
-    if (tag === null) return false;
+    if (tag == null) return false;
     const handled = await focusView(tag).catch(() => false);
     if (!stillActive()) return false;
     // A failed UIKit attempt means the target is not ready. Do not install a
@@ -20,7 +21,7 @@ export async function requestTvFocus(target: View | null | undefined, stillActiv
 }
 
 /** Retry entry focus until ready, unless the user has already taken control. */
-export function focusWhenReady(target: View, onSettled: () => void) {
+export function focusWhenReady(target: TvView, onSettled: () => void) {
   return focusOnEntry(target, requestTvFocus, onSettled, (stop) => {
     const subscription = TVEventHandler.addListener((event) => {
       if (isFocusInteraction(event)) stop();
@@ -52,7 +53,7 @@ export function useTvShellFocus(context: object, active: boolean) {
   useTVEventHandler((event) => {
     // Loading must not prevent an intentional return to navigation, including
     // when the destination is slow or unavailable.
-    if (!pending || modalDepth > 0 || event.eventKeyAction === 1 || event.eventType !== "left") return;
+    if (!pending || modalDepth > 0 || Number(event.eventKeyAction) === 1 || event.eventType !== "left") return;
     setSettled(context);
     setManualNavigation(context);
     setSidebarRequest((request) => request + 1);
@@ -60,15 +61,15 @@ export function useTvShellFocus(context: object, active: boolean) {
   return { pending, onContentFocus, sidebarRequest, contentFocusAllowed: active && manualNavigation !== context };
 }
 
-let activatedVideoTarget: { current: View | null } | null = null;
+let activatedVideoTarget: { current: TvView | null } | null = null;
 // Capture this handle at activation, not a recycled native View or a getter
 // for the next card activated inside the details/queue screen.
 export const lastActivatedVideoTarget = () => activatedVideoTarget;
 
 /** Remember the actual native card, including its row and horizontal position. */
-export function useVideoFocusMemory(forwarded: ForwardedRef<View>) {
-  const target = useRef<View | null>(null);
-  const ref = useCallback((value: View | null) => {
+export function useVideoFocusMemory(forwarded: ForwardedRef<TvView>) {
+  const target = useRef<TvView | null>(null);
+  const ref = useCallback((value: TvView | null) => {
     target.current = value;
     if (typeof forwarded === "function") forwarded(value);
     else if (forwarded) forwarded.current = value;

@@ -3,8 +3,9 @@ import { usePaginationFocus } from "../usePaginationFocus";
 import { TvEmptyState } from "../components/TvEmptyState";
 import { TvPageBackButton } from "../components/TvPageBackButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { TVFocusGuideView, Image, StyleSheet, Text, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { Image, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import { channelContentTabs, splitChannelVideos, type ChannelContentTab } from "../channelContent";
 import { TvButton } from "../components/TvButton";
 import { TvLoadingMark } from "../components/TvLoadingMark";
@@ -30,7 +31,7 @@ type Props = {
   language: Language;
   onBack: () => void;
   onOpen: OpenVideo;
-  onPrimaryFocusTarget: (target: View | null) => void;
+  onPrimaryFocusTarget: (target: TvView | null) => void;
   onVideoLongPress: (video: Video, onChange: (updated: Video) => void, options?: VideoActionOptions) => void;
   profileFocusTarget: FocusDestination;
   shortsEnabled: boolean;
@@ -61,14 +62,14 @@ export function ChannelScreen({ api, videoUpdate, channelId, focusRequest, langu
   const [error, setError] = useState(false);
   const [followBusy, setFollowBusy] = useState(false);
   const [followError, setFollowError] = useState(false);
-  const [backTarget, setBackTarget] = useState<View | null>(null);
-  const [followTarget, setFollowTarget] = useState<View | null>(null);
-  const [firstLiveTarget, setFirstLiveTarget] = useState<View | null>(null);
-  const [firstTabTarget, setFirstTabTarget] = useState<View | null>(null);
-  const [firstVideoTarget, setFirstVideoTarget] = useState<View | null>(null);
+  const [backTarget, setBackTarget] = useState<TvView | null>(null);
+  const [followTarget, setFollowTarget] = useState<TvView | null>(null);
+  const [firstLiveTarget, setFirstLiveTarget] = useState<TvView | null>(null);
+  const [firstTabTarget, setFirstTabTarget] = useState<TvView | null>(null);
+  const [firstVideoTarget, setFirstVideoTarget] = useState<TvView | null>(null);
   const listRef = useRef<TvGridListRef<Video>>(null);
-  const retryRef = useRef<View>(null);
-  const emptyRef = useRef<View>(null);
+  const retryRef = useRef<TvView>(null);
+  const emptyRef = useRef<TvView>(null);
   const requestId = useRef(0);
   const handledFocusRequest = useRef<number | null>(null);
 
@@ -251,7 +252,7 @@ export function ChannelScreen({ api, videoUpdate, channelId, focusRequest, langu
 
   if (error || !channel) {
     return (
-      <View style={[styles.errorScreen, { width, height }]}><TvPageBackButton ref={setBackTarget} t={t} nextFocusDown={retryRef.current ?? undefined} onPress={onBack} />
+      <View style={[styles.errorScreen, { width, height }]}><TvPageBackButton ref={setBackTarget} t={t} nextFocusDown={focusTag(retryRef.current ?? undefined)} onPress={onBack} />
         <Text style={styles.errorTitle}>{t("channelLoadError")}</Text>
         <View style={styles.errorActions}>
           <TvButton ref={retryRef} label={t("refresh")} preferredFocus onPress={() => void load()} />
@@ -298,10 +299,10 @@ export function ChannelScreen({ api, videoUpdate, channelId, focusRequest, langu
               : sync.busy && !sync.working ? <Text style={styles.syncStatus}>{t("channelSyncBusy")}</Text> : null}
           </View>
           <View style={styles.heroActions}>
-            <TvButton ref={setFollowTarget} disabled={followBusy} label={followed ? t("unfollow") : t("follow")} variant={followed ? "default" : "primary"} nextFocusUp={backTarget ?? profileFocusTarget} onPress={() => void toggleFollow()} />
+            <TvButton ref={setFollowTarget} disabled={followBusy} label={followed ? t("unfollow") : t("follow")} variant={followed ? "default" : "primary"} nextFocusUp={focusTag(backTarget ?? profileFocusTarget)} onPress={() => void toggleFollow()} />
             <TvButton label={sync.statusError ? t("refresh") : sync.working ? t("syncingChannel") : t("syncChannel")}
               disabled={Boolean(inactive) || Boolean(sync.busy && !sync.working && !sync.statusError)} accessibilityState={{ busy: sync.working }}
-              nextFocusUp={followTarget ?? undefined} nextFocusDown={firstLiveTarget ?? firstTabTarget ?? firstVideoTarget ?? undefined}
+              nextFocusUp={focusTag(followTarget ?? undefined)} nextFocusDown={focusTag(firstLiveTarget ?? firstTabTarget ?? firstVideoTarget ?? undefined)}
               onPress={() => { if (sync.statusError || sync.checking) sync.refresh(); else if (!sync.working) void sync.start(); }} />
           </View>
         </View>
@@ -337,7 +338,7 @@ export function ChannelScreen({ api, videoUpdate, channelId, focusRequest, langu
 
   return (
     <View style={[styles.screen, { width, height }]}>
-      <TvPageBackButton ref={setBackTarget} t={t} nextFocusRight={profileFocusTarget} nextFocusDown={followTarget ?? firstTabTarget ?? undefined} onPress={onBack} />
+      <TvPageBackButton ref={setBackTarget} t={t} nextFocusRight={focusTag(profileFocusTarget)} nextFocusDown={focusTag(followTarget ?? firstTabTarget ?? undefined)} onPress={onBack} />
       <TvGridList
         ref={listRef}
         key={`channel-${columns}`}
@@ -351,13 +352,13 @@ export function ChannelScreen({ api, videoUpdate, channelId, focusRequest, langu
         ListEmptyComponent={!error ? (
           <TvEmptyState compact icon={tab === "shorts" ? "shorts" : "playlists"} title={tab === "shorts" ? t("channelShortsEmpty") : t("channelVideosEmpty")}
             action={<TvButton ref={emptyRef} label={t("refresh")} onPress={() => void load()} />} />
-        ) : null}
+        ) : undefined}
         ListFooterComponent={hasMore && visibleVideos.length > 0 ? (
           <TVFocusGuideView destinations={pagination.destinations} style={styles.footer}>
-            {pageError ? <Text style={styles.followError}>{t("channelLoadError")}</Text> : null}
-            <TvButton ref={pagination.buttonRef} onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={pagination.up} label={loadingMore ? t("loadingChannel") : pageError ? t("tryAgain") : t("loadMore")} accessibilityState={{ busy: loadingMore }} onPress={() => { if (!loadingMore && !loading) void pagination.load(loadMore); }} />
+            {pageError ? <Text style={styles.followError}>{t("channelLoadError")}</Text> : undefined}
+            <TvButton ref={pagination.buttonRef} onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={focusTag(pagination.up)} label={loadingMore ? t("loadingChannel") : pageError ? t("tryAgain") : t("loadMore")} accessibilityState={{ busy: loadingMore }} onPress={() => { if (!loadingMore && !loading) void pagination.load(loadMore); }} />
           </TVFocusGuideView>
-        ) : null}
+        ) : undefined}
         renderItem={renderVideo}
         {...gridPerformance}
       />

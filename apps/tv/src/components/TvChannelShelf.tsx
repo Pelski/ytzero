@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, type Ref } from "react";
-import { Image, StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { Image, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { Channel } from "../types";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import { colors, typography } from "../theme";
 import { TvHorizontalList } from "./TvHorizontalList";
 import { TvControlSurface } from "./TvSurface";
@@ -12,7 +13,7 @@ type Props = {
   title: string;
   liveLabel: string;
   channels: Channel[];
-  firstItemRef?: Ref<View>;
+  firstItemRef?: Ref<TvView>;
   nextFocusUp?: FocusDestination;
   nextFocusDown?: FocusDestination;
   thumbnailSource: (thumbnail: string) => { uri: string; headers?: Record<string, string> };
@@ -49,7 +50,7 @@ export function TvChannelShelf({ title, liveLabel, channels, firstItemRef, nextF
   );
 }
 
-const ChannelItem = forwardRef<View, {
+const ChannelItem = forwardRef<TvView, {
   channel: Channel;
   liveLabel: string;
   nextFocusUp?: FocusDestination;
@@ -62,8 +63,8 @@ const ChannelItem = forwardRef<View, {
       ref={ref}
       accessibilityRole="button"
       accessibilityLabel={channel.is_live === 1 ? `${channel.title}. ${liveLabel}` : channel.title}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       onPress={onPress}
       style={({ focused, pressed }) => [styles.item, focused && styles.itemFocused, pressed && styles.itemPressed]}
     >

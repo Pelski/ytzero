@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Image, StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ImageURISource } from "react-native";
+import { AppState, Image, StyleSheet, Text, View, type ImageURISource } from "react-native";
 import type { Translate } from "../i18n";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Video } from "../types";
 import { colors, typography } from "../theme";
 import { useReducedMotion } from "../motion";
@@ -16,25 +17,25 @@ import { imageSourceWithHeaders } from "../imageSource";
 
 const videoKey = (video: Video) => video.video_id;
 
-export const TvFeaturedVideo = forwardRef<View, {
+export const TvFeaturedVideo = forwardRef<TvView, {
   videos: Video[]; height: number; t: Translate; active: boolean;
   thumbnailSource: (thumbnail: string) => ImageURISource;
   nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination;
   onOpen: (video: Video, play?: boolean) => void;
   onBackdropChange: (thumbnail: string) => void;
-  onThumbnailsTarget: (target: View | null) => void;
+  onThumbnailsTarget: (target: TvView | null) => void;
 }>(function TvFeaturedVideo({ videos, height, t, active, thumbnailSource, nextFocusUp, nextFocusDown, onOpen, onBackdropChange, onThumbnailsTarget }, ref) {
   const [selectedId, setSelectedId] = useState(videos[0]?.video_id);
   const [foreground, setForeground] = useState(AppState.currentState === "active");
-  const [playTarget, setPlayTarget] = useState<View | null>(null);
-  const [thumbnailTarget, setThumbnailTarget] = useState<View | null>(null);
+  const [playTarget, setPlayTarget] = useState<TvView | null>(null);
+  const [thumbnailTarget, setThumbnailTarget] = useState<TvView | null>(null);
   const interactionLocks = useRef(new Set<string>());
   const rotationTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reduced = useReducedMotion();
   const index = Math.max(0, videos.findIndex((video) => video.video_id === selectedId));
   const video = videos[index];
   const persistentRenderIndices = useMemo(() => [index], [index]);
-  const setPlayRef = useCallback((target: View | null) => {
+  const setPlayRef = useCallback((target: TvView | null) => {
     setPlayTarget(target);
     if (typeof ref === "function") ref(target); else if (ref) ref.current = target;
   }, [ref]);
@@ -88,13 +89,13 @@ export const TvFeaturedVideo = forwardRef<View, {
       </TvScreenTransition>
       <TVFocusGuideView autoFocus style={styles.controls}>
         <TvButton {...controlFocus("play")} ref={playMemory.ref} deferPress label={t("playVideo")} icon="play" variant="primary"
-          nextFocusUp={nextFocusUp} nextFocusDown={thumbnailTarget ?? nextFocusDown} onPress={() => { playMemory.remember(); onOpen(video, true); }} />
-        <TvButton {...controlFocus("details")} ref={detailsMemory.ref} deferPress label={t("videoDetails")} nextFocusUp={nextFocusUp} nextFocusDown={thumbnailTarget ?? nextFocusDown} onPress={() => { detailsMemory.remember(); onOpen(video, false); }} />
+          nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { playMemory.remember(); onOpen(video, true); }} />
+        <TvButton {...controlFocus("details")} ref={detailsMemory.ref} deferPress label={t("videoDetails")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { detailsMemory.remember(); onOpen(video, false); }} />
         {videos.length > 1 ? <View style={styles.pagination}>
           <TvSurface radius={37}>
-          <TvButton {...controlFocus("previous")} variant="ghost" style={styles.arrow} label="" icon="left" accessibilityLabel={t("previousSlide")} nextFocusUp={nextFocusUp} nextFocusDown={thumbnailTarget ?? nextFocusDown} onPress={() => step(-1)} />
+          <TvButton {...controlFocus("previous")} variant="ghost" style={styles.arrow} label="" icon="left" accessibilityLabel={t("previousSlide")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => step(-1)} />
           <Text style={styles.counter}>{index + 1} / {videos.length}</Text>
-          <TvButton {...controlFocus("next")} variant="ghost" style={styles.arrow} label="" icon="right" accessibilityLabel={t("nextSlide")} nextFocusUp={nextFocusUp} nextFocusDown={thumbnailTarget ?? nextFocusDown} onPress={() => step(1)} />
+          <TvButton {...controlFocus("next")} variant="ghost" style={styles.arrow} label="" icon="right" accessibilityLabel={t("nextSlide")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => step(1)} />
           </TvSurface>
         </View> : null}
       </TVFocusGuideView>
@@ -112,10 +113,10 @@ export const TvFeaturedVideo = forwardRef<View, {
   </>;
 });
 
-const FeaturedThumbnail = forwardRef<View, { video: Video; source: ImageURISource; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocus: () => void; onBlur: () => void; onPress: () => void }>(function FeaturedThumbnail({ video, source, selected, nextFocusUp, nextFocusDown, onFocus, onBlur, onPress }, ref) {
+const FeaturedThumbnail = forwardRef<TvView, { video: Video; source: ImageURISource; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocus: () => void; onBlur: () => void; onPress: () => void }>(function FeaturedThumbnail({ video, source, selected, nextFocusUp, nextFocusDown, onFocus, onBlur, onPress }, ref) {
   const memory = useVideoFocusMemory(ref);
   return <TvPressable ref={memory.ref} deferPress focusScale={1.04} accessibilityRole="button" accessibilityLabel={video.title} accessibilityState={{ selected }}
-    nextFocusUp={nextFocusUp} nextFocusDown={nextFocusDown} onPress={() => { memory.remember(); onPress(); }}
+    nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(nextFocusDown)} onPress={() => { memory.remember(); onPress(); }}
     onFocus={onFocus} onBlur={onBlur}
     style={({ focused }) => [styles.thumbnail, selected && styles.selectedThumbnail, focused && styles.focusedThumbnail]}>
     <Image source={imageSourceWithHeaders(source)} resizeMode="contain" style={styles.image} />

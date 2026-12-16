@@ -1,6 +1,7 @@
 import { forwardRef, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Pressable, type PressableProps, type StyleProp, type View, type ViewStyle } from "react-native";
+import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { useTvScale } from "../motion";
+import { type TvView } from "../tvTypes";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -14,7 +15,7 @@ export type TvPressableProps = Omit<PressableProps, "children" | "style"> & {
 };
 
 /** Keeps layout and native focus intact while animating the focused surface. */
-export const TvPressable = forwardRef<View, TvPressableProps>(function TvPressable(
+export const TvPressable = forwardRef<TvView, TvPressableProps>(function TvPressable(
   { children, deferPress = false, focusScale, style, onFocus, onBlur, onPressIn, onPressOut, onPress, ...props }, ref,
 ) {
   const [focused, setFocused] = useState(false);

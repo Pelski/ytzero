@@ -1,7 +1,8 @@
 import { TvPageBackButton } from "./TvPageBackButton";
 import type { ReactNode } from "react";
-import { StyleSheet, Text, TVFocusGuideView, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { TVFocusGuideView } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { colors, screenPadding } from "../theme";
 import { Logo } from "./Logo";

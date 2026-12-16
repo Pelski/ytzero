@@ -1,8 +1,9 @@
 import { useVideoPress } from "../useVideoPress";
 import { useVideoFocusMemory } from "../focus";
 import { forwardRef, useState } from "react";
-import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type FocusDestination } from "react-native";
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { formatBookmarkTime } from "../bookmarkTime";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { formatVideoDuration } from "../duration";
 import type { BookmarkVideo } from "../types";
 import { colors, typography } from "../theme";
@@ -23,7 +24,7 @@ type Props = {
   onPress: () => void;
 };
 
-export const BookmarkRow = forwardRef<View, Props>(function BookmarkRow(
+export const BookmarkRow = forwardRef<TvView, Props>(function BookmarkRow(
   { bookmark, dateLabel, emptyDescriptionLabel, actionsLabel, thumbnailSource, nextFocusUp, onFocusChange, onLongPress, onPress },
   ref,
 ) {
@@ -52,7 +53,7 @@ export const BookmarkRow = forwardRef<View, Props>(function BookmarkRow(
         accessibilityRole="button"
         accessibilityActions={onLongPress ? [{ name: "showMenu", label: actionsLabel }] : undefined}
         onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "showMenu") { memory.remember(); onLongPress?.(); } }}
-        nextFocusUp={nextFocusUp}
+        nextFocusUp={focusTag(nextFocusUp)}
         delayLongPress={520}
         onFocus={() => changeFocus(true)}
         onBlur={() => { press.cancel(); changeFocus(false); }}

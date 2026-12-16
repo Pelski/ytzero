@@ -3,8 +3,9 @@ import { TvLiveBadge } from "./TvLiveBadge";
 import { useVideoPress } from "../useVideoPress";
 import { useVideoFocusMemory } from "../focus";
 import { forwardRef, memo, useCallback, useEffect, useMemo, useState } from "react";
-import { Animated, Image, Platform, Pressable, StyleSheet, Text, View, type FocusDestination } from "react-native";
+import { Animated, Image, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import type { Language, Video } from "../types";
 import { colors, typography } from "../theme";
 import { motion, useIncreasedContrast, useReducedMotion, useTvScale } from "../motion";
@@ -102,7 +103,7 @@ const ShortOverlays = memo(function ShortOverlays({ language, liveStatus, durati
   </>;
 });
 
-export const TvShortCard = forwardRef<View, Props>(function TvShortCard(
+export const TvShortCard = forwardRef<TvView, Props>(function TvShortCard(
   { video, width, portraitSource, fallbackSource, channelSource, language, nextFocusUp, nextFocusDown, onFocusChange, onLongPress, onPress, viewsLabel },
   ref,
 ) {
@@ -160,8 +161,8 @@ export const TvShortCard = forwardRef<View, Props>(function TvShortCard(
       accessibilityRole="button"
       accessibilityActions={accessibilityActions}
       onAccessibilityAction={handleAccessibilityAction}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       delayLongPress={520}
       onFocus={handleFocus}
       onBlur={handleBlur}

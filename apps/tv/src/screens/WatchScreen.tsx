@@ -4,8 +4,9 @@ import { formatVideoDuration } from "../duration";
 import { TvTextDetails } from "../components/TvTextDetails";
 import { TvListButton } from "../components/TvListButton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Image, StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { FlatList, Image, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import { TvBackdrop } from "../components/TvBackdrop";
 import { TvNativePlayer } from "../components/TvNativePlayer";
 import { TvPressable } from "../components/TvPressable";
@@ -33,14 +34,14 @@ type Props = {
   t: Translate;
   video: Video;
   onBack: () => void;
-  onPrimaryFocusTarget: (target: View | null) => void;
+  onPrimaryFocusTarget: (target: TvView | null) => void;
   profileFocusTarget?: FocusDestination;
   onOpenChannel?: (channelId: string) => void;
   onOpenVideo: OpenVideo;
   queueContext: PlaybackQueueContext | null;
   autoplay: boolean;
   initialPosition?: number;
-  onShowQueue: (returnTarget: View | null) => void;
+  onShowQueue: (returnTarget: TvView | null) => void;
   onVideoChange: (video: Video) => void;
   onVideoLongPress: (video: Video, onChange: (updated: Video) => void, options?: VideoActionOptions) => void;
 };
@@ -98,15 +99,15 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
   const [comments, setComments] = useState<VideoComment[] | null>(null);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState(false);
-  const [backTarget, setBackTarget] = useState<View | null>(null);
-  const [channelTarget, setChannelTarget] = useState<View | null>(null);
-  const [firstActionTarget, setFirstActionTarget] = useState<View | null>(null);
-  const [relatedTarget, setRelatedTarget] = useState<View | null>(null);
-  const [nextTarget, setNextTarget] = useState<View | null>(null);
-  const [queueButtonTarget, setQueueButtonTarget] = useState<View | null>(null);
+  const [backTarget, setBackTarget] = useState<TvView | null>(null);
+  const [channelTarget, setChannelTarget] = useState<TvView | null>(null);
+  const [firstActionTarget, setFirstActionTarget] = useState<TvView | null>(null);
+  const [relatedTarget, setRelatedTarget] = useState<TvView | null>(null);
+  const [nextTarget, setNextTarget] = useState<TvView | null>(null);
+  const [queueButtonTarget, setQueueButtonTarget] = useState<TvView | null>(null);
   const queueTarget = sequence.next ? nextTarget : queueButtonTarget;
-  const [descriptionTarget, setDescriptionTarget] = useState<View | null>(null);
-  const [commentsTarget, setCommentsTarget] = useState<View | null>(null);
+  const [descriptionTarget, setDescriptionTarget] = useState<TvView | null>(null);
+  const [commentsTarget, setCommentsTarget] = useState<TvView | null>(null);
 
   useEffect(() => {
     if (playingFrom !== null) return;
@@ -232,7 +233,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
   return (
     <View style={[styles.screen, { width, height }]}>
     {playingFrom === null && !returnToBrowse.current ? <TvPageBackButton ref={setBackTarget} t={t}
-      nextFocusRight={profileFocusTarget} nextFocusDown={channelTarget ?? firstActionTarget ?? undefined}
+      nextFocusRight={focusTag(profileFocusTarget)} nextFocusDown={focusTag(channelTarget ?? firstActionTarget ?? undefined)}
       onPress={onBack} /> : null}
     {playingFrom === null && !returnToBrowse.current ? <FlatList
       style={[styles.screen, { width, height, flexBasis: height, flexGrow: 0, flexShrink: 0 }]}
@@ -300,21 +301,21 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
           <View style={styles.actions}>
             <TvButton ref={setFirstActionTarget} deferPress preferredFocus icon="play"
               label={startAt > 0 ? `${t("resumePlayback")} · ${playbackTime(startAt)}` : t("playVideo")}
-              variant="primary" nextFocusUp={descriptionTarget ?? channelTarget ?? backTarget ?? undefined}
-              nextFocusDown={queueTarget ?? relatedTarget ?? commentsTarget ?? undefined}
+              variant="primary" nextFocusUp={focusTag(descriptionTarget ?? channelTarget ?? backTarget ?? undefined)}
+              nextFocusDown={focusTag(queueTarget ?? relatedTarget ?? commentsTarget ?? undefined)}
               onPress={() => setPlayingFrom(startAt)}
             />
             {startAt > 0 ? <TvButton deferPress label={t("playFromStart")}
-              nextFocusUp={descriptionTarget ?? channelTarget ?? backTarget ?? undefined}
-              nextFocusDown={queueTarget ?? relatedTarget ?? commentsTarget ?? undefined}
+              nextFocusUp={focusTag(descriptionTarget ?? channelTarget ?? backTarget ?? undefined)}
+              nextFocusDown={focusTag(queueTarget ?? relatedTarget ?? commentsTarget ?? undefined)}
               onPress={() => setPlayingFrom(0)} /> : null}
             {queued || canQueueTvVideo(video) ? <TvButton icon="queue" label={t(queued ? "removeFromQueue" : queue.items.length >= SESSION_QUEUE_LIMIT ? "queueFull" : "addToQueue")}
               disabled={!queued && queue.items.length >= SESSION_QUEUE_LIMIT}
-              nextFocusUp={descriptionTarget ?? channelTarget ?? backTarget ?? undefined} nextFocusDown={queueTarget ?? relatedTarget ?? undefined}
+              nextFocusUp={focusTag(descriptionTarget ?? channelTarget ?? backTarget ?? undefined)} nextFocusDown={focusTag(queueTarget ?? relatedTarget ?? undefined)}
               onPress={() => queued ? queue.remove(video.video_id) : queue.add(video)} /> : null}
             <TvButton deferPress label={t("more")} icon="more"
-              nextFocusUp={descriptionTarget ?? channelTarget ?? backTarget ?? undefined}
-              nextFocusDown={queueTarget ?? relatedTarget ?? commentsTarget ?? undefined}
+              nextFocusUp={focusTag(descriptionTarget ?? channelTarget ?? backTarget ?? undefined)}
+              nextFocusDown={focusTag(queueTarget ?? relatedTarget ?? commentsTarget ?? undefined)}
               onPress={openActions} />
           </View>
           {saveFailed ? <Text style={styles.actionError}>{t("playbackSaveError")}</Text> : null}
@@ -325,10 +326,10 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
         <Text accessibilityRole="header" style={styles.sectionTitle}>{t(sequence.next ? "upNext" : "playQueue")}</Text>
         <View style={styles.queueHeading}>
           {sequence.next ? <View style={{ flex: 1 }}><TvListButton ref={setNextTarget} deferPress label={sequence.next.title} detail={sequence.next.channel_title}
-            nextFocusUp={firstActionTarget ?? undefined} nextFocusDown={relatedTarget ?? commentsTarget ?? undefined}
+            nextFocusUp={focusTag(firstActionTarget ?? undefined)} nextFocusDown={focusTag(relatedTarget ?? commentsTarget ?? undefined)}
             onPress={() => onOpenVideo(sequence.next!, queueContext ?? video.playback_context ?? sequence.context ?? undefined, true)} /></View> : null}
           <TvButton ref={setQueueButtonTarget} deferPress label={`${t("playQueue")} · ${queue.items.length}`} icon="queue"
-            nextFocusUp={firstActionTarget ?? undefined} nextFocusDown={relatedTarget ?? commentsTarget ?? undefined} onPress={() => onShowQueue(queueButtonTarget)} />
+            nextFocusUp={focusTag(firstActionTarget ?? undefined)} nextFocusDown={focusTag(relatedTarget ?? commentsTarget ?? undefined)} onPress={() => onShowQueue(queueButtonTarget)} />
         </View>
       </TVFocusGuideView> : null}
       {sequence.failed ? <Text style={styles.actionError}>{t("queueLoadError")}</Text> : null}
@@ -359,7 +360,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
               ref={setCommentsTarget}
               label={commentsLoading ? t("loadingComments") : commentsError ? t("tryAgain") : comments === null ? t("loadComments") : t("refresh")}
               style={styles.inlineButton}
-              nextFocusUp={relatedTarget ?? queueTarget ?? firstActionTarget ?? channelTarget ?? backTarget ?? undefined}
+              nextFocusUp={focusTag(relatedTarget ?? queueTarget ?? firstActionTarget ?? channelTarget ?? backTarget ?? undefined)}
               onFocus={() => {
                 if (mode === "scroll" && comments === null && !commentsLoading && !commentsError) void loadComments();
               }}
@@ -390,7 +391,7 @@ function MetaBadge({ label, strong = false }: { label: string; strong?: boolean 
   return <View style={[styles.badge, strong && styles.badgeStrong]}><Text style={[styles.badgeText, strong && styles.badgeStrongText]}>{label}</Text></View>;
 }
 
-function ChannelButton({ api, video, nextFocusUp, nextFocusDown, onTargetReady, onPress }: { api: YtZeroApi; video: Video; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onTargetReady: (target: View | null) => void; onPress: () => void }) {
+function ChannelButton({ api, video, nextFocusUp, nextFocusDown, onTargetReady, onPress }: { api: YtZeroApi; video: Video; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onTargetReady: (target: TvView | null) => void; onPress: () => void }) {
   const avatar = video.channel_thumbnail ? api.thumbnailSource(video.channel_thumbnail) : null;
   return (
     <TvPressable
@@ -398,8 +399,8 @@ function ChannelButton({ api, video, nextFocusUp, nextFocusDown, onTargetReady, 
       deferPress
       accessibilityRole="button"
       accessibilityLabel={video.channel_title}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       onPress={onPress}
       style={({ focused, pressed }) => [styles.channelButton, focused && styles.channelButtonFocused, pressed && styles.channelButtonPressed]}
     >

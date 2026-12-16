@@ -1,7 +1,8 @@
 import { TvCloseButton } from "./TvCloseButton";
 import { forwardRef, useCallback, useRef, useState } from "react";
-import { Modal, StyleSheet, Text, TVFocusGuideView, TVTextScrollView, View, type FocusDestination } from "react-native";
+import { Modal, StyleSheet, Text, View } from "react-native";
 import type { Translate } from "../i18n";
+import { type FocusDestination, focusTag, TVFocusGuideView, TVTextScrollView, type TvView } from "../tvTypes";
 import { useReducedMotion } from "../motion";
 import { colors, typography } from "../theme";
 import { TvButton } from "./TvButton";
@@ -12,13 +13,13 @@ import { requestTvFocus } from "../focus";
 import { TvFocusScope } from "./TvFocusScope";
 import { TvModalCanvas } from "./TvModalCanvas";
 
-export const TvTextDetails = forwardRef<View, { text: string; title: string; t: Translate; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination }>(function TvTextDetails({ text, title, t, nextFocusUp, nextFocusDown }, ref) {
+export const TvTextDetails = forwardRef<TvView, { text: string; title: string; t: Translate; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination }>(function TvTextDetails({ text, title, t, nextFocusUp, nextFocusDown }, ref) {
   const [open, setOpen] = useState(false);
   const [textFocused, setTextFocused] = useState(false);
   const reduced = useReducedMotion();
-  const closeTarget = useRef<View>(null);
-  const previewTarget = useRef<View | null>(null);
-  const setPreviewTarget = useCallback((target: View | null) => {
+  const closeTarget = useRef<TvView>(null);
+  const previewTarget = useRef<TvView | null>(null);
+  const setPreviewTarget = useCallback((target: TvView | null) => {
     previewTarget.current = target;
     if (typeof ref === "function") ref(target);
     else if (ref) ref.current = target;
@@ -26,11 +27,11 @@ export const TvTextDetails = forwardRef<View, { text: string; title: string; t: 
   const close = () => { setOpen(false); requestAnimationFrame(() => previewTarget.current?.requestTVFocus()); };
   useTvModalBack(open, close, true);
   return <>
-    <TvPressable ref={setPreviewTarget} deferPress focusScale={1.01} accessibilityRole="button" accessibilityLabel={title} nextFocusUp={nextFocusUp} nextFocusDown={nextFocusDown}
+    <TvPressable ref={setPreviewTarget} deferPress focusScale={1.01} accessibilityRole="button" accessibilityLabel={title} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(nextFocusDown)}
       onPress={() => setOpen(true)} style={({ focused }) => [styles.preview, focused && styles.focused]}>
       <Text numberOfLines={2} style={styles.text}>{text}</Text><Text style={styles.more}>{t("more")} ›</Text>
     </TvPressable>
-    {open ? <Modal transparent animationType="none" onRequestClose={close} onShow={() => requestAnimationFrame(() => requestTvFocus(closeTarget.current))}>
+    {open ? <Modal transparent animationType="none" onRequestClose={close} onShow={() => { requestAnimationFrame(() => requestTvFocus(closeTarget.current)); }}>
       <TvModalCanvas>
       <TvFocusScope style={{ flex: 1 }}><TVFocusGuideView accessibilityViewIsModal autoFocus trapFocusUp trapFocusDown trapFocusLeft trapFocusRight style={styles.overlay}>
         <TvScreenTransition surface="content" radius={36} style={styles.panel}>

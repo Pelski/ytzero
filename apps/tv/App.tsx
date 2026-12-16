@@ -2,9 +2,10 @@ import { isFocusInteraction } from "./src/focusEntry";
 import { lastActivatedVideoTarget, requestTvFocus, TvContentFocusRequests, useTvShellFocus } from "./src/focus";
 import { restoreFocus } from "./src/focusRestoration";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Animated, BackHandler, StyleSheet, TVEventControl, TVFocusGuideView, useTVEventHandler, useWindowDimensions, View, type FocusDestination } from "react-native";
+import { Animated, BackHandler, StyleSheet, TVEventControl, useTVEventHandler, useWindowDimensions, View } from "react-native";
 import { YtZeroApi } from "./src/api";
 import { deviceLanguage, normalizeLanguage, translator, type Translate } from "./src/i18n";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "./src/tvTypes";
 import { InstanceScreen } from "./src/screens/InstanceScreen";
 import { PairScreen } from "./src/screens/PairScreen";
 import { SearchScreen } from "./src/screens/SearchScreen";
@@ -77,7 +78,7 @@ function TvHomeBackdrop({ api, controller, height, opacity }: {
 }
 
 function TvQueueTrigger({ trigger, t, nextFocusDown, nextFocusRight, onOpen }: {
-  trigger: RefObject<View | null>;
+  trigger: RefObject<TvView | null>;
   t: Translate;
   nextFocusDown?: FocusDestination;
   nextFocusRight?: FocusDestination;
@@ -85,7 +86,7 @@ function TvQueueTrigger({ trigger, t, nextFocusDown, nextFocusRight, onOpen }: {
 }) {
   const items = useSessionQueueItems();
   return <TvButton ref={trigger} deferPress variant="ghost" label={items.length ? String(items.length) : ""} icon="queue"
-    accessibilityLabel={t("playQueue")} nextFocusDown={nextFocusDown} nextFocusRight={nextFocusRight}
+    accessibilityLabel={t("playQueue")} nextFocusDown={focusTag(nextFocusDown)} nextFocusRight={focusTag(nextFocusRight)}
     style={styles.queueTrigger} onPress={onOpen} />;
 }
 
@@ -98,9 +99,9 @@ function TvApp() {
   const [launchRevealing, setLaunchRevealing] = useState(false);
   const { clear: clearQueue } = useSessionQueueActions();
   const [queueVisible, setQueueVisible] = useState(false);
-  const queueTrigger = useRef<View>(null);
-  const queueReturnFocus = useRef<View | null>(null);
-  const returnFocus = useRef<{ current: View | null } | null>(null);
+  const queueTrigger = useRef<TvView>(null);
+  const queueReturnFocus = useRef<TvView | null>(null);
+  const returnFocus = useRef<{ current: TvView | null } | null>(null);
   const cancelFocusReturn = useRef<(() => void) | null>(null);
   const previousScreen = useRef<Screen>("boot");
   const display = useWindowDimensions();
@@ -128,9 +129,9 @@ function TvApp() {
   const [brandName, setBrandName] = useState("YT Zero");
   const [brandColor, setBrandColor] = useState<string>(colors.accent);
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
-  const [detailFocusTarget, setDetailFocusTarget] = useState<View | null>(null);
+  const [detailFocusTarget, setDetailFocusTarget] = useState<TvView | null>(null);
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
-  const [topBarTarget, setTopBarTarget] = useState<View | null>(null);
+  const [topBarTarget, setTopBarTarget] = useState<TvView | null>(null);
   const [feedSort, setFeedSort] = useState<"published" | "arrival">("published");
   const [showTopChannels, setShowTopChannels] = useState(true);
   const [shortsEnabled, setShortsEnabled] = useState(true);
@@ -138,10 +139,10 @@ function TvApp() {
   const [videoActionRequest, setVideoActionRequest] = useState<VideoActionRequest | null>(null);
   const [profileState, setProfileState] = useState<ProfileState | null>(null);
   const [incognito, setIncognito] = useState(false);
-  const [profileFocusTarget, setProfileFocusTarget] = useState<View | null>(null);
+  const [profileFocusTarget, setProfileFocusTarget] = useState<TvView | null>(null);
   const [contentFocusTarget, setContentFocusTarget] = useState<FocusDestination | null>(null);
-  const contentFocusFallback = useRef<View | null>(null);
-  contentFocusFallback.current = contentFocusTarget as View | null;
+  const contentFocusFallback = useRef<TvView | null>(null);
+  contentFocusFallback.current = contentFocusTarget as TvView | null;
   const [returnDestination, setReturnDestination] = useState<TvBrowseDestination>("/");
   const [detailReturnScreen, setDetailReturnScreen] = useState<DetailReturnScreen>("/");
   const [contentFocusRequest, setContentFocusRequest] = useState(0);

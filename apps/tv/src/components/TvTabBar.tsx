@@ -1,6 +1,7 @@
 import { forwardRef, useCallback, type Ref } from "react";
-import { StyleSheet, Text, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import { colors, typography } from "../theme";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { TvPressable } from "./TvPressable";
 import { TvHorizontalList } from "./TvHorizontalList";
 import { TvControlSurface } from "./TvSurface";
@@ -16,7 +17,7 @@ const optionKey = (option: TvTabOption<string>) => option.value;
 type Props<Value extends string> = {
   value: Value;
   options: Array<TvTabOption<Value>>;
-  firstItemRef?: Ref<View>;
+  firstItemRef?: Ref<TvView>;
   nextFocusUp?: FocusDestination;
   nextFocusDown?: FocusDestination;
   onChange: (value: Value) => void;
@@ -48,7 +49,7 @@ export function TvTabBar<Value extends string>({ value, options, firstItemRef, n
   );
 }
 
-const TabButton = forwardRef<View, {
+const TabButton = forwardRef<TvView, {
   active: boolean;
   label: string;
   count?: number;
@@ -61,8 +62,8 @@ const TabButton = forwardRef<View, {
       ref={ref}
       accessibilityRole="tab"
       accessibilityState={{ selected: active }}
-      nextFocusUp={nextFocusUp}
-      nextFocusDown={nextFocusDown}
+      nextFocusUp={focusTag(nextFocusUp)}
+      nextFocusDown={focusTag(nextFocusDown)}
       onPress={onPress}
       style={({ focused, pressed }) => [styles.tab, focused && styles.tabFocused, pressed && styles.tabPressed]}
     >

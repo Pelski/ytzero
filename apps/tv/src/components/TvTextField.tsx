@@ -1,9 +1,10 @@
 import { forwardRef, useState } from "react";
-import { findNodeHandle, Platform, StyleSheet, TextInput, View, type FocusDestination, type TextInputProps } from "react-native";
+import { findNodeHandle, Platform, StyleSheet, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { colors } from "../theme";
+import { type FocusDestination } from "../tvTypes";
 import { TvControlSurface } from "./TvSurface";
 
-export const TvTextField = forwardRef<TextInput, TextInputProps>(function TvTextField({ onFocus, onBlur, style, nextFocusUp, nextFocusDown, nextFocusLeft, nextFocusRight, nextFocusForward, ...props }, ref) {
+export const TvTextField = forwardRef<TextInputInstance, TextInputProps>(function TvTextField({ onFocus, onBlur, style, nextFocusUp, nextFocusDown, nextFocusLeft, nextFocusRight, nextFocusForward, ...props }, ref) {
   const [focused, setFocused] = useState(false);
   // TextInput does not resolve TV destinations like Pressable does. Passing a
   // mounted React view to its native prop causes a cyclic serialization error.

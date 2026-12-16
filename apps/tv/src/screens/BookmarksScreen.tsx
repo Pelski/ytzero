@@ -1,8 +1,9 @@
 import { TvEmptyState } from "../components/TvEmptyState";
 import { TvPageHeading } from "../components/TvPageHeading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, StyleSheet, Text, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { FlatList, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { BookmarkRow } from "../components/BookmarkRow";
 import { applyBookmarkVideoUpdate } from "../bookmarkUpdates";
 import { TvButton } from "../components/TvButton";
@@ -21,7 +22,7 @@ type Props = {
   focusRequest: number;
   language: Language;
   profileFocusTarget: FocusDestination;
-  onPrimaryFocusTarget: (target: View | null) => void;
+  onPrimaryFocusTarget: (target: TvView | null) => void;
   onOpen: OpenVideo;
   onVideoLongPress: (video: Video, onChange: (updated: Video) => void, options?: VideoActionOptions) => void;
   t: Translate;
@@ -37,12 +38,12 @@ export function BookmarksScreen({ api, videoUpdate, focusRequest, language, prof
   const [bookmarks, setBookmarks] = useState<BookmarkVideo[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [firstBookmarkTarget, setFirstBookmarkTarget] = useState<View | null>(null);
+  const [firstBookmarkTarget, setFirstBookmarkTarget] = useState<TvView | null>(null);
   const bookmarksRef = useRef(bookmarks);
   bookmarksRef.current = bookmarks;
   const handledFocusRequest = useRef<number | null>(null);
-  const retryRef = useRef<View>(null);
-  const emptyRef = useRef<View>(null);
+  const retryRef = useRef<TvView>(null);
+  const emptyRef = useRef<TvView>(null);
   const dateFormatter = useMemo(
     () => new Intl.DateTimeFormat(localeTags[language], { dateStyle: "medium", timeStyle: "short" }),
     [language],
@@ -131,15 +132,15 @@ export function BookmarksScreen({ api, videoUpdate, focusRequest, language, prof
             {error && (
               <View style={styles.errorRow}>
                 <Text style={styles.error}>{t("bookmarksLoadError")}</Text>
-                <TvButton ref={retryRef} label={t("refresh")} nextFocusUp={profileFocusTarget} onPress={() => void load()} />
+                <TvButton ref={retryRef} label={t("refresh")} nextFocusUp={focusTag(profileFocusTarget)} onPress={() => void load()} />
               </View>
             )}
           </View>
         )}
         ListEmptyComponent={!error ? (
           <TvEmptyState icon="bookmarks" title={t("bookmarksEmpty")} description={t("bookmarksEmptyHint")}
-            action={<TvButton ref={emptyRef} label={t("refresh")} nextFocusUp={profileFocusTarget} onPress={() => void load()} />} />
-        ) : null}
+            action={<TvButton ref={emptyRef} label={t("refresh")} nextFocusUp={focusTag(profileFocusTarget)} onPress={() => void load()} />} />
+        ) : undefined}
         ItemSeparatorComponent={renderSeparator}
         renderItem={renderBookmark}
         {...tvVerticalListPerformance}

@@ -1,11 +1,12 @@
 import { forwardRef, type ReactNode } from "react";
 import { StyleSheet, Text, View, type PressableProps } from "react-native";
+import { type TvView } from "../tvTypes";
 import { TvPressable } from "./TvPressable";
 import { TvControlSurface } from "./TvSurface";
 import { colors, typography } from "../theme";
 
 /** A large remote-friendly choice with a secondary line of context. */
-export const TvListButton = forwardRef<View, Omit<PressableProps, "children"> & {
+export const TvListButton = forwardRef<TvView, Omit<PressableProps, "children"> & {
   deferPress?: boolean;
   label: string;
   detail?: string;

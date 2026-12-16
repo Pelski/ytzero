@@ -1,6 +1,7 @@
 import { forwardRef } from "react";
-import { StyleSheet, Text, type PressableProps, type StyleProp, type View, type ViewStyle } from "react-native";
+import { StyleSheet, Text, type PressableProps, type StyleProp, type ViewStyle } from "react-native";
 import { colors } from "../theme";
+import { type TvView } from "../tvTypes";
 import { TvPressable } from "./TvPressable";
 import { TvControlSurface } from "./TvSurface";
 import Svg, { Path } from "react-native-svg";
@@ -17,7 +18,7 @@ type Props = Omit<PressableProps, "children" | "style"> & {
   style?: StyleProp<ViewStyle>;
 };
 
-export const TvButton = forwardRef<View, Props>(function TvButton(
+export const TvButton = forwardRef<TvView, Props>(function TvButton(
   { label, deferPress, variant = "default", preferredFocus = false, focusScale, icon, disabled, style, onFocus, onBlur, ...props },
   ref,
 ) {

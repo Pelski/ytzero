@@ -2,18 +2,10 @@ import { TvPageBackButton } from "./TvPageBackButton";
 import { TvProfileBackdrop } from "./TvProfileBackdrop";
 import { TvCloseButton } from "./TvCloseButton";
 import { forwardRef, memo, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
-import {
-  Image,
-  Modal,
-  StyleSheet,
-  Text,
-  TVFocusGuideView,
-  View,
-  type FocusDestination,
-  type ListRenderItemInfo,
-} from "react-native";
+import { Image, Modal, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
 import type { Translate } from "../i18n";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Profile } from "../types";
 import { colors, typography } from "../theme";
 import { TvButton } from "./TvButton";
@@ -38,7 +30,7 @@ type Props = {
   contentFocusTarget?: FocusDestination;
   incognito: boolean;
   onIncognitoChange: (value: boolean) => void;
-  onTriggerReady: (target: View | null) => void;
+  onTriggerReady: (target: TvView | null) => void;
   onVisibilityChange: (visible: boolean) => void;
   onSwitch: (profileId: number, pin?: string, childLockPin?: string) => Promise<void>;
   preserveMenuKey: boolean;
@@ -118,7 +110,7 @@ const ProfilePickerCard = memo(function ProfilePickerCard({ api, busy, nextFocus
       accessibilityState={{ selected: active, disabled: Boolean(profile.pin_locked), busy }}
       accessibilityLabel={profile.pin_locked ? `${profile.name}. ${t("profileLocked")}` : profile.name}
       disabled={profile.pin_locked}
-      nextFocusDown={nextFocusDown}
+      nextFocusDown={focusTag(nextFocusDown)}
       focusScale={1.065}
       hasTVPreferredFocus={profile.id === preferredProfileId}
       onBlur={() => onLeaveAccent(profile.avatar_color)}
@@ -168,13 +160,13 @@ export function TvProfileMenu({
 }: Props) {
   const [open, setOpen] = useState(Boolean(selection));
   const [view, setView] = useState<MenuView>(selection ? "profiles" : "menu");
-  const [pickerBackTarget, setPickerBackTarget] = useState<View | null>(null);
+  const [pickerBackTarget, setPickerBackTarget] = useState<TvView | null>(null);
   const [pinFor, setPinFor] = useState<Profile | null>(null);
   const [profilePin, setProfilePin] = useState("");
   const [childLockPin, setChildLockPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<TvView>(null);
   const pickerBackdrop = useRef<ProfileBackdropHandle>(null);
   const hadOverlay = useRef(false);
   const switchableProfiles = useMemo(
@@ -200,7 +192,7 @@ export function TvProfileMenu({
     && (!needsChildLock || /^\d{6}$/.test(childLockPin)),
   );
 
-  const setTriggerRef = useCallback((target: View | null) => {
+  const setTriggerRef = useCallback((target: TvView | null) => {
     triggerRef.current = target;
     onTriggerReady(target);
   }, [onTriggerReady]);
@@ -315,7 +307,7 @@ export function TvProfileMenu({
           deferPress
           accessibilityRole="button"
           accessibilityLabel={`${t("currentProfile")}: ${active.name}. ${t("profiles")}`}
-          nextFocusDown={contentFocusTarget}
+          nextFocusDown={focusTag(contentFocusTarget)}
           onPress={openMenu}
           style={({ focused }) => [styles.trigger, focused && styles.triggerFocused]}
         >

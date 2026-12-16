@@ -1,16 +1,8 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Animated,
-  Easing,
-  findNodeHandle,
-  ScrollView,
-  StyleSheet,
-  TVFocusGuideView,
-  View,
-  type FocusDestination,
-} from "react-native";
+import { Animated, Easing, findNodeHandle, ScrollView, StyleSheet, View } from "react-native";
 import { requestTvFocus } from "../focus";
 import type { Translate } from "../i18n";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import { motion, useReducedMotion } from "../motion";
 import { resolveTvNavigation, type TvDestination, type TvNavigationIcon, type TvNavigationItem } from "../navigation";
 import { colors, typography, sidebarExpandedWidth, sidebarRailWidth } from "../theme";
@@ -47,7 +39,7 @@ type SidebarEntryProps = {
   onNavigate: (destination: TvDestination) => void;
   onOpen: (key: string) => void;
   onClose: () => void;
-  onTarget: (key: string, target: View | null) => void;
+  onTarget: (key: string, target: TvView | null) => void;
 };
 
 /** Focus is local to an entry so moving through navigation does not repaint
@@ -69,7 +61,7 @@ const SidebarEntry = memo(function SidebarEntry({
   onClose,
   onTarget,
 }: SidebarEntryProps) {
-  const captureTarget = useCallback((target: View | null) => {
+  const captureTarget = useCallback((target: TvView | null) => {
     onTarget(itemKey, target);
   }, [itemKey, onTarget]);
   const handleFocus = useCallback(() => {
@@ -92,7 +84,7 @@ const SidebarEntry = memo(function SidebarEntry({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={disclosureExpanded === undefined ? { selected: active } : { expanded: disclosureExpanded }}
-      nextFocusRight={nextFocusRight}
+      nextFocusRight={focusTag(nextFocusRight)}
       onFocus={handleFocus}
       onBlur={handleBlur}
       onPress={handlePress}
@@ -126,13 +118,13 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
   const [expanded, setExpanded] = useState(false);
   const expandedRef = useRef(false);
   const [showHidden, setShowHidden] = useState(false);
-  const targets = useRef(new Map<string, View>());
+  const targets = useRef(new Map<string, TvView>());
   const visibleEntries = useMemo(
     () => showHidden ? [...navigation.visible, ...navigation.hidden] : navigation.visible,
     [navigation, showHidden],
   );
   const entryKey = visibleEntries.find((item) => item.destination === current)?.key ?? "more";
-  const [entryTarget, setEntryTarget] = useState<View | null>(null);
+  const [entryTarget, setEntryTarget] = useState<TvView | null>(null);
   useEffect(() => {
     setEntryTarget(targets.current.get(entryKey) ?? null);
   }, [entryKey, navigation]);
@@ -154,7 +146,7 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
     clearTimeout(closeTimer.current);
     closeTimer.current = null;
   }, []);
-  const registerTarget = useCallback((key: string, target: View | null) => {
+  const registerTarget = useCallback((key: string, target: TvView | null) => {
     if (target) targets.current.set(key, target);
     else targets.current.delete(key);
   }, []);

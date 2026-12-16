@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { type TvView, focusTag } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { isCleartextInstance, normalizeInstanceUrl } from "../instanceUrl";
 import { colors, typography } from "../theme";
@@ -18,8 +19,8 @@ export function InstanceScreen({ initialValue, t, onConnect, onBack }: Props) {
   const [manual, setManual] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<"invalid" | "connection" | null>(null);
-  const manualTarget = useRef<View>(null);
-  const [connectTarget, setConnectTarget] = useState<View | null>(null);
+  const manualTarget = useRef<TvView>(null);
+  const [connectTarget, setConnectTarget] = useState<TvView | null>(null);
   const discovery = useInstanceDiscovery();
   const normalized = useMemo(() => { try { return normalizeInstanceUrl(value); } catch { return null; } }, [value]);
   const connect = async (address = normalized) => {
@@ -38,7 +39,7 @@ export function InstanceScreen({ initialValue, t, onConnect, onBack }: Props) {
       {manual ? <>
         <Text style={styles.label}>{t("addressLabel")}</Text>
         <TvTextField value={value} editable={!busy} accessibilityLabel={t("addressLabel")} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder={t("addressLabel")}
-          nextFocusDown={connectTarget ?? undefined}
+          nextFocusDown={focusTag(connectTarget ?? undefined)}
           onChangeText={(next) => { setValue(next); setError(null); }} onSubmitEditing={() => void connect()}
           onEndEditing={() => requestAnimationFrame(() => connectTarget?.requestTVFocus())} />
         <Text style={styles.hint}>{t("addressHint")}</Text>

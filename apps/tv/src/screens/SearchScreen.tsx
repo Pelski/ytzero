@@ -1,7 +1,8 @@
 import { usePaginationFocus } from "../usePaginationFocus";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, TVFocusGuideView, StyleSheet, Text, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { ActivityIndicator, FlatList, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Translate } from "../i18n";
 import type { Channel, Language, Video } from "../types";
 import type { OpenVideo } from "../playbackQueue";
@@ -32,7 +33,7 @@ type SearchRow =
   | { key: string; kind: "empty"; started: boolean };
 type Props = {
   api: YtZeroApi; t: Translate; language: Language; focusRequest: number; profileFocusTarget: FocusDestination;
-  viewportWidth: number; viewportHeight: number; onPrimaryFocusTarget: (target: View | null) => void;
+  viewportWidth: number; viewportHeight: number; onPrimaryFocusTarget: (target: TvView | null) => void;
   onOpen: OpenVideo; onOpenChannel: (channel: Channel) => void; videoUpdate: Video | null;
   onVideoLongPress: (video: Video, onChange: (video: Video) => void, options?: VideoActionOptions) => void;
 };
@@ -49,7 +50,7 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
   const [openError, setOpenError] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const [page, setPage] = useState(0);
-  const [searchTarget, setSearchTarget] = useState<View | null>(null);
+  const [searchTarget, setSearchTarget] = useState<TvView | null>(null);
   const request = useRef(0);
   const openRequest = useRef(0);
   const openingRef = useRef(false);
@@ -173,8 +174,8 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
     <TvPageHeading title={t("searchTitle")} />
     <View style={styles.searchRow}>
       <View style={styles.field}><TvTextField value={text} accessibilityLabel={t("searchHint")} placeholder={t("searchHint")} returnKeyType="search" autoCorrect={false}
-        nextFocusUp={profileFocusTarget} nextFocusDown={searchTarget ?? undefined} onChangeText={setText} onSubmitEditing={(event) => runSearch(event.nativeEvent.text)} /></View>
-      <TvButton ref={setSearchTarget} label="" icon="search" accessibilityLabel={t("searchTitle")} nextFocusUp={profileFocusTarget} onPress={() => search()} />
+        nextFocusUp={focusTag(profileFocusTarget)} nextFocusDown={focusTag(searchTarget ?? undefined)} onChangeText={setText} onSubmitEditing={(event) => runSearch(event.nativeEvent.text)} /></View>
+      <TvButton ref={setSearchTarget} label="" icon="search" accessibilityLabel={t("searchTitle")} nextFocusUp={focusTag(profileFocusTarget)} onPress={() => search()} />
       {text ? <TvButton deferPress label={t("searchClear")} variant="ghost" onPress={clear} /> : null}
     </View>
     {opening ? <View style={styles.status}><ActivityIndicator size="small" color={colors.textMuted} /><Text style={styles.hint}>{t("loadingVideo")}</Text></View> : null}
@@ -197,7 +198,7 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
     if (row.kind === "busy") return <View style={styles.status}><ActivityIndicator size="small" color={colors.textMuted} /><Text style={styles.hint}>{t("searchLoading")}</Text></View>;
     if (row.kind === "error") return <View style={styles.status}><Text accessibilityLiveRegion="polite" style={styles.error}>{t("searchError")}</Text><TvButton label={t("tryAgain")} onPress={() => runSearch(query)} /></View>;
     if (row.kind === "more") return <TVFocusGuideView destinations={pagination.destinations}><TvButton ref={pagination.buttonRef}
-      onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={pagination.up}
+      onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={focusTag(pagination.up)}
       label={localBusy ? t("searchLoading") : t("loadMore")} accessibilityState={{ busy: localBusy }}
       onPress={() => { if (!localBusy) void pagination.load(more); }} style={styles.more} /></TVFocusGuideView>;
     return <TvEmptyState icon="search" title={t(row.started ? "searchEmpty" : "searchStartTitle")}

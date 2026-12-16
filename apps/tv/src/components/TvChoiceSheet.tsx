@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Modal, ScrollView, StyleSheet, Text, TVFocusGuideView, View } from "react-native";
+import { Modal, ScrollView, StyleSheet, Text, View } from "react-native";
 import { focusWhenReady } from "../focus";
+import { TVFocusGuideView, type TvView } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { useTvModalBack } from "../useTvModalBack";
 import { colors, typography } from "../theme";
@@ -15,7 +16,7 @@ export function TvChoiceSheet<T extends string>({ title, options, value, busy, e
   busy?: boolean; error?: string; t: Translate; onSelect: (value: T) => void; onClose: () => void;
 }) {
   useTvModalBack(true, onClose, true);
-  const targets = useRef(new Map<T, View>());
+  const targets = useRef(new Map<T, TvView>());
   const [shown, setShown] = useState(false);
   const [focused, setFocused] = useState(false);
   useEffect(() => {

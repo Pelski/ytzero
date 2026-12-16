@@ -1,11 +1,5 @@
 import { useCallback, useMemo, type ReactElement } from "react";
-import {
-  FlatList,
-  StyleSheet,
-  type ListRenderItem,
-  type StyleProp,
-  type ViewStyle,
-} from "react-native";
+import { FlatList, StyleSheet, type FlatListProps, type ListRenderItem, type StyleProp, type ViewStyle } from "react-native";
 import { TvScrollEdges } from "./TvScrollEdges";
 import { useViewport } from "../viewport";
 
@@ -71,7 +65,7 @@ export function TvHorizontalList<Item>({
         data={data}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
-        ListFooterComponent={footer}
+        ListFooterComponent={footer ?? undefined}
         initialScrollIndex={initialScrollIndex}
         getItemLayout={itemExtent ? getItemLayout : undefined}
         style={style}
@@ -83,7 +77,8 @@ export function TvHorizontalList<Item>({
         updateCellsBatchingPeriod={48}
         windowSize={5}
         removeClippedSubviews={false}
-        additionalRenderRegions={additionalRenderRegions}
+        // react-native-tvos still renders these regions; its 0.88 FlatList typings omit the prop.
+        {...({ additionalRenderRegions } as Partial<FlatListProps<Item>>)}
       />
     </TvScrollEdges>
   );

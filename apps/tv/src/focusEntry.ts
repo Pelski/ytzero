@@ -1,8 +1,9 @@
 import { restoreFocus } from "./focusRestoration";
 
-export function isFocusInteraction(event: { eventType: string; eventKeyAction?: number }) {
+// Key-up events are not navigation; the action arrives as 1 or "1" depending on the event source.
+export function isFocusInteraction(event: { eventType: string; eventKeyAction?: number | string }) {
   if (["select", "longSelect", "menu"].includes(event.eventType)) return true;
-  return event.eventKeyAction !== 1 && [
+  return Number(event.eventKeyAction) !== 1 && [
     "up", "down", "left", "right", "longUp", "longDown", "longLeft", "longRight",
     "swipeUp", "swipeDown", "swipeLeft", "swipeRight", "pan",
   ].includes(event.eventType);

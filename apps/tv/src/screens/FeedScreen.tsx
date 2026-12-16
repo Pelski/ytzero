@@ -2,8 +2,9 @@ import { TvGridList, type TvGridListRef } from "../components/TvGridList";
 import { TvEmptyState } from "../components/TvEmptyState";
 import { browseEmptyState } from "../emptyState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, TVFocusGuideView, StyleSheet, Text, View, type FocusDestination, type ListRenderItemInfo, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
+import { Animated, StyleSheet, Text, View, type ListRenderItemInfo, type NativeScrollEvent, type NativeSyntheticEvent } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { TvPageHeading } from "../components/TvPageHeading";
 import { navigationLabelKey, type TvBrowseDestination } from "../navigation";
@@ -39,7 +40,7 @@ type Props = {
   language: Language;
   profileFocusTarget: FocusDestination;
   showTopChannels: boolean;
-  onPrimaryFocusTarget: (target: View | null) => void;
+  onPrimaryFocusTarget: (target: TvView | null) => void;
   onBackdropChange: (thumbnail: string) => void;
   onBackdropScroll: Animated.Value;
   t: Translate;
@@ -80,19 +81,19 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
   const [hasMore, setHasMore] = useState(true);
   const feedRequestId = useRef(0);
   const handledFocusRequest = useRef<number | null>(null);
-  const [firstVideoTarget, setFirstVideoTarget] = useState<View | null>(null);
-  const [featuredTarget, setFeaturedTarget] = useState<View | null>(null);
-  const [featuredStripTarget, setFeaturedStripTarget] = useState<View | null>(null);
+  const [firstVideoTarget, setFirstVideoTarget] = useState<TvView | null>(null);
+  const [featuredTarget, setFeaturedTarget] = useState<TvView | null>(null);
+  const [featuredStripTarget, setFeaturedStripTarget] = useState<TvView | null>(null);
   const [heroVisible, setHeroVisible] = useState(true);
   const heroVisibleRef = useRef(true);
-  const [firstContinueTarget, setFirstContinueTarget] = useState<View | null>(null);
-  const [firstTagTarget, setFirstTagTarget] = useState<View | null>(null);
-  const [firstChannelTarget, setFirstChannelTarget] = useState<View | null>(null);
-  const retryRef = useRef<View>(null);
-  const emptyRef = useRef<View>(null);
+  const [firstContinueTarget, setFirstContinueTarget] = useState<TvView | null>(null);
+  const [firstTagTarget, setFirstTagTarget] = useState<TvView | null>(null);
+  const [firstChannelTarget, setFirstChannelTarget] = useState<TvView | null>(null);
+  const retryRef = useRef<TvView>(null);
+  const emptyRef = useRef<TvView>(null);
   const listRef = useRef<TvGridListRef<Video>>(null);
-  const headerRef = useRef<View>(null);
-  const filterHeadingRef = useRef<View>(null);
+  const headerRef = useRef<TvView>(null);
+  const filterHeadingRef = useRef<TvView>(null);
   const filterChangePending = useRef(false);
   const filterFocused = useRef(false);
   const scrollOffset = useRef(0);
@@ -291,7 +292,7 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
       </View> : null}
       {error && <View style={styles.errorRow}>
         <Text style={styles.error}>{t("loadError")}</Text>
-        <TvButton ref={retryRef} label={t("refresh")} nextFocusUp={profileFocusTarget} onPress={() => void load(0)} />
+        <TvButton ref={retryRef} label={t("refresh")} nextFocusUp={focusTag(profileFocusTarget)} onPress={() => void load(0)} />
       </View>}
     </View>
   );
@@ -362,13 +363,13 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         ListHeaderComponent={header}
         ListEmptyComponent={!error ? (
           <TvEmptyState art={emptyPresentation.art} icon={emptyPresentation.icon} title={t(emptyPresentation.title)} description={t(emptyPresentation.description)}
-            action={<TvButton ref={emptyRef} deferPress={home && hasSubscriptions === false} label={t(home && appliedFilter.tags.length ? "clearFilters" : home && hasSubscriptions === false ? "searchTitle" : "refresh")} nextFocusUp={profileFocusTarget} onPress={() => home && appliedFilter.tags.length ? clearTags() : home && hasSubscriptions === false ? onSearch() : void load(0)} />} />
-        ) : null}
+            action={<TvButton ref={emptyRef} deferPress={home && hasSubscriptions === false} label={t(home && appliedFilter.tags.length ? "clearFilters" : home && hasSubscriptions === false ? "searchTitle" : "refresh")} nextFocusUp={focusTag(profileFocusTarget)} onPress={() => home && appliedFilter.tags.length ? clearTags() : home && hasSubscriptions === false ? onSearch() : void load(0)} />} />
+        ) : undefined}
         ListFooterComponent={(
           <>
           {hasMore && feedVideos.length > 0 ? (
           <TVFocusGuideView destinations={pagination.destinations} style={styles.footer}>
-            <TvButton ref={pagination.buttonRef} onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={pagination.up} label={loadingMore ? t("loadingFeed") : t("loadMore")} accessibilityState={{ busy: loadingMore || loading }} onPress={() => { if (!loadingMore && !loading) void pagination.load((beforeAppend) => load(page + 1, beforeAppend)); }} />
+            <TvButton ref={pagination.buttonRef} onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={focusTag(pagination.up)} label={loadingMore ? t("loadingFeed") : t("loadMore")} accessibilityState={{ busy: loadingMore || loading }} onPress={() => { if (!loadingMore && !loading) void pagination.load((beforeAppend) => load(page + 1, beforeAppend)); }} />
           </TVFocusGuideView>
         ) : null}
           </>

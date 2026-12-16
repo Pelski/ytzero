@@ -2,16 +2,9 @@ import { TvEmptyState } from "./TvEmptyState";
 import { TvCloseButton } from "./TvCloseButton";
 import { formatVideoDuration } from "../duration";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  FlatList,
-  Image,
-  Modal,
-  StyleSheet,
-  Text,
-  TVFocusGuideView,
-  View,
-} from "react-native";
+import { FlatList, Image, Modal, StyleSheet, Text, View } from "react-native";
 import type { YtZeroApi } from "../api";
+import { TVFocusGuideView, type TvView } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { tvVerticalListPerformance } from "../listPerformance";
 import { colors, typography } from "../theme";
@@ -74,8 +67,8 @@ function VideoActionMenu({ api, actionConfig, onClose, onOpenChannel, onRemove, 
   const [metadataError, setMetadataError] = useState(false);
   const [metadataRequest, setMetadataRequest] = useState(0);
   const [shown, setShown] = useState(false);
-  const [firstTarget, setFirstTarget] = useState<View | null>(null);
-  const [closeTarget, setCloseTarget] = useState<View | null>(null);
+  const [firstTarget, setFirstTarget] = useState<TvView | null>(null);
+  const [closeTarget, setCloseTarget] = useState<TvView | null>(null);
   const [focusedView, setFocusedView] = useState<MenuView | null>(null);
   useEffect(() => {
     let active = true;

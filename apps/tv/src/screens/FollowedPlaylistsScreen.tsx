@@ -1,7 +1,8 @@
 import { TvEmptyState } from "../components/TvEmptyState";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FlatList, Image, StyleSheet, Text, TVFocusGuideView, View, type FocusDestination, type ListRenderItemInfo } from "react-native";
+import { FlatList, Image, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { YtZeroApi } from "../api";
+import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import { focusWhenReady, useContentFocusAllowed } from "../focus";
 import type { Translate } from "../i18n";
 import { localeTags } from "../i18n";
@@ -23,7 +24,7 @@ type Props = {
   onSelect: (id: string) => void; onBack: () => void; onOpen: OpenVideo;
   onVideoLongPress: (video: Video, onChange: (video: Video) => void, options?: VideoActionOptions) => void;
   videoUpdate: Video | null; focusRequest: number; profileFocusTarget: FocusDestination;
-  onPrimaryFocusTarget: (target: View | null) => void; viewportWidth: number; viewportHeight: number;
+  onPrimaryFocusTarget: (target: TvView | null) => void; viewportWidth: number; viewportHeight: number;
 };
 
 const playlistKey = (playlist: FollowedPlaylist) => playlist.playlist_id;
@@ -35,10 +36,10 @@ export function FollowedPlaylistsScreen(props: Props) {
   const [playlists, setPlaylists] = useState<FollowedPlaylist[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
-  const [firstTarget, setFirstTarget] = useState<View | null>(null);
-  const [retryTarget, setRetryTarget] = useState<View | null>(null);
-  const targets = useRef(new Map<string, View>());
-  const targetRefs = useRef(new Map<string, { index: number; callback: (target: View | null) => void }>());
+  const [firstTarget, setFirstTarget] = useState<TvView | null>(null);
+  const [retryTarget, setRetryTarget] = useState<TvView | null>(null);
+  const targets = useRef(new Map<string, TvView>());
+  const targetRefs = useRef(new Map<string, { index: number; callback: (target: TvView | null) => void }>());
   const selected = useRef<string | null>(null);
   const generation = useRef(0);
   const handled = useRef<number | null>(null);
@@ -70,7 +71,7 @@ export function FollowedPlaylistsScreen(props: Props) {
   const targetRef = useCallback((playlistId: string, index: number) => {
     const existing = targetRefs.current.get(playlistId);
     if (existing?.index === index) return existing.callback;
-    const callback = (target: View | null) => {
+    const callback = (target: TvView | null) => {
       if (target) targets.current.set(playlistId, target);
       else targets.current.delete(playlistId);
       if (index === 0) setFirstTarget(target);
@@ -85,7 +86,7 @@ export function FollowedPlaylistsScreen(props: Props) {
       leading={<Image source={imageSourceWithHeaders(api.thumbnailSource(item.thumbnail))} style={styles.thumbnail} resizeMode="cover" />}
       label={item.title}
       detail={`${item.channel_title} · ${t("videos")}: ${count.format(Number(item.video_count) || 0)}`}
-      nextFocusUp={index === 0 ? profileFocusTarget : undefined}
+      nextFocusUp={focusTag(index === 0 ? profileFocusTarget : undefined)}
       onPress={() => selectPlaylist(item.playlist_id)}
     />
   ), [api, count, profileFocusTarget, selectPlaylist, t, targetRef]);
@@ -101,9 +102,9 @@ export function FollowedPlaylistsScreen(props: Props) {
             description={error ? undefined : t("tvEmptyFollowedPlaylistsEmptyDescription")}
             action={<TvButton ref={setRetryTarget} label={t("refresh")} onPress={() => void load()} />} />}
         ListFooterComponent={playlists.length > 0 ? <View style={styles.footer}>
-          {error && playlists.length > 0 ? <Text style={styles.hint}>{t("playlistsLoadError")}</Text> : null}
+          {error && playlists.length > 0 ? <Text style={styles.hint}>{t("playlistsLoadError")}</Text> : undefined}
           <TvButton ref={setRetryTarget} label={t("refresh")} focusable={!loading || handled.current !== null} accessibilityState={{ busy: loading }} onPress={() => { if (!loading) void load(); }} />
-        </View> : null}
+        </View> : undefined}
         ItemSeparatorComponent={renderSeparator}
         renderItem={renderPlaylist}
       />
