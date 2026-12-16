@@ -1,0 +1,91 @@
+name: CI
+
+# Checks only: nothing here pushes an image, publishes a package or deploys.
+# Publishing stays in docker-image.yml (main and release tags).
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Typecheck, test, build
+    runs-on: home
+    container:
+      # Node provides what the Actions runner itself needs (git, node); Bun runs the project.
+      image: node:24.21.0-bookworm
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Bun
+        # The Bun line the Dockerfile ships with (oven/bun:1.4).
+        run: npm install --global "bun@1.4" && bun --version
+      - name: Install server dependencies
+        working-directory: app
+        run: bun install --frozen-lockfile
+      - name: Install web client dependencies
+        working-directory: ui
+        run: bun install --frozen-lockfile
+      - name: Prevent large files from growing
+        run: bun run check:large-files
+      - name: Require SQLite and PostgreSQL migrations
+        run: bun run check:database-migrations
+      - name: Check server types
+        working-directory: app
+        run: bun run typecheck
+      - name: Check web client types
+        working-directory: ui
+        run: bun run typecheck
+      - name: Allow for the shared runner's speed
+        # The runner is several times slower than a workstation and Bun's default per-test
+        # timeout is 5 s. Tests are run with --timeout; some server tests also run a nested
+        # `bun test` that ignores flags of this one, so raise the default timeout through a bunfig preload (generated, not committed).
+        working-directory: app
+        run: |
+          printf 'import { setDefaultTimeout } from "bun:test";\nsetDefaultTimeout(60000);\n' > "$RUNNER_TEMP/test-timeout.ts"
+          printf '[test]\npreload = ["%s"]\n' "$RUNNER_TEMP/test-timeout.ts" > bunfig.toml
+      - name: Test the server
+        working-directory: app
+        run: bun run test --timeout 60000
+      - name: Test the server in randomized order
+        working-directory: app
+        run: bun run test:random --timeout 60000
+      - name: Test the web client
+        working-directory: ui
+        run: bun run test
+      - name: Build the web client
+        working-directory: ui
+        run: bun run build:prepared
+
+  image:
+    name: Docker image (build only)
+    runs-on: home
+    container:
+      # Node, Docker CLI and Buildx; the same tools image the monorepo's pipeline uses.
+      image: registry.wdomciu.pl/monorepo-ci:tools-912a9efcf59850520874
+    steps:
+      - uses: actions/checkout@v7
+      - name: Prepare an isolated Buildx builder
+        id: builder
+        run: |
+          builder=$(docker buildx create --driver docker-container \
+            --driver-opt memory=4g --driver-opt memory-swap=4g \
+            --driver-opt cpu-period=100000 --driver-opt cpu-quota=200000 \
+            --buildkitd-config .gitea/buildkitd.toml)
+          docker buildx inspect --builder "$builder" --bootstrap
+          echo "builder=$builder" >> "$GITHUB_OUTPUT"
+      - name: Build the image without pushing it
+        env:
+          BUILDX_BUILDER: ${{ steps.builder.outputs.builder }}
+          REVISION: ${{ github.sha }}
+        run: |
+          docker buildx build --file Dockerfile \
+            --build-arg "YTZERO_VERSION=ci" --build-arg "YTZERO_COMMIT=$REVISION" \
+            --provenance=false --output type=cacheonly .
+      - name: Remove the builder
+        if: always() && steps.builder.outputs.builder != ''
+        run: docker buildx rm "${{ steps.builder.outputs.builder }}"

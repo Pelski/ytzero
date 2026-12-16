@@ -1,0 +1,3 @@
+# Docker Hub's anonymous pull quota is shared by every job on the runner's IP; pull its images through Google's mirror.
+[registry."docker.io"]
+  mirrors = ["mirror.gcr.io"]
