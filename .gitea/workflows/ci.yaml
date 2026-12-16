@@ -18,7 +18,7 @@ jobs:
     runs-on: home
     container:
       # Node provides what the Actions runner itself needs (git, node); Bun runs the project.
-      image: node:24.21.0-bookworm
+      image: node:24.24.0-bookworm
     steps:
       - uses: actions/checkout@v7
       - name: Install Bun
