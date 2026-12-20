@@ -38,6 +38,7 @@
 
 ## Releases
 
+- Follow the `release` skill (`.agents/skills/release/SKILL.md`) for the full procedure.
 - A release is created ONLY as a draft (`gh release create <YYYY.MM.N> --draft --target main --title "<YYYY.MM.N> - <Title>" --notes-file …`). Never publish it yourself: no `gh release edit --draft=false`, no `gh release create` without `--draft`.
 - Releases are immutable once published: a published release cannot be turned back into a draft or edited, and its tag cannot be reused.
 - After creating the draft, push the tag (`git tag <YYYY.MM.N> <sha>` and `git push github <YYYY.MM.N>`). The `Publish Container Image` workflow uploads the native archive and publishes the draft itself; it fails if the release is already published.
