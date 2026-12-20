@@ -18,7 +18,7 @@ const CATALOG: CatalogEntry[] = [
   { view: "display", label: "appIconColorLabel" },
   { view: "display", label: "timeZoneLabel", description: "timeZoneHint" },
   { view: "display", label: "uiLanguage" },
-  { view: "display", label: "videoTitlePreference", description: "videoTitlePreferenceHint" },
+  { view: "display", label: "videoTitleLanguage", description: "videoTitleOriginalHint" },
   { view: "display", label: "uiFontLabel", description: "uiFontHint" },
   { view: "display", label: "surfaceMaterialLabel", description: "surfaceMaterialHint" },
   { view: "display", label: "surfaceTintLabel", description: "surfaceTintHint" },

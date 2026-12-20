@@ -714,7 +714,6 @@ export const en = {
     forceCaptionsHint: "The player will automatically enable captions when available.",
     uiLanguage: "Interface language",
     videoTitleLanguage: "Video title language",
-    videoTitleLanguageHint: "Language requested from YouTube for translated video and playlist titles.",
     videoTitleLanguageProfile: "Profile language ({language})",
     timeZoneLabel: "Timezone",
     timeZoneHint: "Used throughout YT Zero for displayed dates, schedules, logs, Insights, Pulse, and child time-limit boundaries.",

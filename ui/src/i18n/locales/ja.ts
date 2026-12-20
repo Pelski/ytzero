@@ -802,7 +802,6 @@ export const ja: Locale = {
     "forceCaptionsHint": "プレイヤーは自動的にキャプションを有効にします。",
     "uiLanguage": "インターフェイス言語",
     "videoTitleLanguage": "動画タイトルの言語",
-    "videoTitleLanguageHint": "翻訳された動画と再生リストのタイトルを YouTube にリクエストする言語です。",
     "videoTitleLanguageProfile": "プロフィールの言語（{language}）",
     "timeZoneLabel": "タイムゾーン",
     "timeZoneHint": "表示された日付、スケジュール、ログ、インサイト、パルス、および子供時間制限境界のためにYTゼロ全体で使用されます。",

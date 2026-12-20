@@ -802,7 +802,6 @@ export const ru: Locale = {
     "forceCaptionsHint": "Игрок автоматически включает подписи, когда они доступны.",
     "uiLanguage": "Язык интерфейса",
     "videoTitleLanguage": "Язык названий видео",
-    "videoTitleLanguageHint": "Язык, запрашиваемый у YouTube для переведённых названий видео и плейлистов.",
     "videoTitleLanguageProfile": "Язык профиля ({language})",
     "timeZoneLabel": "Таймзона",
     "timeZoneHint": "Используется на протяжении YT Zero для отображения дат, расписаний, журналов, Insights, Pulse и ограничений по времени для детей.",

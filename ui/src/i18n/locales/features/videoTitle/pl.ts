@@ -1,8 +1,6 @@
 import type { videoTitleEn } from "./en";
 
 export const videoTitlePl: Record<keyof typeof videoTitleEn, string> = {
-  videoTitlePreference: "Tytuły filmów",
-  videoTitlePreferenceHint: "Pokazuj tytuły przetłumaczone na Twój język albo takie, jak przesłał je twórca.",
-  videoTitlePreferenceTranslated: "W moim języku",
-  videoTitlePreferenceOriginal: "Oryginalny tytuł",
+  videoTitleOriginal: "Oryginalny (jak przesłał twórca)",
+  videoTitleOriginalHint: "Tytuły dokładnie takie, jak przesłał je twórca, albo przetłumaczone przez YouTube na wybrany język.",
 };

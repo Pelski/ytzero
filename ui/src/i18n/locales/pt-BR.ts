@@ -802,7 +802,6 @@ export const ptBR: Locale = {
     "forceCaptionsHint": "O jogador irá ativar automaticamente as legendas quando estiver disponível.",
     "uiLanguage": "Língua da interface",
     "videoTitleLanguage": "Idioma dos títulos dos vídeos",
-    "videoTitleLanguageHint": "Idioma solicitado ao YouTube para títulos traduzidos de vídeos e playlists.",
     "videoTitleLanguageProfile": "Idioma do perfil ({language})",
     "timeZoneLabel": "Fuso horário",
     "timeZoneHint": "Usado em YT Zero para datas, horários, logs, Insights, Pulse e limites de tempo-limite para crianças.",

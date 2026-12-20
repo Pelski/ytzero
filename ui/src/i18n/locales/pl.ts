@@ -714,7 +714,6 @@ export const pl: Locale = {
     forceCaptionsHint: "Automatycznie włącza napisy, gdy są dostępne.",
     uiLanguage: "Język interfejsu",
     videoTitleLanguage: "Język tytułów filmów",
-    videoTitleLanguageHint: "Język używany przez YouTube dla przetłumaczonych tytułów filmów i playlist.",
     videoTitleLanguageProfile: "Język profilu ({language})",
     timeZoneLabel: "Strefa czasowa",
     timeZoneHint: "Określa czas używany w datach, harmonogramach, statystykach i limitach profili dzieci.",

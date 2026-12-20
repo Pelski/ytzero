@@ -806,7 +806,6 @@ export const es: Locale = {
     forceCaptionsHint: "El reproductor activará automáticamente los subtítulos cuando estén disponibles.",
     uiLanguage: "Idioma de la interfaz",
     videoTitleLanguage: "Idioma de los títulos de vídeo",
-    videoTitleLanguageHint: "Idioma solicitado a YouTube para los títulos traducidos de vídeos y listas de reproducción.",
     videoTitleLanguageProfile: "Idioma del perfil ({language})",
     timeZoneLabel: "Zona horaria",
     timeZoneHint: "Se usa en todo YT Zero para mostrar fechas, programaciones, registros, Estadísticas, Pulso y los límites de tiempo infantiles.",

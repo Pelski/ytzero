@@ -714,7 +714,6 @@ export const de: Locale = {
     forceCaptionsHint: "Der Player aktiviert Untertitel automatisch, wenn verfügbar.",
     uiLanguage: "Oberflächensprache",
     videoTitleLanguage: "Sprache der Videotitel",
-    videoTitleLanguageHint: "Sprache, die bei YouTube für übersetzte Video- und Playlisttitel angefordert wird.",
     videoTitleLanguageProfile: "Profilsprache ({language})",
     timeZoneLabel: "Zeitzone",
     timeZoneHint: "Wird in ganz YT Zero für Datumsanzeigen, Zeitpläne, Logs, Insights, Pulse und Kinderzeitlimits verwendet.",

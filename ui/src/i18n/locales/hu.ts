@@ -712,7 +712,6 @@ export const hu: Locale = {
     forceCaptionsHint: "A lejátszó automatikusan bekapcsolja a feliratokat, ha elérhetők.",
     uiLanguage: "Felület nyelve",
     videoTitleLanguage: "Videócímek nyelve",
-    videoTitleLanguageHint: "A YouTube-tól kért nyelv a lefordított videó- és lejátszásilista-címekhez.",
     videoTitleLanguageProfile: "Profil nyelve ({language})",
     timeZoneLabel: "Időzóna",
     timeZoneHint: "A YT Zero ezt használja mindenhol a megjelenített dátumokhoz, ütemezésekhez, naplókhoz, az Impulzushoz, valamint a gyermek időkorlátaihoz.",

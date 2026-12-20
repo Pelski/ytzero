@@ -19,7 +19,6 @@ import { SurfaceTintSetting } from "./SurfaceTintSetting";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { AudioTrackSetting } from "./AudioTrackSetting";
-import { VideoTitleSetting } from "./VideoTitleSetting";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
@@ -69,8 +68,7 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeFeedMaxAge,
     changeShortsFeedMode,
     changeMembersOnlyVisibility,
-    changeYoutubeTitleLanguage,
-    changeVideoTitle,
+    changeVideoTitleLanguage,
     videoTitle,
     changeUiFont,
     changeSurfaceMaterial,
@@ -236,19 +234,18 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
             />
           </SettingRow>
 
-          <SettingRow label={t("videoTitleLanguage")} description={t("videoTitleLanguageHint")}>
+          <SettingRow label={t("videoTitleLanguage")} description={t("videoTitleOriginalHint")}>
             <SelectMenu
               label={t("videoTitleLanguage")}
-              value={youtubeTitleLanguage}
+              value={videoTitle === "original" ? "original" : youtubeTitleLanguage}
               options={[
+                { value: "original" as const, label: t("videoTitleOriginal") },
                 { value: "profile" as const, label: t("videoTitleLanguageProfile", { language: languageName(language) }) },
                 ...LANGUAGES.map((code) => ({ value: code, label: languageName(code) })),
               ]}
-              onChange={changeYoutubeTitleLanguage}
+              onChange={changeVideoTitleLanguage}
             />
           </SettingRow>
-
-          <VideoTitleSetting value={videoTitle} onChange={changeVideoTitle} />
 
           <UiFontSetting value={uiFont} onChange={changeUiFont} />
 

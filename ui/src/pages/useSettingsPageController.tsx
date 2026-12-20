@@ -928,26 +928,18 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     }
   };
 
-  const changeYoutubeTitleLanguage = async (next: "profile" | Language) => {
-    const previous = youtubeTitleLanguage;
-    setYoutubeTitleLanguage(next);
+  /** One choice for titles: the creator's original, or translated by YouTube into a language. */
+  const changeVideoTitleLanguage = async (next: "original" | "profile" | Language) => {
+    const previous = { videoTitle, youtubeTitleLanguage };
+    const nextVideoTitle: VideoTitlePreference = next === "original" ? "original" : "translated";
+    setVideoTitle(nextVideoTitle);
+    if (next !== "original") setYoutubeTitleLanguage(next);
     try {
-      await api.updateSettings({ youtube_title_language: next });
+      await api.updateSettings(next === "original" ? { video_title: nextVideoTitle } : { video_title: nextVideoTitle, youtube_title_language: next });
       showToast(t("displaySettingsSaved"));
     } catch (error) {
-      setYoutubeTitleLanguage(previous);
-      showToast(error instanceof Error ? error.message : t("error"));
-    }
-  };
-
-  const changeVideoTitle = async (next: VideoTitlePreference) => {
-    const previous = videoTitle;
-    setVideoTitle(next);
-    try {
-      await api.updateSettings({ video_title: next });
-      showToast(t("displaySettingsSaved"));
-    } catch (error) {
-      setVideoTitle(previous);
+      setVideoTitle(previous.videoTitle);
+      setYoutubeTitleLanguage(previous.youtubeTitleLanguage);
       showToast(error instanceof Error ? error.message : t("error"));
     }
   };
@@ -1402,8 +1394,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeFeedAutoplayDirection,
     changeFeedMaxAge,
     changeMembersOnlyVisibility,
-    changeYoutubeTitleLanguage,
-    changeVideoTitle,
+    changeVideoTitleLanguage,
     videoTitle,
     changeUiFont,
     changeSurfaceMaterial,
