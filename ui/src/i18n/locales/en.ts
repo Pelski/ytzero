@@ -615,7 +615,7 @@ export const en = {
     followAgain: "Follow again",
     deleteChannel: "Delete channel",
     allChannels: "all channels",
-    filterHint: "Filters automatically reject matching videos right after import. Reject archives matches. Only matching archives everything else and requires a channel.",
+    filterHint: "Filters run on every new video. Reject archives videos that match. Only matching needs a channel and archives the channel's videos that match none of its only-matching rules, so several keywords can be combined.",
     patternPlaceholder: "Pattern, e.g. Minecraft",
     contains: "contains",
     regex: "regex",

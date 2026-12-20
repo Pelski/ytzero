@@ -615,7 +615,7 @@ export const de: Locale = {
     followAgain: "Wieder folgen",
     deleteChannel: "Kanal löschen",
     allChannels: "alle Kanäle",
-    filterHint: "Filter lehnen passende Videos automatisch direkt nach dem Import ab. Ablehnen archiviert Treffer. Nur Treffer archiviert alles andere und benötigt einen Kanal.",
+    filterHint: "Filter gelten für jedes neue Video. Ablehnen archiviert passende Videos. Nur Treffer benötigt einen Kanal und archiviert dessen Videos, die zu keiner seiner Nur-Treffer-Regeln passen, sodass sich mehrere Stichwörter kombinieren lassen.",
     patternPlaceholder: "Muster, z. B. Minecraft",
     contains: "enthält",
     regex: "Regex",

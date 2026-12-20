@@ -3,7 +3,7 @@ import { type ChannelFeed, classifyIsShort, fetchAllChannelStreams, fetchAllChan
 import { MetadataCookieFallbackBudget } from "./videoMetadataFallback";
 import { applyAutoTags } from "./autotags";
 import { applyPlaylistRulesToVideo } from "./userPlaylists";
-import { applyFilterRules } from "./filterRules";
+import { applyFilterRules, reapplyFilterRules } from "./filterRules";
 import { log } from "./logger";
 import { CHANNEL_PLAYLIST_CACHE_VERSION, ensureChannelPlaylist, saveChannelPlaylists, savePlaylistMemberships } from "./channelPlaylists";
 import { preserveChannelMedia, preservePlaylistMedia } from "./channelMedia";
@@ -430,6 +430,8 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
       const localized = await fetchChannelVideos(channelId, userId);
       const relabel = database.prepare("UPDATE videos SET title = ? WHERE video_id = ? AND channel_id = ?");
       for (const video of localized) await relabel.run(video.title, video.videoId, channelId);
+      // Filters ran on the creator's title; a keyword may only appear in the translation.
+      for (const videoId of discoveredVideoIds) await reapplyFilterRules(videoId, channelId);
     });
   }
   await enrich("availability_check", async () => {
@@ -764,6 +766,7 @@ export async function refreshLiveStatus(channelId: string, options: { notify?: b
          VALUES (?, ?, ?, ?, datetime('now'), ?)`
       ).run(live.videoId, channelId, live.title, live.thumbnail, live.status);
       await notifyTagRuleMatches(live.videoId, await applyAutoTags(live.videoId, live.title, ""));
+      await applyFilterRules(live.videoId, channelId, live.title, "");
       await applyPlaylistRulesToVideo(live.videoId);
       log.info("live.video_added", { channelId, videoId: live.videoId, status: live.status, title: live.title });
     }

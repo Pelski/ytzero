@@ -706,7 +706,7 @@ export const es: Locale = {
     followAgain: "Volver a seguir",
     deleteChannel: "Eliminar canal",
     allChannels: "todos los canales",
-    filterHint: "Los filtros descartan automáticamente los vídeos que coincidan justo después de importarlos. «Descartar coincidencias» archiva las coincidencias. «Solo coincidencias» archiva todo lo demás y requiere un canal.",
+    filterHint: "Los filtros se aplican a cada vídeo nuevo. «Descartar coincidencias» archiva los vídeos que coinciden. «Solo coincidencias» requiere un canal y archiva sus vídeos que no coinciden con ninguna de sus reglas de este tipo, así que puedes combinar varias palabras clave.",
     patternPlaceholder: "Patrón, p. ej., Minecraft",
     contains: "contiene",
     regex: "expresión regular",

@@ -55,7 +55,7 @@ const lineLimits: Record<string, number> = {
   "app/src/pluginCatalog.ts": 404,
   "ui/src/api.ts": 640,
   "ui/src/apiTypes.ts": 1282,
-  "app/src/refresher.ts": 1553,
+  "app/src/refresher.ts": 1556,
   "app/src/refreshScheduler.ts": 106,
   "app/src/downloader.ts": 1429,
   "app/src/downloadConfig.ts": 169,

@@ -615,7 +615,7 @@ export const pl: Locale = {
     followAgain: "Obserwuj ponownie",
     deleteChannel: "Usuń kanał",
     allChannels: "wszystkie kanały",
-    filterHint: "Filtry automatycznie odrzucają pasujące filmy albo — dla wybranego kanału — wszystko poza nimi.",
+    filterHint: "Filtry działają na każdym nowym filmie. Odrzucanie archiwizuje pasujące filmy. „Tylko pasujące” wymaga kanału i archiwizuje jego filmy, które nie pasują do żadnej z jego reguł „tylko pasujące”, więc można łączyć kilka słów kluczowych.",
     patternPlaceholder: "Wzorzec, np. Minecraft",
     contains: "zawiera",
     regex: "regex",

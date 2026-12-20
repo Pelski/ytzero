@@ -702,7 +702,7 @@ export const ptBR: Locale = {
     "followAgain": "Seguir novamente",
     "deleteChannel": "Apagar canal",
     "allChannels": "todos os canais",
-    "filterHint": "Os filtros rejeitam automaticamente os vídeos correspondentes logo após a importação. Rejeitar arquivos coincide. Apenas arquivos correspondentes tudo o resto e requer um canal.",
+    "filterHint": "Os filtros são aplicados a cada vídeo novo. \"Rejeitar\" arquiva os vídeos correspondentes. \"Apenas correspondentes\" exige um canal e arquiva os vídeos dele que não correspondem a nenhuma das suas regras desse tipo, então você pode combinar várias palavras-chave.",
     "patternPlaceholder": "Padrão, por exemplo, Minecraft",
     "contains": "contém",
     "regex": "regex",

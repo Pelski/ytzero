@@ -702,7 +702,7 @@ export const fr: Locale = {
     "followAgain": "Suivre à nouveau",
     "deleteChannel": "Supprimer la chaîne",
     "allChannels": "toutes les chaînes",
-    "filterHint": "Les filtres rejettent automatiquement les vidéos correspondantes juste après l'import. « Rejeter les correspondances » archive ce qui correspond ; « Uniquement les correspondances » archive tout le reste et exige une chaîne.",
+    "filterHint": "Les filtres s'appliquent à chaque nouvelle vidéo. « Rejeter les correspondances » archive les vidéos qui correspondent. « Uniquement les correspondances » exige une chaîne et archive ses vidéos qui ne correspondent à aucune de ses règles de ce type, ce qui permet de combiner plusieurs mots-clés.",
     "patternPlaceholder": "Motif, p. ex. Minecraft",
     "contains": "contient",
     "regex": "regex",

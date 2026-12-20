@@ -613,7 +613,7 @@ export const hu: Locale = {
     followAgain: "Követés újra",
     deleteChannel: "Csatorna törlése",
     allChannels: "az összes csatorna",
-    filterHint: "A szűrők importáláskor azonnal, automatikusan elutasítják az egyező videókat. Az „elutasítás” módnál az egyezők kerülnek elutasításra. A „csak ezek” módnál minden más kerül elutasításra, és ehhez csatorna megadása is szükséges.",
+    filterHint: "A szűrők minden új videóra érvényesek. Az „elutasítás” archiválja az egyező videókat. A „csak ezek” csatornát igényel, és archiválja a csatorna azon videóit, amelyek egyik „csak ezek” szabályának sem felelnek meg, így több kulcsszó is kombinálható.",
     patternPlaceholder: "Minta, pl. Minecraft",
     contains: "tartalmazza",
     regex: "regex",
