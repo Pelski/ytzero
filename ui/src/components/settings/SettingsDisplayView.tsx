@@ -19,6 +19,7 @@ import { SurfaceTintSetting } from "./SurfaceTintSetting";
 import { UiFontSetting } from "./UiFontSetting";
 import { FeedBuilderSettingsSkeleton } from "./SettingsSkeletons";
 import { AudioTrackSetting } from "./AudioTrackSetting";
+import { VideoTitleSetting } from "./VideoTitleSetting";
 import { SidebarNavEditor, VideoCardActionEditor } from "./SettingsEditors"; import { KeyboardShortcutSettings } from "./KeyboardShortcutSettings";
 import PlaybackSpeedOptionsSetting from "./PlaybackSpeedOptionsSetting";
 import { resolvePlaybackSpeeds, serializeCustomPlaybackSpeeds } from "../../../../shared/playbackSpeeds";
@@ -69,6 +70,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
     changeShortsFeedMode,
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
+    changeVideoTitle,
+    videoTitle,
     changeUiFont,
     changeSurfaceMaterial,
     changeSurfaceTint,
@@ -244,6 +247,8 @@ export function SettingsDisplayView({ controller, showToast }: { controller: Set
               onChange={changeYoutubeTitleLanguage}
             />
           </SettingRow>
+
+          <VideoTitleSetting value={videoTitle} onChange={changeVideoTitle} />
 
           <UiFontSetting value={uiFont} onChange={changeUiFont} />
 

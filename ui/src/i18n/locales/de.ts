@@ -4,6 +4,7 @@ import { surfaceDe } from "./features/surface/de";
 import { playerMenuDe } from "./features/playerMenu/de";
 import { youtubeTrafficDe } from "./features/youtubeTraffic/de";
 import { audioTrackDe } from "./features/audioTrack/de";
+import { videoTitleDe } from "./features/videoTitle/de";
 import { publicSharingDe } from "./features/publicSharing/de";
 import { invidiousDe } from "./features/invidious/de";
 import { localChannelsDe } from "./features/localChannels/de";
@@ -25,6 +26,7 @@ export const de: Locale = {
     ...playerMenuDe,
     ...youtubeTrafficDe,
     ...audioTrackDe,
+    ...videoTitleDe,
     ...publicSharingDe,
     ...invidiousDe,
     ...localChannelsDe,

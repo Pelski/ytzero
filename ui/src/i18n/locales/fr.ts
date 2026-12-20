@@ -4,6 +4,7 @@ import { surfaceFr } from "./features/surface/fr";
 import { playerMenuFr } from "./features/playerMenu/fr";
 import { youtubeTrafficFr } from "./features/youtubeTraffic/fr";
 import { audioTrackFr } from "./features/audioTrack/fr";
+import { videoTitleFr } from "./features/videoTitle/fr";
 import { publicSharingFr } from "./features/publicSharing/fr";
 import { invidiousFr } from "./features/invidious/fr";
 import { localChannelsFr } from "./features/localChannels/fr";
@@ -23,6 +24,7 @@ export const fr: Locale = {
     ...playerMenuFr,
     ...youtubeTrafficFr,
     ...audioTrackFr,
+    ...videoTitleFr,
     ...publicSharingFr,
     ...invidiousFr,
     ...localChannelsFr,

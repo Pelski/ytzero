@@ -1,5 +1,5 @@
 import { database } from "./database";
-import { classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideos, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isDeletedVideoError, isPrivateVideoError } from "./youtube";
+import { type ChannelFeed, classifyIsShort, fetchAllChannelStreams, fetchAllChannelVideos, fetchChannelAbout, fetchChannelFeed, fetchChannelPlaylists, fetchChannelStreams, fetchChannelSubscriberCountFromWatch, fetchChannelVideos, fetchChannelVideosDurations, fetchLiveInfo, fetchPlaylistFeed, fetchPlaylistSnapshot, fetchVideoInfo, fetchVideoPublishedAt, isDeletedVideoError, isPrivateVideoError } from "./youtube";
 import { MetadataCookieFallbackBudget } from "./videoMetadataFallback";
 import { applyAutoTags } from "./autotags";
 import { applyPlaylistRulesToVideo } from "./userPlaylists";
@@ -383,10 +383,9 @@ export async function syncChannelPlaylists(channelId: string, userId?: number): 
   return { playlists, added, synced, errors };
 }
 
-export async function refreshChannel(channelId: string, userId?: number): Promise<{ added: number }> {
-  if (isLocalChannelId(channelId)) throw new Error("local channels must be scanned from their folder");
-  const startedAt = Date.now();
-  const feed = await fetchChannelFeed(channelId, userId);
+/** Store a fetched RSS feed: new uploads become visible, tagged and filtered,
+ * and the feed's authoritative /shorts/ links settle is_short without a request. */
+async function storeChannelFeed(channelId: string, feed: ChannelFeed): Promise<{ added: number; discoveredVideoIds: string[] }> {
   const inheritChannelTags = database.prepare(
     "INSERT OR IGNORE INTO video_tags (video_id, tag_id, source) SELECT ?, tag_id, 'channel' FROM channel_tags WHERE channel_id = ?"
   );
@@ -404,29 +403,42 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
       log.info("video.added", { source: "rss", channelId, videoId: v.videoId, title: v.title, publishedAt: v.publishedAt });
     }
   }
-  // The feed's /shorts/ link is authoritative and costs no extra request, so
-  // settle it before any YouTube call below can be refused.
   const markRssShort = database.prepare("UPDATE videos SET is_short = 1, short_check_next_attempt_at = NULL WHERE video_id = ? AND COALESCE(is_short, 0) = 0");
   for (const v of feed.videos) {
     if (v.isShort && (await markRssShort.run(v.videoId)).changes > 0) log.info("video.short_checked", { videoId: v.videoId, isShort: true, source: "rss" });
   }
+  return { added, discoveredVideoIds };
+}
+
+export async function refreshChannel(channelId: string, userId?: number): Promise<{ added: number }> {
+  if (isLocalChannelId(channelId)) throw new Error("local channels must be scanned from their folder");
+  const startedAt = Date.now();
+  const feed = await fetchChannelFeed(channelId, userId);
+  // Settle the feed before any YouTube call below can be refused.
+  const { added, discoveredVideoIds } = await storeChannelFeed(channelId, feed);
+  // The feed is stored: new uploads are already visible. Everything below is
+  // enrichment, so a refusal or rate limit there must not fail the channel.
+  const enrich = async (step: string, work: () => Promise<void>) => {
+    try { await work(); } catch (error) {
+      log.warn(`channel.${step}_failed`, { channelId, error: error instanceof Error ? error.message : String(error) });
+    }
+  };
   // RSS carries the uploader's title. Only a newly arriving upload warrants
   // an extra channel-page request to display YouTube's translated card title.
   if (added > 0) {
-    try {
+    await enrich("localized_titles", async () => {
       const localized = await fetchChannelVideos(channelId, userId);
       const relabel = database.prepare("UPDATE videos SET title = ? WHERE video_id = ? AND channel_id = ?");
       for (const video of localized) await relabel.run(video.title, video.videoId, channelId);
-    } catch (error) {
-      if (isYouTubeRateLimitError(error)) throw error;
-      log.warn("channel.localized_titles_failed", { channelId, error: error instanceof Error ? error.message : String(error) });
-    }
+    });
   }
-  const availability = await syncChannelVideoAvailability(
-    channelId,
-    new Set(feed.videos.map((video) => video.videoId)),
-  );
-  if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
+  await enrich("availability_check", async () => {
+    const availability = await syncChannelVideoAvailability(
+      channelId,
+      new Set(feed.videos.map((video) => video.videoId)),
+    );
+    if (availability.rateLimited) throw new Error("YouTube availability check failed (429)");
+  });
 
   const missingDuration = await database.prepare(
     `SELECT 1 FROM videos
@@ -449,7 +461,7 @@ export async function refreshChannel(channelId: string, userId?: number): Promis
 
   // Duration is a free, authoritative negative Shorts signal. Populate it
   // before asking the Shorts route so ordinary long videos never hit YouTube.
-  await backfillShorts(feed.videos.map((v) => v.videoId));
+  await enrich("shorts_backfill", () => backfillShorts(feed.videos.map((v) => v.videoId)));
 
   if (feed.channelTitle) {
     await database.prepare(
@@ -780,17 +792,25 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
   // the video inserts below always have their required parent channel.
   await ensureChannel.run(channelId, "", `https://www.youtube.com/channel/${channelId}`);
   await database.prepare("UPDATE channels SET full_sync_attempted_at = datetime('now') WHERE channel_id = ?").run(channelId);
-  await refreshChannelMetadata(channelId, true).catch((e) => {
-    rateLimited = isYouTubeRateLimitError(e);
-    log.warn("channel.metadata_refresh_failed", { channelId, error: e instanceof Error ? e.message : String(e) });
-  });
-  if (rateLimited) return { added: 0, rateLimited: true };
-
+  // The RSS feed is the cheapest request and the one YouTube keeps answering
+  // while page scraping is refused, so store it first: new uploads surface
+  // even when everything after this has to stop early.
   const feed = await fetchChannelFeed(channelId, userId).catch((error) => {
     rateLimited ||= isYouTubeRateLimitError(error);
     return { videos: [], channelTitle: "", channelId };
   });
-  if (rateLimited) return { added: 0, rateLimited: true };
+  let { added, discoveredVideoIds } = await storeChannelFeed(channelId, feed);
+  if (!rateLimited) {
+    await refreshChannelMetadata(channelId, true).catch((e) => {
+      rateLimited = isYouTubeRateLimitError(e);
+      log.warn("channel.metadata_refresh_failed", { channelId, error: e instanceof Error ? e.message : String(e) });
+    });
+  }
+  if (rateLimited) {
+    await database.prepare("UPDATE channels SET last_refreshed_at = datetime('now') WHERE channel_id = ?").run(channelId);
+    await notifyChannelVideos(channelId, discoveredVideoIds);
+    return { added, rateLimited: true };
+  }
   // Full histories can require many continuation requests. Keep the two tabs
   // sequential so one sync does not run parallel request chains into YouTube.
   const scraped = await fetchAllChannelVideos(channelId, userId);
@@ -833,8 +853,7 @@ async function runChannelSync(channelId: string, userId?: number): Promise<Chann
     "INSERT OR IGNORE INTO video_tags (video_id, tag_id, source) SELECT ?, tag_id, 'channel' FROM channel_tags WHERE channel_id = ?"
   );
 
-  let added = 0;
-  const seen = new Set<string>(); const discoveredVideoIds: string[] = [];
+  const seen = new Set<string>();
 
   for (const v of scrapedVideos) {
     seen.add(v.videoId);
@@ -1398,25 +1417,39 @@ export async function refreshAll(options: { force?: boolean; manualOnly?: boolea
     const markFailed = database.prepare("UPDATE channels SET feed_refresh_failures = feed_refresh_failures + 1 WHERE channel_id = ?");
     let added = 0;
     let liveChanged = false;
+    // Page requests are refused independently of the RSS feed. After the first
+    // refusal the rest of the batch still runs on RSS alone.
+    let liveStatusPaused = false;
     const errors: string[] = [];
     for (let index = 0; index < channels.length; index++) {
       const channel = channels[index];
       const channelId = channel.channelId;
-      await markAttempted.run(channelId);
       try {
         const r = await refreshChannel(channelId);
         added += r.added;
-        if (await refreshLiveStatus(channelId, { notify: false })) liveChanged = true;
+        await markAttempted.run(channelId);
+        if (!liveStatusPaused) {
+          try {
+            if (await refreshLiveStatus(channelId, { notify: false })) liveChanged = true;
+          } catch (liveError) {
+            if (!isYouTubeRefusalError(liveError)) throw liveError;
+            liveStatusPaused = true;
+            log.warn("refresh.live_status_paused", { channelId, error: liveError instanceof Error ? liveError.message : String(liveError) });
+          }
+        }
         await markSucceeded.run(channelId);
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         errors.push(`${channelId}: ${error}`);
-        await markFailed.run(channelId);
-        log.error("channel.refresh_failed", { channelId, error });
-        if (isYouTubeRateLimitError(error)) {
-          log.warn("refresh.halted", { reason: "youtube_rate_limit", remaining: channels.length - index - 1 });
+        // YouTube refusing this address says nothing about the channel: leave
+        // its failure count and scheduled slot untouched so it is retried.
+        if (isYouTubeRefusalError(e)) {
+          log.warn("refresh.halted", { reason: "youtube_rate_limit", error, remaining: channels.length - index });
           break;
         }
+        await markAttempted.run(channelId);
+        await markFailed.run(channelId);
+        log.error("channel.refresh_failed", { channelId, error });
       }
       await Bun.sleep(1500);
     }

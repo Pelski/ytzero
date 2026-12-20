@@ -287,6 +287,12 @@
   align-items: center;
   gap: 2px;
 }
+.lp-bar-preview {
+  border-radius: 3px;
+  background-repeat: no-repeat;
+  background-color: #000;
+  margin-bottom: 2px;
+}
 .lp-tooltip-chapter {
   font-weight: 500;
   max-width: 220px;

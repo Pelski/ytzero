@@ -1,4 +1,5 @@
 import type { Context, Hono } from "hono";
+import { videoTitleSql } from "../videoTitleSql";
 import { database } from "../database";
 import { getUserSetting } from "../db";
 import { publishAppEvent } from "../appEvents";
@@ -51,7 +52,7 @@ api.get("/child/now-watching", async (c) => {
   const rows = (await Promise.all(active.map(async ({ userId, videoId }) => {
     const row = await database.prepare(
       `SELECT u.id AS user_id, u.name, u.avatar, u.avatar_color,
-              v.video_id, v.title, v.thumbnail, v.channel_id,
+              v.video_id, ${videoTitleSql(currentUserId(c))} AS title, v.thumbnail, v.channel_id,
               COALESCE(ch.custom_title, ch.title) AS channel_title, ch.thumbnail AS channel_thumbnail
        FROM users u JOIN videos v ON v.video_id = ?
        JOIN channels ch ON ch.channel_id = v.channel_id

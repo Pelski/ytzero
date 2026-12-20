@@ -273,6 +273,12 @@ The converted media itself remains in the existing
 `mobile-playback` H.264/AAC cache. HTTP 202
 preparation status is transient; it adds no new portable entity or setting.
 
+Seek-preview ("trickplay") sprite sheets for downloaded videos are a
+rebuildable machine-local cache: `<base>.trickplay-NNN.jpg` and
+`<base>.trickplay.json` sit beside the media, are renamed and deleted with it,
+are excluded from portable backups together with the media and are generated
+again on demand when missing.
+
 Public sharing is instance-local security state. `public_share_policy` contains
 the default-off installation-wide kill switch, while `public_shares` contains
 plaintext bearer tokens, owners, targets and the per-link local-media grant.
@@ -474,6 +480,13 @@ contains no token, digest, signing key or label.
   retains the target value when the key is absent, while replace uses the
   `dubbed` application default. Audio already in a downloaded file is part of
   that file and is not changed by restoring the setting.
+  `video_title` is portable per-profile appearance configuration for which title
+  videos show: `translated` (the title localised into the profile language, the
+  default) or `original` (the creator's uploaded title, falling back to the
+  stored title when none was recorded). Restore normalizes an unknown value to
+  `translated`. It is recorded by `profile.settings` schema v24; schemas 1–23
+  remain readable: merge retains the target value when the key is absent, while
+  replace uses the `translated` application default.
   Feed-builder configuration is portable personal configuration in the separate versioned `profile.feed-builder` section. It references portable tag and personal-playlist UUIDs plus channel and followed-playlist IDs, so that section depends on the corresponding organization sections. Its revision is preserved for optimistic concurrency; expired composed-feed session snapshots are rebuildable cache and are never exported.
   The visibility of the child-watching shortcut is also a portable per-profile
   presentation preference. It defaults to visible; live child activity remains

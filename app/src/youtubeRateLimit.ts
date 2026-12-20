@@ -21,6 +21,9 @@ export function isYouTubeRateLimitError(error: unknown): boolean {
 export function isYouTubeRefusalError(error: unknown): boolean {
   if (error instanceof YouTubeRefusalError || isYouTubeRateLimitError(error)) return true;
   const message = error instanceof Error ? error.message : String(error);
+  // An age-restricted video asks to "sign in to confirm your age". That is a
+  // property of the video, not a refusal of this address.
+  if (/confirm your age|age[- ]restrict/i.test(message)) return false;
   return /LOGIN_REQUIRED/i.test(message)
     && /(?:sign in|log in|confirm you(?:'|’)re not a bot|bot)/i.test(message);
 }

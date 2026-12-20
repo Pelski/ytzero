@@ -4,6 +4,7 @@ import { surfaceJa } from "./features/surface/ja";
 import { playerMenuJa } from "./features/playerMenu/ja";
 import { youtubeTrafficJa } from "./features/youtubeTraffic/ja";
 import { audioTrackJa } from "./features/audioTrack/ja";
+import { videoTitleJa } from "./features/videoTitle/ja";
 import { publicSharingJa } from "./features/publicSharing/ja";
 import { invidiousJa } from "./features/invidious/ja";
 import { localChannelsJa } from "./features/localChannels/ja";
@@ -23,6 +24,7 @@ export const ja: Locale = {
     ...playerMenuJa,
     ...youtubeTrafficJa,
     ...audioTrackJa,
+    ...videoTitleJa,
     ...publicSharingJa,
     ...invidiousJa,
     ...localChannelsJa,

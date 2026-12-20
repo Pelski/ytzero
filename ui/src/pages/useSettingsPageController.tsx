@@ -8,6 +8,7 @@ import { parseCustomPlaybackSpeeds } from "../../../shared/playbackSpeeds";
 import { DEFAULT_WATCH_COMMENTS_LIMIT, normalizeWatchCommentsLimit, normalizeWatchCommentsMode, type WatchCommentsMode } from "../../../shared/watchComments";
 import { normalizeChannelOpenSyncMode, type ChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 import { normalizeAudioTrackPreference, type AudioTrackPreference } from "../../../shared/audioTrackPreference";
+import { normalizeVideoTitlePreference, type VideoTitlePreference } from "../../../shared/videoTitlePreference";
 import { normalizeScheduledProgressPlacement, type ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 import AuthSettings from "../components/AuthSettings";
 import { NAV_ITEMS, normalizeNav, parseNavConfig, type NavConfigEntry } from "../nav";
@@ -177,6 +178,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [appName, setAppName] = useState("YT Zero");
   const [appNameInput, setAppNameInput] = useState("YT Zero");
   const [appIconColor, setAppIconColor] = useState("#0a5fff");
+  const [videoTitle, setVideoTitle] = useState<VideoTitlePreference>("translated");
   const [youtubeTitleLanguage, setYoutubeTitleLanguage] = useState<"profile" | Language>("profile");
   const [timeZoneLocked, setTimeZoneLocked] = useState(false);
   // App-wide settings (app name, icon color, timezone, child lock) are owned by the
@@ -474,6 +476,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
       setAppName(name);
       setAppNameInput(name);
       setAppIconColor(r.settings.app_icon_color || "#0a5fff");
+      setVideoTitle(normalizeVideoTitlePreference(r.settings.video_title));
       setYoutubeTitleLanguage(r.settings.youtube_title_language === "profile" || LANGUAGES.includes(r.settings.youtube_title_language) ? r.settings.youtube_title_language : "profile");
       setTimeZoneLocked(Boolean(r.settings_meta?.timezone_locked));
       setUpdateCheckInterval(r.settings.update_check_interval || "off");
@@ -937,6 +940,18 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     }
   };
 
+  const changeVideoTitle = async (next: VideoTitlePreference) => {
+    const previous = videoTitle;
+    setVideoTitle(next);
+    try {
+      await api.updateSettings({ video_title: next });
+      showToast(t("displaySettingsSaved"));
+    } catch (error) {
+      setVideoTitle(previous);
+      showToast(error instanceof Error ? error.message : t("error"));
+    }
+  };
+
   const changeVideoCardActions = async (next: VideoCardActionsMode) => {
     setVideoCardActions(next);
     applyVideoCardActionsMode(next);
@@ -1388,6 +1403,8 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     changeFeedMaxAge,
     changeMembersOnlyVisibility,
     changeYoutubeTitleLanguage,
+    changeVideoTitle,
+    videoTitle,
     changeUiFont,
     changeSurfaceMaterial,
     changeSurfaceTint,

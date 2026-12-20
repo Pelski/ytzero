@@ -4,6 +4,7 @@ import { surfaceRu } from "./features/surface/ru";
 import { playerMenuRu } from "./features/playerMenu/ru";
 import { youtubeTrafficRu } from "./features/youtubeTraffic/ru";
 import { audioTrackRu } from "./features/audioTrack/ru";
+import { videoTitleRu } from "./features/videoTitle/ru";
 import { publicSharingRu } from "./features/publicSharing/ru";
 import { invidiousRu } from "./features/invidious/ru";
 import { localChannelsRu } from "./features/localChannels/ru";
@@ -23,6 +24,7 @@ export const ru: Locale = {
     ...playerMenuRu,
     ...youtubeTrafficRu,
     ...audioTrackRu,
+    ...videoTitleRu,
     ...publicSharingRu,
     ...invidiousRu,
     ...localChannelsRu,

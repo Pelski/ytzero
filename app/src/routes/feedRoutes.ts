@@ -64,8 +64,8 @@ api.get("/feed", async (c) => {
       where.push(profileVideoOwnershipExists(uid));
     }
     if (q) {
-      where.push("(v.title LIKE ? OR v.description LIKE ?)");
-      params.push(`%${q}%`, `%${q}%`);
+      where.push("(v.title LIKE ? OR v.uploader_title LIKE ? OR v.description LIKE ?)");
+      params.push(`%${q}%`, `%${q}%`, `%${q}%`);
     }
     // Outside Main, only an explicit query parameter controls Shorts. The
     // profile policy is deliberately scoped to the main feed.

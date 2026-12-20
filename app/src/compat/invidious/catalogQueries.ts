@@ -1,12 +1,13 @@
 import { database } from "../../database";
 import { feedSortSql, feedVisibilityWhere } from "../../feedQuery";
 import { videoSelect } from "../../videoSelect";
+import { ownerVideoTitleSql } from "../../videoTitleSql";
 import { videoFromRow, type InvidiousVideo } from "./shapes";
 import type { DetailRow } from "./videoDetail";
 
 /** Columns a list entry needs, from the library's own catalogue. */
-export const LIST_COLUMNS = `
-  v.video_id, v.title, v.description, v.thumbnail, v.published_at, v.live_status,
+export const listColumns = () => `
+  v.video_id, ${ownerVideoTitleSql()} AS title, v.description, v.thumbnail, v.published_at, v.live_status,
   v.views, v.likes, v.duration, v.channel_id,
   COALESCE(c.custom_title, c.title) AS channel_title
 `;
@@ -48,7 +49,7 @@ export async function channelVideos(channelId: string, page: number, tab: Channe
     : tab === "streams" ? "AND v.live_status IN ('live', 'was_live')"
     : "AND COALESCE(v.is_short, 0) = 0";
   const rows = await database.prepare(
-    `SELECT ${LIST_COLUMNS} ${FROM_VIDEOS}
+    `SELECT ${listColumns()} ${FROM_VIDEOS}
       WHERE v.channel_id = ? AND ${VISIBLE} AND v.published_at IS NOT NULL AND v.published_at != '' ${filter}
       ORDER BY v.published_at DESC, v.video_id DESC LIMIT ? OFFSET ?`,
   ).all(channelId, PAGE_SIZE, (page - 1) * PAGE_SIZE) as DetailRow[];
@@ -57,7 +58,7 @@ export async function channelVideos(channelId: string, page: number, tab: Channe
 
 export async function followedChannelPlaylistVideos(playlistId: string): Promise<InvidiousVideo[]> {
   const rows = await database.prepare(
-    `SELECT ${LIST_COLUMNS} ${FROM_VIDEOS}
+    `SELECT ${listColumns()} ${FROM_VIDEOS}
        JOIN channel_playlist_videos pv ON pv.video_id = v.video_id AND pv.playlist_id = ?
       WHERE ${VISIBLE}
       ORDER BY pv.position, pv.discovered_at DESC, v.video_id LIMIT 500`,

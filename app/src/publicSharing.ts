@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { database } from "./database";
+import { videoTitleSql } from "./videoTitleSql";
 import { hasPermission } from "./accessControl";
 import { profileVideoOwnershipExists } from "./feedQuery";
 
@@ -103,7 +104,7 @@ export async function profileCanPublishPublicShares(userId: number): Promise<boo
 async function resourceSummary(ownerUserId: number, resourceType: PublicShareResourceType, resourceId: string): Promise<PublicShareResourceSummary | null> {
   if (resourceType === "video") {
     const row = await database.prepare(`
-      SELECT v.title FROM videos v
+      SELECT ${videoTitleSql(ownerUserId)} AS title FROM videos v
       WHERE v.video_id=? AND ${PUBLIC_VIDEO_FILTER} AND ${profileVideoOwnershipExists(ownerUserId)}
     `).get<{ title: string }>(resourceId);
     return row ? { title: row.title, video_count: 1 } : null;

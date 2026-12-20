@@ -8,6 +8,7 @@
 // visibility is per profile: without that ownership row the approved video
 // would keep playing as "ask a parent" on the child's screen.
 import { database } from "./database";
+import { ownerVideoTitleSql } from "./videoTitleSql";
 import { getUserSetting } from "./db";
 import { publishAppEvent } from "./appEvents";
 import { isChildUser } from "./childTime";
@@ -109,7 +110,7 @@ async function grantDownload(childId: number, videoId: string, approverId: numbe
 async function notifyParents(request: { id: number; childId: number }, videoId: string): Promise<void> {
   const child = await database.prepare("SELECT name FROM users WHERE id = ?").get<{ name: string }>(request.childId);
   const video = await database.prepare(`
-    SELECT v.title, v.thumbnail, COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title
+    SELECT ${ownerVideoTitleSql()} AS title, v.thumbnail, COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title
     FROM videos v LEFT JOIN channels c ON c.channel_id = v.channel_id
     WHERE v.video_id = ?
   `).get<{ title: string; thumbnail: string; channel_title: string | null }>(videoId);
@@ -208,10 +209,10 @@ export async function latestChildDownloadRequest(childId: number, videoId: strin
   return request;
 }
 
-const REQUEST_COLUMNS = `
+const requestColumns = () => `
   SELECT r.id, r.user_id, r.video_id, r.status, r.auto, r.created_at, r.resolved_at,
          u.name, u.avatar, u.avatar_color,
-         v.title, v.thumbnail,
+         ${ownerVideoTitleSql()} AS title, v.thumbnail,
          COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title,
          c.thumbnail AS channel_thumbnail,
          (SELECT d.status FROM downloads d WHERE d.video_id = r.video_id) AS download_status
@@ -223,7 +224,7 @@ const REQUEST_COLUMNS = `
 
 export async function listChildDownloadRequests(status: "pending" | "resolved", limit = 20): Promise<ChildDownloadRequestRow[]> {
   const condition = status === "pending" ? "r.status = 'pending'" : "r.status != 'pending'";
-  return await database.prepare(`${REQUEST_COLUMNS} WHERE ${condition} ORDER BY r.created_at DESC, r.id DESC LIMIT ?`)
+  return await database.prepare(`${requestColumns()} WHERE ${condition} ORDER BY r.created_at DESC, r.id DESC LIMIT ?`)
     .all<ChildDownloadRequestRow>(limit);
 }
 

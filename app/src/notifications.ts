@@ -1,4 +1,5 @@
 import { database } from "./database";
+import { ownerVideoTitleSql } from "./videoTitleSql";
 import { publishAppEvent } from "./appEvents";
 import { notificationEnabled } from "./notificationPreferences";
 import { deliverNotificationInBackground } from "./notificationDelivery";
@@ -27,7 +28,7 @@ export async function notifyFollowedPlaylistVideos(playlistId: string, videoIds:
   if (followers.length === 0) return 0;
   const playlist = await database.prepare("SELECT title FROM channel_playlists WHERE playlist_id = ?").get<{ title: string }>(playlistId);
   const videoQuery = database.prepare(`
-    SELECT v.video_id, v.title, v.thumbnail,
+    SELECT v.video_id, ${ownerVideoTitleSql()} AS title, v.thumbnail,
            COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title,
            c.thumbnail AS channel_thumbnail
     FROM videos v JOIN channels c ON c.channel_id = v.channel_id
@@ -60,7 +61,7 @@ export async function notifyChannelVideos(channelId: string, videoIds: string[])
   if (followers.length === 0) return 0;
   const channel = await database.prepare("SELECT COALESCE(NULLIF(custom_title, ''), title) AS title, thumbnail FROM channels WHERE channel_id=?")
     .get<{ title: string; thumbnail: string }>(channelId);
-  const videoQuery = database.prepare("SELECT video_id,title,thumbnail FROM videos WHERE video_id=? AND channel_id=?");
+  const videoQuery = database.prepare(`SELECT v.video_id, ${ownerVideoTitleSql()} AS title, v.thumbnail FROM videos v WHERE v.video_id=? AND v.channel_id=?`);
   let created = 0;
   for (const videoId of videoIds) {
     const video = await videoQuery.get<{ video_id: string; title: string; thumbnail: string }>(videoId, channelId);
@@ -82,7 +83,7 @@ export async function notifyChannelVideos(channelId: string, videoIds: string[])
 
 export async function notifyDownloadFailed(videoId: string, error: string): Promise<number> {
   const video = await database.prepare(`
-    SELECT v.video_id, v.title, v.thumbnail,
+    SELECT v.video_id, ${ownerVideoTitleSql()} AS title, v.thumbnail,
            COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title,
            d.created_at, d.attempts
     FROM downloads d
@@ -128,7 +129,7 @@ export async function notifyDownloadFailed(videoId: string, error: string): Prom
 export async function notifyTagRuleMatches(videoId: string, matches: AutoTagMatch[]): Promise<number> {
   if (matches.length === 0) return 0;
   const video = await database.prepare(`
-    SELECT v.video_id, v.title, v.thumbnail, v.channel_id,
+    SELECT v.video_id, ${ownerVideoTitleSql()} AS title, v.thumbnail, v.channel_id,
            COALESCE(NULLIF(c.custom_title, ''), c.title) AS channel_title,
            c.thumbnail AS channel_thumbnail
     FROM videos v JOIN channels c ON c.channel_id = v.channel_id

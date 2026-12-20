@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { database } from "../database";
+import { videoTitleSql } from "../videoTitleSql";
 import { isChildUser } from "../childTime";
 import { refreshDiscoveryInBackground } from "../plugins";
 import { shortsUiVisibilitySql } from "../feedQuery";
@@ -32,7 +33,7 @@ export function registerHistoryRoutes(
            GROUP BY video_id
          )
          SELECT h.history_id, h.watched_at,
-                v.video_id, v.channel_id, v.title, v.description, v.duration,
+                v.video_id, v.channel_id, ${videoTitleSql(uid)} AS title, v.description, v.duration,
                 v.thumbnail, v.published_at, v.published_at_approximate, v.members_only,
                 v.live_status, COALESCE(uv.status, 'inbox') AS status, uv.bucket,
                 uv.watch_position, uv.watch_duration, uv.watched, uv.playback_context_json,

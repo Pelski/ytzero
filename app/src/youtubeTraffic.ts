@@ -157,8 +157,10 @@ export class YouTubeTrafficGovernor {
    * Take one request from the budget. Background callers pay more per request,
    * so they never use the share kept for interactive work; they wait for it and
    * fail fast while YouTube refuses this address. Interactive callers never wait.
+   * RSS feeds are not what YouTube refuses (watch-page and player bot checks
+   * are), so they keep spending the budget while the refusal pause is active.
    */
-  async acquire(priority: YouTubeTrafficPriority = currentYouTubeTrafficPriority()): Promise<void> {
+  async acquire(priority: YouTubeTrafficPriority = currentYouTubeTrafficPriority(), kind?: YouTubeTrafficKind): Promise<void> {
     if (priority === "interactive") {
       this.refill();
       this.tokens = Math.max(-this.rate, this.tokens - 1);
@@ -169,7 +171,7 @@ export class YouTubeTrafficGovernor {
     try {
       for (;;) {
         const retryAt = youtubeRefusalGate.nextRetryAt();
-        if (retryAt > this.now()) throw new YouTubeRefusalError(retryAt);
+        if (kind !== "rss" && retryAt > this.now()) throw new YouTubeRefusalError(retryAt);
         this.refill();
         if (this.tokens >= BACKGROUND_COST) {
           this.tokens -= BACKGROUND_COST;

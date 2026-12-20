@@ -1,4 +1,5 @@
 import { pluginEnabled } from "./plugins";
+import { videoTitleSql } from "./videoTitleSql";
 
 function localMediaSourceSelect(uid: number): string {
   const tubeArchivistEnabled = pluginEnabled("tubearchivist") ? 1 : 0;
@@ -19,7 +20,7 @@ function tubeArchivistAvailableSelect(): string {
 // uid is a validated integer, safe to inline.
 export function videoSelect(uid: number): string {
   return `
-  SELECT v.video_id, v.channel_id, v.title, v.description, v.thumbnail,
+  SELECT v.video_id, v.channel_id, ${videoTitleSql(uid)} AS title, v.description, v.thumbnail,
          v.published_at, v.created_at AS found_at, v.published_at_approximate, v.members_only, v.is_private, v.is_unavailable, v.embeddable,
          v.live_status, COALESCE(uv.status, 'inbox') AS status, uv.bucket, uv.show_from,
          v.is_short, v.views, v.likes, uv.liked, uv.watched,

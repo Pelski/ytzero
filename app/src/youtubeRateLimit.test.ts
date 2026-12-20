@@ -67,4 +67,9 @@ describe("YouTube address refusal gate", () => {
     expect(isYouTubeRefusalError(new Error("video info failed: html=videoDetails missing (LOGIN_REQUIRED: Sign in to confirm you're not a bot)"))).toBe(true);
     expect(isYouTubeRefusalError(new Error("videoDetails missing (LOGIN_REQUIRED: Private video)"))).toBe(false);
   });
+
+  test("does not treat an age-restricted video's sign-in prompt as an address refusal", () => {
+    expect(isYouTubeRefusalError(new Error("videoDetails missing (LOGIN_REQUIRED: Sign in to confirm your age)"))).toBe(false);
+    expect(isYouTubeRefusalError(new Error("LOGIN_REQUIRED: This video may be inappropriate for some users. Sign in to confirm your age"))).toBe(false);
+  });
 });

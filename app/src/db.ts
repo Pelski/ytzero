@@ -235,6 +235,9 @@ export const SETTING_DEFAULTS: Record<string, string> = {
   // Which audio plays, streams and is downloaded when a video has dubbed tracks:
   // the dub in the profile language, or the video's original audio.
   audio_track: "dubbed",
+  // Which title the profile sees: the one localised into the profile language,
+  // or the creator's original upload title.
+  video_title: "translated",
   player_hl: "profile",
   player_cc: "0",
   player_cc_lang: "profile",

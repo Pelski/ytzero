@@ -1,6 +1,7 @@
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, renameSync, rmdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative, resolve } from "node:path";
 import { database, databaseConfig } from "./database";
+import { videoTitleSql } from "./videoTitleSql";
 import { DB_PATH, getSetting, setSetting } from "./db";
 import { downloadCookieAttempts, downloadFormat, isAnonymousAddressRefusal, recordDownloadAttempt, renderDownloadOutputTemplate } from "./downloadStrategy";
 import { preferredAudioLanguage } from "./audioLanguage";
@@ -37,6 +38,7 @@ import { downloadScheduleAllowsNow } from "./downloadSchedule";
 import { backgroundTasksEnabled } from "./deploymentMode";
 import { resolveDownloadQuality, type DownloadQuality } from "./downloadSettings";
 import { createMobilePlayback } from "./mobilePlayback";
+import { createTrickplay } from "./trickplay";
 export {
   DL_DEFAULTS,
   dlSettings,
@@ -57,6 +59,7 @@ const DOWNLOAD_WORKER_ID = crypto.randomUUID();
 const WORKER_HEARTBEAT_INTERVAL_MS = 2_000;
 const WORKER_STALE_AFTER_MS = 30_000;
 const mobilePlayback = createMobilePlayback(DOWNLOADS_DIR);
+const trickplay = createTrickplay();
 export { DOWNLOAD_MANIFEST_SUFFIX, writeDownloadManifest };
 // ---------- queue state ----------
 
@@ -532,7 +535,7 @@ export async function listDownloads(userId: number, includeAllProfiles = false) 
     SELECT d.video_id, d.status, owner.source, d.quality, d.size_bytes, d.error, d.attempts, owner.pinned,
            owner.created_at, d.finished_at, owner.automation_rule_id, dr.name AS automation_rule_name,
            owner.user_id, u.name AS profile_name, u.avatar_color AS profile_color,
-           v.title, v.thumbnail, v.duration, v.is_short, v.published_at,
+           ${videoTitleSql(userId)} AS title, v.thumbnail, v.duration, v.is_short, v.published_at,
            c.channel_id, COALESCE(c.custom_title, c.title) AS channel_title
     FROM downloads d
     JOIN download_owners owner ON owner.video_id=d.video_id
@@ -732,7 +735,7 @@ const FORGETTABLE_WHERE = "d.status='deleted' AND NOT EXISTS (SELECT 1 FROM down
 
 export async function listRemovedDownloads(userId: number) {
   return await database.prepare(`
-    SELECT d.video_id, d.finished_at, v.title, v.thumbnail, v.duration, v.is_short,
+    SELECT d.video_id, d.finished_at, ${videoTitleSql(userId)} AS title, v.thumbnail, v.duration, v.is_short,
            c.channel_id, COALESCE(c.custom_title, c.title) AS channel_title
     FROM downloads d
     JOIN videos v ON v.video_id=d.video_id
@@ -1270,6 +1273,9 @@ async function runDownload(userId: number, videoId: string, s: DlSettings) {
       }
       notifyDownloadChanged(videoId);
       log.info("downloads.done", { videoId, size, path });
+      // Seek-preview sheets are a rebuildable extra: generated in the background
+      // so the queue moves on, and a failure only logs a warning.
+      void trickplay.ensure(path);
       if (s.write_subs === 1 || s.write_auto_subs === 1) {
         // Subtitles are optional sidecars. A missing language or a YouTube 429
         // must never turn a successfully downloaded video into a failed job.
@@ -1334,6 +1340,7 @@ function invalidateDirectVideoSources(userId: number): void {
 
 export { destroyHlsSession, getAudioHeadResponse, getAudioResponse, getAudioVodPlaylist, getDirectVideoResponse, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, getLiveAudioPlaylist, getLiveAudioResource, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, liveStreamEnabled, retryAudioSource };
 export const ensureMobilePlayback = mobilePlayback.ensure;
+export const ensureTrickplay = trickplay.ensure;
 // ---------- scheduler ----------
 
 let ticking = false;

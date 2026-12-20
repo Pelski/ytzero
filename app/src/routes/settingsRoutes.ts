@@ -20,6 +20,7 @@ import { parseSurfaceTint, parseSurfaceTintStrength } from "../../../shared/surf
 import { isSeasonalLogoSetting, isSeasonalParticlePlacement, isSeasonalThemeSetting, parseSeasonalThemeHidden, parseSeasonalThemeSchedule, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../../shared/seasonalTheme";
 import { isChannelOpenSyncMode } from "../../../shared/channelSyncModes";
 import { isAudioTrackPreference } from "../../../shared/audioTrackPreference";
+import { isVideoTitlePreference } from "../../../shared/videoTitlePreference";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
 type Api = Hono<ApiEnvironment>; type ApiContext = Context<ApiEnvironment>;
@@ -281,6 +282,9 @@ api.put("/settings", async (c) => {
   }
   if ("audio_track" in body && !isAudioTrackPreference(body.audio_track)) {
     return c.json({ error: "invalid audio track preference" }, 400);
+  }
+  if ("video_title" in body && !isVideoTitlePreference(body.video_title)) {
+    return c.json({ error: "invalid video title preference" }, 400);
   }
   if ("seasonal_theme" in body && !isSeasonalThemeSetting(body.seasonal_theme)) {
     return c.json({ error: "invalid seasonal theme" }, 400);

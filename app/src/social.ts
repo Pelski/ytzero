@@ -1,5 +1,6 @@
 import { publishAppEvent } from "./appEvents";
 import { database } from "./database";
+import { videoTitleSql } from "./videoTitleSql";
 import { getSetting } from "./db";
 import { isChildUser } from "./childTime";
 import { createNotification } from "./notifications";
@@ -251,7 +252,7 @@ function decodeCursor(raw: string | null | undefined): [string, string] | null {
 }
 
 function videoProjection(userId: number) {
-  return `v.video_id,v.channel_id,v.title,v.description,v.thumbnail,v.published_at,
+  return `v.video_id,v.channel_id,${videoTitleSql(userId)} AS title,v.description,v.thumbnail,v.published_at,
     v.created_at AS found_at,v.published_at_approximate,v.members_only,v.is_private,v.live_status,
     COALESCE(uv.status,'inbox') AS status,uv.bucket,uv.show_from,v.is_short,v.views,v.likes,v.duration,
     uv.liked,uv.watched,uv.watch_position,uv.watch_duration,v.external,

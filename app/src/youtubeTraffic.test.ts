@@ -82,6 +82,14 @@ describe("adaptive YouTube traffic governor", () => {
     await governor.acquire("interactive");
   });
 
+  test("background RSS requests keep flowing while the refusal pause is active", async () => {
+    const governor = new YouTubeTrafficGovernor();
+    youtubeRefusalGate.refused(new Error("429"));
+    await governor.acquire("background", "rss");
+    await expect(governor.acquire("background", "page")).rejects.toBeInstanceOf(YouTubeRefusalError);
+    await expect(governor.acquire("background")).rejects.toBeInstanceOf(YouTubeRefusalError);
+  });
+
   test("background work leaves part of the budget for interactive requests", async () => {
     const time = clock();
     const governor = new YouTubeTrafficGovernor(time.now);

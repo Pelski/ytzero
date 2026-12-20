@@ -1,7 +1,7 @@
 import { forwardRef, lazy, Suspense, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import type { CSSProperties, MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from "react";
 import { ArrowDownToLine, Camera, Clapperboard, LoaderCircle, Maximize, Minimize, MonitorPlay, Pause, PictureInPicture2, Play, Settings, Volume2, VolumeX } from "lucide-react";
-import type { AvailableSubtitle, SponsorSegment, VideoChapter, VideoSubtitle } from "../api";
+import type { AvailableSubtitle, SponsorSegment, TrickplayInfo, VideoChapter, VideoSubtitle } from "../api";
 import { api, SB_CATEGORIES } from "../api";
 import { preferredSubtitle, subtitleLanguageLabel } from "../subtitleLanguages";
 import { useI18n } from "../i18n";
@@ -243,8 +243,22 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const [controlsVisible, setControlsVisible] = useState(true);
   const [scrubbing, setScrubbing] = useState(false);
   const [hoverX, setHoverX] = useState<number | null>(null);
+  const [trickplay, setTrickplay] = useState<TrickplayInfo | null>(null);
   // A player mounted while its fullscreen host is already fullscreen starts out fullscreen.
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenRef?.current && fullscreenRef.current.ownerDocument.fullscreenElement === fullscreenRef.current));
+
+  // Seek-preview thumbnails exist only for downloaded files; the sheets are preloaded so hovering never waits.
+  useEffect(() => {
+    setTrickplay(null);
+    if (!downloaded || !videoId) return;
+    let cancelled = false;
+    api.videoTrickplay(videoId).then((info) => {
+      if (cancelled) return;
+      for (const url of info.urls) new Image().src = url;
+      setTrickplay(info);
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [downloaded, videoId]);
 
   // ---------- subtitles ----------
   const trackRef = useRef<HTMLTrackElement>(null);
@@ -879,6 +893,25 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
     ? [...chapters].reverse().find((ch) => ch.start <= hoverTime)
     : null;
 
+  let previewStyle: CSSProperties | undefined;
+  let tooltipLeft = `${(hoverX ?? 0) * 100}%`;
+  if (trickplay && hoverTime != null) {
+    const perSheet = trickplay.columns * trickplay.rows;
+    const frame = Math.max(0, Math.min(trickplay.count - 1, Math.floor(hoverTime / trickplay.interval)));
+    const slot = frame % perSheet;
+    previewStyle = {
+      width: trickplay.width,
+      height: trickplay.height,
+      backgroundImage: `url(${trickplay.urls[Math.floor(frame / perSheet)]})`,
+      backgroundSize: `${trickplay.columns * trickplay.width}px ${trickplay.rows * trickplay.height}px`,
+      backgroundPosition: `-${(slot % trickplay.columns) * trickplay.width}px -${Math.floor(slot / trickplay.columns) * trickplay.height}px`,
+    };
+    // Keep the whole preview inside the bar instead of letting it spill off the player edge.
+    const barWidth = barRef.current?.clientWidth ?? 0;
+    const half = trickplay.width / 2 + 8;
+    if (barWidth > half * 2) tooltipLeft = `${Math.max(half, Math.min(barWidth - half, (hoverX ?? 0) * barWidth))}px`;
+  }
+
   return (
     <div
       ref={rootRef}
@@ -1012,7 +1045,8 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
           </div>
           <div className="lp-bar-knob" style={{ left: `${progress * 100}%` }} />
           {hoverTime != null && (
-            <div className="lp-bar-tooltip" style={{ left: `${(hoverX ?? 0) * 100}%` }}>
+            <div className="lp-bar-tooltip" style={{ left: tooltipLeft }}>
+              {previewStyle && <div className="lp-bar-preview" style={previewStyle} />}
               {activeChapter && <span className="lp-tooltip-chapter">{activeChapter.title}</span>}
               {fmtTime(hoverTime)}
             </div>

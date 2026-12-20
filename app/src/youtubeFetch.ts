@@ -8,7 +8,7 @@ export const YOUTUBE_FETCH_TIMEOUT_MS = 30_000;
 export async function youtubeFetch(url: string | URL, init: RequestInit = {}, timeoutMs = YOUTUBE_FETCH_TIMEOUT_MS): Promise<Response> {
   const kind = youtubeTrafficKindForUrl(url);
   const priority = currentYouTubeTrafficPriority();
-  await youtubeTraffic.acquire(priority);
+  await youtubeTraffic.acquire(priority, kind);
   const timeout = AbortSignal.timeout(timeoutMs);
   const signal = init.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   let response: Response;

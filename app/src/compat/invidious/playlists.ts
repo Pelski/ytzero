@@ -1,5 +1,5 @@
 import { database } from "../../database";
-import { LIST_COLUMNS } from "./catalogQueries";
+import { listColumns } from "./catalogQueries";
 import { videoFromRow } from "./shapes";
 import type { DetailRow } from "./videoDetail";
 
@@ -31,7 +31,7 @@ interface PlaylistRow { id: number; name: string }
 
 async function videosIn(playlistId: number, page: number) {
   const rows = await database.prepare(
-    `SELECT ${LIST_COLUMNS}
+    `SELECT ${listColumns()}
        FROM videos v
        JOIN channels c ON c.channel_id = v.channel_id
        JOIN user_playlist_videos pv ON pv.video_id = v.video_id AND pv.playlist_id = ?

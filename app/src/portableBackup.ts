@@ -37,6 +37,7 @@ import { normalizeSurfaceTint, normalizeSurfaceTintStrength } from "../../shared
 import { normalizeSeasonalLogoSetting, normalizeSeasonalParticlePlacement, normalizeSeasonalThemeSetting, serializeSeasonalThemeHidden, serializeSeasonalThemeSchedule } from "../../shared/seasonalTheme";
 import { normalizeChannelOpenSyncMode } from "../../shared/channelSyncModes";
 import { normalizeAudioTrackPreference } from "../../shared/audioTrackPreference";
+import { normalizeVideoTitlePreference } from "../../shared/videoTitlePreference";
 export const BACKUP_FORMAT = "ytzero.portable-backup"; export const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_TTL_MS = 30 * 60_000;
 const SESSION_DIR = process.env.RESTORE_SESSION_DIR ?? resolve(import.meta.dir, "../../data/restore-sessions");
@@ -63,7 +64,7 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "instance.channels", schemaVersion: 4, scope: "instance", sensitivity: "normal", dependencies: [], category: "organization", path: () => "instance/channels.jsonl" },
   { id: "profiles.index", schemaVersion: 1, scope: "instance", sensitivity: "normal", dependencies: [], category: "profiles", path: () => "profiles/index.json" },
   { id: "profile.avatar", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "profiles", optional: true, path: (uuid = "") => `assets/avatars/${uuid}` },
-  { id: "profile.settings", schemaVersion: 23, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
+  { id: "profile.settings", schemaVersion: 24, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("settings.json") },
   { id: "profile.feed-builder", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "profile.subscriptions", "profile.followed-playlists", "profile.tags", "profile.playlists"], category: "configuration", path: profilePath("feed-builder.json") },
   { id: "profile.notification-preferences", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index"], category: "configuration", path: profilePath("notification-preferences.jsonl") },
   { id: "profile.access-control", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "instance.access-control"], category: "configuration", path: profilePath("access-control.json") },
@@ -111,6 +112,7 @@ function portableUserSettingValue(key: string, value: unknown): string {
   if (key === "watch_comments_limit") return String(normalizeWatchCommentsLimit(value));
   if (key === "channel_open_sync") return normalizeChannelOpenSyncMode(value);
   if (key === "audio_track") return normalizeAudioTrackPreference(value);
+  if (key === "video_title") return normalizeVideoTitlePreference(value);
   if (key === "ui_font") return normalizeUiFont(value);
   if (key === "surface_material") return normalizeSurfaceMaterial(value);
   if (key === "surface_tint") return normalizeSurfaceTint(value);
@@ -233,6 +235,7 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
         if (USER_SETTING_KEYS.includes(row.key)) settings[row.key] = row.key === "watch_show_comments" ? normalizeWatchCommentsMode(row.value)
           : row.key === "channel_open_sync" ? normalizeChannelOpenSyncMode(row.value)
           : row.key === "audio_track" ? normalizeAudioTrackPreference(row.value)
+          : row.key === "video_title" ? normalizeVideoTitlePreference(row.value)
           : row.key === "ui_font" ? normalizeUiFont(row.value)
           : row.key === "surface_material" ? normalizeSurfaceMaterial(row.value)
           : row.key === "surface_tint" ? normalizeSurfaceTint(row.value)
