@@ -37,6 +37,16 @@ Never run `gh release create` without `--draft`, and never `gh release edit --dr
    `bun run check:database-migrations`; for UI copy also `bun test ui/src/i18nCatalog.test.ts ui/src/i18nFormatting.test.ts`.
    Never run `bun run check:precommit` / `check:validate`.
 5. Push `main` to `private` and `github` in one go per remote (parallel Gitea runs race on the runner's action cache).
+6. Wait until GitHub CI on that exact commit is green. The tag run does not re-run the full test suite, so `Validate`
+   is the only full check of what gets released:
+   ```sh
+   sha=$(git rev-parse main)
+   id=$(gh run list -R Pelski/ytzero -w Validate --commit "$sha" -L 1 --json databaseId -q '.[0].databaseId')
+   gh run watch "$id" -R Pelski/ytzero --exit-status
+   ```
+   Red CI: read `gh run view "$id" -R Pelski/ytzero --log-failed`, fix, push, wait again. A test that fails only
+   sometimes is a bug to fix (often a random value in the test, e.g. a "tampered" token that can equal the real one),
+   not a reason to re-run; repeat it locally (`for i in $(seq 50); do bun test <file> || break; done`).
 
 ## 2. Write the notes and get approval
 
@@ -86,6 +96,6 @@ Once published, nothing can be replaced: cut the next revision.
 ## Don'ts
 
 - Don't publish a release yourself, and don't create one without `--draft`.
-- Don't tag before the owner approved the text, or a commit whose local checks fail.
+- Don't tag before the owner approved the text, or a commit whose local checks or GitHub `Validate` run aren't green.
 - Don't add a `v` to tags; don't reuse a version that was ever published, even if deleted.
 - Don't push commits with a private e-mail to `github`.
