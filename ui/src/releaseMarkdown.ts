@@ -75,7 +75,8 @@ const INLINE_RULES: InlineRule[] = [
   { pattern: /_(?=[^\s_])([\s\S]*?[^\s_])_(?!\w)/y, wordStart: true, build: (m) => ({ type: "emphasis", children: parseReleaseInline(m[1]!) }) },
   { pattern: /https?:\/\/[^\s<>]*[^\s<>.,;:!?'")\]]/y, wordStart: true, build: (m) => link(m[0], m[0].replace(/^https?:\/\//, "")) },
   { pattern: /#(\d+)\b/y, wordStart: true, build: (m) => link(`${REPOSITORY_URL}/issues/${m[1]}`, m[0]) },
-  { pattern: /GHSA(?:-[a-z0-9]{4}){3}\b/y, wordStart: true, build: (m) => link(`https://github.com/advisories/${m[0]}`, m[0]) },
+  // The repository's own advisory page works as soon as it is published; the global database lists it only after GitHub reviews it.
+  { pattern: /GHSA(?:-[a-z0-9]{4}){3}\b/y, wordStart: true, build: (m) => link(`${REPOSITORY_URL}/security/advisories/${m[0]}`, m[0]) },
   { pattern: /@([a-z\d](?:[a-z\d-]{0,37}[a-z\d])?)\b/iy, wordStart: true, build: (m) => link(`https://github.com/${m[1]}`, m[0]) },
 ];
 

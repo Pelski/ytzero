@@ -53,7 +53,7 @@ describe("release markdown", () => {
       "p: A security and stability release. Updating is strongly recommended.",
       "h2: Security",
       { ul: [
-        ["p: <b>Passkeys can no longer be added without signing in.</b> With <i>Shared login</i> active. ([GHSA-cq69-77mq-xprh](https://github.com/advisories/GHSA-cq69-77mq-xprh))"],
+        ["p: <b>Passkeys can no longer be added without signing in.</b> With <i>Shared login</i> active. ([GHSA-cq69-77mq-xprh](https://github.com/Pelski/ytzero/security/advisories/GHSA-cq69-77mq-xprh))"],
         ["p: <b>OIDC profiles are tied to the account.</b> By the account ID (`sub`)."],
       ] },
       { "alert:important": ["p: <b>Don't expose YT Zero directly to the internet.</b> Keep it on your home network."] },
