@@ -257,6 +257,10 @@ export default function FeedPage({
       setAppearingOrder(requestedPage === 0 ? new Map() : new Map(rows.map((video, index) => [video.video_id, index])));
       setHasMore(feed.videos.length === 40);
       setLoading(false);
+    } catch (error) {
+      // A failed request must not leave the cleared list loading forever.
+      if (feedQueryRef.current === query) setLoading(false);
+      throw error;
     } finally {
       if (feedQueryRef.current === query) setLoadingMore(false);
     }
@@ -316,9 +320,17 @@ export default function FeedPage({
     persistGridSize(size);
   };
 
-  const toggleTag = (id: number) => {
+  // A new selection starts from an empty list: the cards of the previous one
+  // must not stay on screen while the filtered feed is still loading.
+  const startNewSelection = () => {
     setLoading(true);
     setPage(0);
+    setVideos([]);
+    setHasMore(false);
+  };
+
+  const toggleTag = (id: number) => {
+    startNewSelection();
     setSelectedTags((s) => {
       const next = s.includes(id) ? s.filter((t) => t !== id) : [...s, id];
       sessionStorage.setItem("feedTags", JSON.stringify(next));
@@ -327,8 +339,7 @@ export default function FeedPage({
   };
 
   const toggleShowAll = () => {
-    setLoading(true);
-    setPage(0);
+    startNewSelection();
     const next = !showAll;
     setShowAll(next);
     if (next) sessionStorage.setItem("feedShowAll", "1");
@@ -345,8 +356,7 @@ export default function FeedPage({
   };
 
   const clearTags = () => {
-    setLoading(true);
-    setPage(0);
+    startNewSelection();
     setSelectedTags([]);
     sessionStorage.removeItem("feedTags");
   };
