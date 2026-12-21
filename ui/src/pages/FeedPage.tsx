@@ -241,18 +241,24 @@ export default function FeedPage({
 
   const cardFeedbackRef = useRef(new Map<string, CardFeedback>());
 
+  // A slow answer for an earlier tag selection, sort or "show all" must never
+  // replace or extend the list for the current one.
+  const feedQueryRef = useRef("");
   const load = useCallback(async (requestedPage = page) => {
+    const query = JSON.stringify([selectedTags, showAll, feedSort]);
+    feedQueryRef.current = query;
     if (requestedPage === 0) setLoading(true);
     else setLoadingMore(true);
     try {
       const feed = await api.feed({ tags: selectedTags, page: requestedPage, show_all: showAll, sort: feedSort });
+      if (feedQueryRef.current !== query) return;
       const rows = feedVideosAfterFeedback(feed.videos, cardFeedbackRef.current, keepWatchedInFeed);
       setVideos((prev) => (requestedPage === 0 ? rows : [...prev, ...rows]));
       setAppearingOrder(requestedPage === 0 ? new Map() : new Map(rows.map((video, index) => [video.video_id, index])));
       setHasMore(feed.videos.length === 40);
       setLoading(false);
     } finally {
-      setLoadingMore(false);
+      if (feedQueryRef.current === query) setLoadingMore(false);
     }
   }, [selectedTags, page, showAll, feedSort, keepWatchedInFeed]);
 
@@ -295,14 +301,15 @@ export default function FeedPage({
   // Infinite scroll
   useEffect(() => {
     const el = loadMoreRef.current;
-    if (!el || !hasMore) return;
+    // Wait for the first page of a new selection before asking for the next one.
+    if (!el || !hasMore || loading) return;
     const obs = new IntersectionObserver(
       ([entry]) => { if (entry.isIntersecting) setPage((p) => p + 1); },
       { rootMargin: "200px" }
     );
     obs.observe(el);
     return () => obs.disconnect();
-  }, [hasMore, videos]);
+  }, [hasMore, videos, loading]);
 
   const changeGridSize = (size: GridSize) => {
     setGridSize(size);
