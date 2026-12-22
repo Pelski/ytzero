@@ -7,7 +7,7 @@ import "./DownloadConfiguration.css";
 
 const SECTION_KEYS = {
   behavior: ["quality", "compatible_format", "watch_source_mode", "default_player", "prefetch_next_playlist_video", "thumb_progress", "download_scheduled", "download_live_archives", "download_shorts"],
-  files: ["output_template", "write_thumbnail", "embed_metadata", "write_info_json", "write_nfo", "write_subs", "write_auto_subs", "sub_langs"],
+  files: ["output_template", "write_thumbnail", "embed_metadata", "write_info_json", "write_nfo", "write_subs", "write_auto_subs", "sub_langs", "trickplay_enabled", "trickplay_interval"],
   storage: ["keep_downloads", "retention_days", "delete_watched", "delete_watched_hours", "keep_liked", "max_storage_gb"],
   advanced: ["experimental_streaming"],
 } as const;

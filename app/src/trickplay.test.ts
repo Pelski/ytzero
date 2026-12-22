@@ -8,6 +8,8 @@ test("interval is ~10s, grows to cap the frame count and names stay beside the v
   expect(trickplayInterval(25)).toBe(10);
   expect(trickplayInterval(3000)).toBe(10);
   expect(trickplayInterval(7200)).toBe(24);
+  expect(trickplayInterval(600, 30)).toBe(30);
+  expect(trickplayInterval(36000, 60)).toBe(120);
   expect(trickplaySheetPath("/d/A [x].mp4", 2)).toBe("/d/A [x].trickplay-002.jpg");
   expect(trickplayIndexPath("/d/A [x].webm")).toBe("/d/A [x].trickplay.json");
 });

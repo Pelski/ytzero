@@ -6,7 +6,7 @@ import { log } from "./logger";
 import { denoRuntimeArgs, selectDenoRuntime } from "./ytdlpJavascriptRuntime";
 export { DL_DEFAULTS, DOWNLOADS_ADMIN_SETTING_KEYS } from "./downloadSettings";
 export type { DlSettings, DownloadSettingDefinition, DownloadSettingValue } from "./downloadSettings";
-export { dlEnabled, dlSettings, downloadSettings, migrateDownloadsFromPlugin, profileDownloadsEnabled, setDownloadSettings, setProfileDownloadsEnabled } from "./downloadSettingsStore";
+export { dlEnabled, dlSettings, downloadSettings, migrateDownloadsFromPlugin, profileDownloadsEnabled, setDownloadSettings, setProfileDownloadsEnabled, trickplaySettings } from "./downloadSettingsStore";
 
 
 // Files land in one global directory: a video downloaded once serves every

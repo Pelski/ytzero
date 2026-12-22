@@ -1275,7 +1275,7 @@ async function runDownload(userId: number, videoId: string, s: DlSettings) {
       log.info("downloads.done", { videoId, size, path });
       // Seek-preview sheets are a rebuildable extra: generated in the background
       // so the queue moves on, and a failure only logs a warning.
-      void trickplay.ensure(path);
+      if (s.trickplay_enabled === 1) void trickplay.ensure(path, Number(s.trickplay_interval));
       if (s.write_subs === 1 || s.write_auto_subs === 1) {
         // Subtitles are optional sidecars. A missing language or a YouTube 429
         // must never turn a successfully downloaded video into a failed job.

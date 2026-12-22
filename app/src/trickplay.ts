@@ -1,5 +1,6 @@
-import { existsSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, extname } from "node:path";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { basename, dirname, extname, join } from "node:path";
 import { log } from "./logger";
 
 /** Seek-preview ("trickplay") sprite sheets, stored beside the video as machine-local cache. */
@@ -54,10 +55,13 @@ export function readTrickplayIndex(videoPath: string): TrickplayIndex | null {
   }
 }
 
-/** Frame interval for a clip: ~10s, never below 2s, never more than 300 frames. */
-export function trickplayInterval(durationSeconds: number): number {
-  return Math.max(MIN_INTERVAL, TARGET_INTERVAL, Math.ceil(durationSeconds / MAX_FRAMES));
+/** Frame interval for a clip: the configured interval, widened so a long video never needs more than 300 frames. */
+export function trickplayInterval(durationSeconds: number, baseInterval = TARGET_INTERVAL): number {
+  return Math.max(MIN_INTERVAL, baseInterval, Math.ceil(durationSeconds / MAX_FRAMES));
 }
+
+/** ffmpeg yields the CPU to everything else (`nice` is part of the container's base system). */
+const lowPriority = Bun.which("nice") ? ["nice", "-n", "19"] : [];
 
 async function run(cmd: string[]): Promise<{ code: number; out: string }> {
   const child = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore" });
@@ -71,7 +75,7 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
   const failed = new Map<string, number>();
   let tail: Promise<unknown> = Promise.resolve();
 
-  async function build(videoPath: string): Promise<TrickplayIndex | null> {
+  async function build(videoPath: string, baseInterval: number): Promise<TrickplayIndex | null> {
     const probe = await run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", videoPath]);
     if (probe.code !== 0) return null;
     let info: { streams?: { width?: number; height?: number }[]; format?: { duration?: string } };
@@ -80,21 +84,46 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
     const duration = Number(info.format?.duration);
     if (!stream?.width || !stream.height || !Number.isFinite(duration) || duration <= 0) return null;
 
-    const interval = trickplayInterval(duration);
+    const interval = trickplayInterval(duration, baseInterval);
     const height = Math.max(2, Math.round((THUMB_WIDTH * stream.height) / stream.width / 2) * 2);
     const expectedCount = Math.max(1, Math.ceil(duration / interval));
     const base = trickplayBase(videoPath);
     const tmpPattern = `${base}.trickplay-tmp-%03d.jpg`;
     const tmpSheet = (n: number) => `${base}.trickplay-tmp-${String(n).padStart(3, "0")}.jpg`;
-    const cleanup = () => { for (let n = 0; existsSync(tmpSheet(n)); n++) { try { unlinkSync(tmpSheet(n)); } catch {} } };
+    const frames = mkdtempSync(join(tmpdir(), "ytzero-trickplay-"));
+    const frame = (n: number) => join(frames, `${String(n).padStart(4, "0")}.jpg`);
+    const cleanup = () => {
+      for (let n = 0; existsSync(tmpSheet(n)); n++) { try { unlinkSync(tmpSheet(n)); } catch {} }
+      rmSync(frames, { recursive: true, force: true });
+    };
 
-    const encode = await run([
-      ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-      "-threads", "1", "-i", videoPath, "-an", "-sn", "-dn",
-      "-vf", `fps=1/${interval},scale=${THUMB_WIDTH}:${height},tile=${COLUMNS}x${ROWS}`,
-      "-filter_threads", "1", "-q:v", "6", "-f", "image2", "-start_number", "0", tmpPattern,
-    ]);
-    if (encode.code !== 0) { cleanup(); return null; }
+    try {
+      // One short ffmpeg per thumbnail: jump to the nearest keyframe before the
+      // moment and decode only that frame. Decoding the whole video instead keeps
+      // a small NAS busy for minutes; this costs the same few milliseconds per
+      // thumbnail whatever the video's length, codec or resolution.
+      for (let n = 0; n < expectedCount; n++) {
+        const at = Math.min(n * interval, Math.max(0, duration - 1));
+        const grab = await run([
+          ...lowPriority, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "1",
+          "-skip_frame", "nokey", "-ss", String(at), "-noaccurate_seek", "-i", videoPath,
+          "-an", "-sn", "-dn", "-frames:v", "1", "-vf", `scale=${THUMB_WIDTH}:${height}`, "-pix_fmt", "yuvj420p", "-q:v", "6", frame(n),
+        ]);
+        // Past the last keyframe (or a broken spot) repeat the previous picture so tiles stay in step with time.
+        if (grab.code !== 0 || !existsSync(frame(n))) {
+          if (n === 0) { cleanup(); return null; }
+          copyFileSync(frame(n - 1), frame(n));
+        }
+      }
+      const encode = await run([
+        ...lowPriority, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "1",
+        "-framerate", "1", "-i", join(frames, "%04d.jpg"),
+        "-vf", `tile=${COLUMNS}x${ROWS}`, "-q:v", "6", "-f", "image2", "-start_number", "0", tmpPattern,
+      ]);
+      if (encode.code !== 0) { cleanup(); return null; }
+    } finally {
+      rmSync(frames, { recursive: true, force: true });
+    }
 
     let sheets = 0;
     while (existsSync(tmpSheet(sheets))) sheets++;
@@ -117,7 +146,7 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
    * Generate sheets for a video unless they exist. Runs one ffmpeg at a time,
    * concurrent callers share the same run, and failures only log a warning.
    */
-  function ensure(videoPath: string): Promise<TrickplayIndex | null> {
+  function ensure(videoPath: string, baseInterval = TARGET_INTERVAL): Promise<TrickplayIndex | null> {
     const existing = readTrickplayIndex(videoPath);
     if (existing) return Promise.resolve(existing);
     const running = pending.get(videoPath);
@@ -129,7 +158,7 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
     const operation = tail.then(async () => {
       if (!existsSync(videoPath)) return null;
       try {
-        const index = await build(videoPath);
+        const index = await build(videoPath, baseInterval);
         if (!index) {
           failed.set(videoPath, mtimeMs);
           log.warn("trickplay.failed", { file: basename(dirname(videoPath)) + "/" + basename(videoPath) });

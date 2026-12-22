@@ -63,6 +63,9 @@ export const DL_DEFAULTS = {
   embed_metadata: 0,
   write_info_json: 0,
   write_nfo: 0,
+  // Seek-preview sprite sheets for downloaded videos (instance-wide).
+  trickplay_enabled: 1,
+  trickplay_interval: "10",
   write_subs: 0,
   write_auto_subs: 0,
   sub_langs: "en",
@@ -175,6 +178,34 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
     label: { en: "Save NFO file", pl: "Zapisuj plik NFO", de: "NFO-Datei speichern" },
     description: { en: "Kodi/Jellyfin-style metadata (title, plot, channel, date).", pl: "Metadane w stylu Kodi/Jellyfin (tytuł, opis, kanał, data).", de: "Metadaten im Kodi/Jellyfin-Stil (Titel, Handlung, Kanal, Datum)." },
     defaultValue: DL_DEFAULTS.write_nfo,
+  },
+  {
+    key: "trickplay_enabled",
+    type: "toggle",
+    label: { en: "Seek previews", pl: "Podglądy przy przewijaniu", de: "Vorschaubilder beim Spulen" },
+    description: {
+      en: "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.",
+      pl: "Przygotowuje małe obrazki widoczne nad paskiem przewijania pobranych filmów. Wyłącz na słabszych urządzeniach, żeby oszczędzać procesor.",
+      de: "Erstellt kleine Bilder über der Zeitleiste heruntergeladener Videos. Auf langsamen Geräten ausschalten, um Rechenzeit zu sparen.",
+    },
+    defaultValue: DL_DEFAULTS.trickplay_enabled,
+  },
+  {
+    key: "trickplay_interval",
+    type: "select",
+    label: { en: "Seek preview interval", pl: "Odstęp między podglądami", de: "Abstand der Vorschaubilder" },
+    description: {
+      en: "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.",
+      pl: "Czas między dwoma obrazkami podglądu. Dłuższy odstęp mniej obciąża procesor. Dotyczy podglądów przygotowanych od teraz.",
+      de: "Zeit zwischen zwei Vorschaubildern. Ein längerer Abstand braucht weniger Rechenzeit. Gilt für ab jetzt erstellte Vorschauen.",
+    },
+    options: [
+      { value: "10", label: { en: "10 seconds", pl: "10 sekund", de: "10 Sekunden" } },
+      { value: "15", label: { en: "15 seconds", pl: "15 sekund", de: "15 Sekunden" } },
+      { value: "30", label: { en: "30 seconds", pl: "30 sekund", de: "30 Sekunden" } },
+      { value: "60", label: { en: "60 seconds", pl: "60 sekund", de: "60 Sekunden" } },
+    ],
+    defaultValue: DL_DEFAULTS.trickplay_interval,
   },
   {
     key: "write_subs",
@@ -348,6 +379,8 @@ export const DOWNLOADS_ADMIN_SETTING_KEYS = new Set([
   "embed_metadata",
   "write_info_json",
   "write_nfo",
+  "trickplay_enabled",
+  "trickplay_interval",
   "write_subs",
   "max_storage_gb",
 ]);

@@ -46,5 +46,12 @@ assert.ok((await sheet.arrayBuffer()).byteLength > 500);
 for (const n of ["1", "abc", "0000", "-1", "..%2Fx"]) assert.ok([400, 404].includes((await request(`/videos/clipvideo01/trickplay/${n}`)).status), n);
 assert.equal((await request("/videos/not-a-video-id!/trickplay")).status, 404);
 assert.equal((await request("/videos/clipvideo02/trickplay")).status, 404);
+// The administrator can turn previews off: existing sheets are no longer offered.
+const { setDownloadSettings } = await import("../src/downloadConfig");
+await setDownloadSettings(1, { trickplay_enabled: 0 });
+assert.equal((await request("/videos/clipvideo01/trickplay")).status, 404);
+assert.equal((await request("/videos/clipvideo01/trickplay/0")).status, 404);
+await setDownloadSettings(1, { trickplay_enabled: 1 });
+assert.equal((await request("/videos/clipvideo01/trickplay")).status, 200);
 console.log("RESULT trickplay routes");
 process.exit(0);

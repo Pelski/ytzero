@@ -5,7 +5,7 @@ import { publishAppEvent } from "../appEvents";
 import { database } from "../database";
 import { getUserSetting } from "../db";
 import { childLocalOnly, childStatus, isChildUser } from "../childTime";
-import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
+import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, trickplaySettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
 import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, ensureTrickplay, fetchSubtitleSidecars, forgetRemovedDownloads, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listRemovedDownloads, listSubtitleFiles, liveStreamEnabled, previewDownloadRename, prioritizeDownload, removeDownload, renameDownloadsToTemplate, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
 import { createDownloadRule, deleteDownloadRule, DownloadRuleValidationError, listDownloadRules, previewDownloadRule, updateDownloadRule, type DownloadRuleInput } from "../downloadRules";
 import { availableSubtitlesForVideo, invalidateSubtitleAvailability, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
@@ -386,12 +386,15 @@ async function playableDownloadPath(c: ApiContext): Promise<string | Response> {
 // Seek-preview sprite-sheet index. Missing sheets are generated in the
 // background (first request after an upgrade); clients get 404 until ready.
 api.get("/videos/:id/trickplay", async (c) => {
+  const settings = trickplaySettings();
+  // Turned off by the administrator: no previews are shown or prepared.
+  if (!settings.enabled) return c.json({ error: "not available" }, 404);
   const path = await playableDownloadPath(c);
   if (typeof path !== "string") return path;
   const id = c.req.param("id");
   const index = readTrickplayIndex(path);
   if (!index) {
-    void ensureTrickplay(path);
+    void ensureTrickplay(path, settings.interval);
     return c.json({ error: "not available" }, 404);
   }
   return c.json(
@@ -404,6 +407,7 @@ api.get("/videos/:id/trickplay", async (c) => {
 api.get("/videos/:id/trickplay/:n", async (c) => {
   const n = c.req.param("n");
   if (!/^\d{1,3}$/.test(n)) return c.json({ error: "not found" }, 404);
+  if (!trickplaySettings().enabled) return c.json({ error: "not available" }, 404);
   const path = await playableDownloadPath(c);
   if (typeof path !== "string") return path;
   const index = readTrickplayIndex(path);

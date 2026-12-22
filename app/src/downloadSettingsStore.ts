@@ -32,6 +32,15 @@ function normalizeDownloadSetting(raw: unknown, definition: DownloadSettingSourc
   return Math.min(definition.max ?? value, Math.max(definition.min ?? value, value));
 }
 
+/** Instance-wide seek-preview settings: whether to prepare them and the base interval in seconds. */
+export function trickplaySettings(): { enabled: boolean; interval: number } {
+  const definition = (key: string) => DOWNLOADS_SETTINGS.find((candidate) => candidate.key === key)!;
+  return {
+    enabled: normalizeDownloadSetting(getSetting("downloads_trickplay_enabled"), definition("trickplay_enabled")) === 1,
+    interval: Number(normalizeDownloadSetting(getSetting("downloads_trickplay_interval"), definition("trickplay_interval"))),
+  };
+}
+
 export async function downloadSettings(userId: number, language?: string | null) {
   const values = new Map<string, string>();
   for (const row of await database.prepare("SELECT key,value FROM download_settings WHERE user_id=?").all(userId) as { key: string; value: string }[]) {
