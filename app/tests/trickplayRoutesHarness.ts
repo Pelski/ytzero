@@ -19,8 +19,10 @@ await database.prepare("INSERT INTO download_owners(user_id,video_id,source) VAL
 
 const request = (path: string, profile = 1) => api.request(`http://localhost${path}`, { headers: { Cookie: `ytzero_profile=${profile}` } });
 
-// First request starts generation and reports nothing yet.
-assert.equal((await request("/videos/clipvideo01/trickplay")).status, 404);
+// First request starts preparing the previews and tells the player to ask again.
+const first = await request("/videos/clipvideo01/trickplay");
+assert.equal(first.status, 202);
+assert.deepEqual(await first.json(), { preparing: true });
 const indexPath = join(folder, "Clip [clipvideo01].trickplay.json");
 for (let i = 0; i < 100 && !existsSync(indexPath); i++) await Bun.sleep(100);
 assert.ok(existsSync(indexPath), "index generated in the background");

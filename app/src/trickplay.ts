@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join } from "node:path";
 import { log } from "./logger";
@@ -63,20 +63,51 @@ export function trickplayInterval(durationSeconds: number, baseInterval = TARGET
 /** ffmpeg yields the CPU to everything else (`nice` is part of the container's base system). */
 const lowPriority = Bun.which("nice") ? ["nice", "-n", "19"] : [];
 
-async function run(cmd: string[]): Promise<{ code: number; out: string }> {
-  const child = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore" });
+/** A file whose single frame takes longer than this (no seek index, broken stream) is not worth a pinned core. */
+const FRAME_TIMEOUT_MS = 30_000;
+/** Previews prepared because someone opened a video stop once nobody has asked for them for this long. */
+export const VIEWER_GRACE_MS = 30_000;
+
+async function run(cmd: string[], timeout: number): Promise<{ code: number; out: string; timedOut: boolean }> {
+  const child = Bun.spawn(cmd, { stdout: "pipe", stderr: "ignore", timeout, killSignal: "SIGKILL" });
   const [out, code] = await Promise.all([new Response(child.stdout).text(), child.exited]);
-  return { code, out };
+  return { code, out, timedOut: child.signalCode === "SIGKILL" };
 }
 
-export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ffprobe = process.env.FFPROBE_PATH ?? "ffprobe") {
-  const pending = new Map<string, Promise<TrickplayIndex | null>>();
+/** What a viewer's request for previews starts. */
+export type TrickplayRequest = "preparing" | "unavailable";
+
+interface TrickplayJob {
+  promise: Promise<TrickplayIndex | null>;
+  /** Started after a download (runs to the end) rather than by someone opening the video. */
+  background: boolean;
+  /** Last time a viewer asked for this video's previews. */
+  seenAt: number;
+}
+
+export interface TrickplayOptions {
+  ffmpeg?: string;
+  ffprobe?: string;
+  now?: () => number;
+  frameTimeoutMs?: number;
+}
+
+export function createTrickplay({
+  ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg",
+  ffprobe = process.env.FFPROBE_PATH ?? "ffprobe",
+  now = Date.now,
+  frameTimeoutMs = FRAME_TIMEOUT_MS,
+}: TrickplayOptions = {}) {
+  const jobs = new Map<string, TrickplayJob>();
   /** videoPath -> mtime of the file we already failed on, so a request loop cannot respawn ffmpeg. */
   const failed = new Map<string, number>();
   let tail: Promise<unknown> = Promise.resolve();
 
-  async function build(videoPath: string, baseInterval: number): Promise<TrickplayIndex | null> {
-    const probe = await run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", videoPath]);
+  const viewerLeft = (job: TrickplayJob) => !job.background && now() - job.seenAt > VIEWER_GRACE_MS;
+
+  /** The sheets, null when the video can't have previews, or "paused" when the viewer left part-way. */
+  async function build(videoPath: string, mtimeMs: number, baseInterval: number, keepGoing: () => boolean): Promise<TrickplayIndex | null | "paused"> {
+    const probe = await run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json", videoPath], frameTimeoutMs);
     if (probe.code !== 0) return null;
     let info: { streams?: { width?: number; height?: number }[]; format?: { duration?: string } };
     try { info = JSON.parse(probe.out); } catch { return null; }
@@ -90,40 +121,43 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
     const base = trickplayBase(videoPath);
     const tmpPattern = `${base}.trickplay-tmp-%03d.jpg`;
     const tmpSheet = (n: number) => `${base}.trickplay-tmp-${String(n).padStart(3, "0")}.jpg`;
-    const frames = mkdtempSync(join(tmpdir(), "ytzero-trickplay-"));
+    // Frames survive a pause, so reopening the video continues where the last viewer left off.
+    const key = new Bun.CryptoHasher("sha256").update(`${videoPath}\0${mtimeMs}\0${interval}\0${height}`).digest("hex").slice(0, 24);
+    const frames = join(tmpdir(), `ytzero-trickplay-${key}`);
+    mkdirSync(frames, { recursive: true });
     const frame = (n: number) => join(frames, `${String(n).padStart(4, "0")}.jpg`);
-    const cleanup = () => {
+    const discard = () => {
       for (let n = 0; existsSync(tmpSheet(n)); n++) { try { unlinkSync(tmpSheet(n)); } catch {} }
       rmSync(frames, { recursive: true, force: true });
     };
 
-    try {
-      // One short ffmpeg per thumbnail: jump to the nearest keyframe before the
-      // moment and decode only that frame. Decoding the whole video instead keeps
-      // a small NAS busy for minutes; this costs the same few milliseconds per
-      // thumbnail whatever the video's length, codec or resolution.
-      for (let n = 0; n < expectedCount; n++) {
-        const at = Math.min(n * interval, Math.max(0, duration - 1));
-        const grab = await run([
-          ...lowPriority, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "1",
-          "-skip_frame", "nokey", "-ss", String(at), "-noaccurate_seek", "-i", videoPath,
-          "-an", "-sn", "-dn", "-frames:v", "1", "-vf", `scale=${THUMB_WIDTH}:${height}`, "-pix_fmt", "yuvj420p", "-q:v", "6", frame(n),
-        ]);
-        // Past the last keyframe (or a broken spot) repeat the previous picture so tiles stay in step with time.
-        if (grab.code !== 0 || !existsSync(frame(n))) {
-          if (n === 0) { cleanup(); return null; }
-          copyFileSync(frame(n - 1), frame(n));
-        }
-      }
-      const encode = await run([
+    // One short ffmpeg per thumbnail: jump to the nearest keyframe before the
+    // moment and decode only that frame. Decoding the whole video instead keeps
+    // a small server busy for minutes; this costs the same per thumbnail
+    // whatever the video's length.
+    for (let n = 0; n < expectedCount; n++) {
+      if (existsSync(frame(n))) continue;
+      if (!keepGoing()) return "paused";
+      const at = Math.min(n * interval, Math.max(0, duration - 1));
+      const partial = join(frames, `${String(n).padStart(4, "0")}.part.jpg`);
+      const grab = await run([
         ...lowPriority, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "1",
-        "-framerate", "1", "-i", join(frames, "%04d.jpg"),
-        "-vf", `tile=${COLUMNS}x${ROWS}`, "-q:v", "6", "-f", "image2", "-start_number", "0", tmpPattern,
-      ]);
-      if (encode.code !== 0) { cleanup(); return null; }
-    } finally {
-      rmSync(frames, { recursive: true, force: true });
+        "-skip_frame", "nokey", "-ss", String(at), "-noaccurate_seek", "-i", videoPath,
+        "-an", "-sn", "-dn", "-frames:v", "1", "-vf", `scale=${THUMB_WIDTH}:${height}`, "-pix_fmt", "yuvj420p", "-q:v", "6", "-f", "image2", partial,
+      ], frameTimeoutMs);
+      if (grab.timedOut) { discard(); return null; }
+      if (grab.code === 0 && existsSync(partial)) renameSync(partial, frame(n));
+      // Past the last keyframe (or a broken spot) repeat the previous picture so tiles stay in step with time.
+      else if (n === 0) { discard(); return null; }
+      else copyFileSync(frame(n - 1), frame(n));
     }
+    const encode = await run([
+      ...lowPriority, ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-threads", "1",
+      "-framerate", "1", "-i", join(frames, "%04d.jpg"),
+      "-vf", `tile=${COLUMNS}x${ROWS}`, "-q:v", "6", "-f", "image2", "-start_number", "0", tmpPattern,
+    ], frameTimeoutMs * 4);
+    rmSync(frames, { recursive: true, force: true });
+    if (encode.code !== 0) { discard(); return null; }
 
     let sheets = 0;
     while (existsSync(tmpSheet(sheets))) sheets++;
@@ -137,43 +171,67 @@ export function createTrickplay(ffmpeg = process.env.FFMPEG_PATH ?? "ffmpeg", ff
       failed.delete(videoPath);
       return index;
     } catch {
-      cleanup();
+      discard();
       return null;
     }
   }
 
   /**
-   * Generate sheets for a video unless they exist. Runs one ffmpeg at a time,
-   * concurrent callers share the same run, and failures only log a warning.
+   * Generate sheets for a video unless they exist. Runs one ffmpeg at a time and
+   * concurrent callers share the same run. A "background" run (after a download)
+   * goes to the end; a "viewer" run pauses once nobody has asked for the video's
+   * previews for VIEWER_GRACE_MS and resumes from the same frames next time.
+   * Failures only log a warning.
    */
-  function ensure(videoPath: string, baseInterval = TARGET_INTERVAL): Promise<TrickplayIndex | null> {
+  function ensure(videoPath: string, baseInterval = TARGET_INTERVAL, mode: "background" | "viewer" = "background"): Promise<TrickplayIndex | null> {
     const existing = readTrickplayIndex(videoPath);
     if (existing) return Promise.resolve(existing);
-    const running = pending.get(videoPath);
-    if (running) return running;
+    const running = jobs.get(videoPath);
+    if (running) {
+      running.seenAt = now();
+      if (mode === "background") running.background = true;
+      return running.promise;
+    }
     let mtimeMs: number;
     try { mtimeMs = statSync(videoPath).mtimeMs; } catch { return Promise.resolve(null); }
     if (failed.get(videoPath) === mtimeMs) return Promise.resolve(null);
 
-    const operation = tail.then(async () => {
-      if (!existsSync(videoPath)) return null;
+    const job: TrickplayJob = { background: mode === "background", seenAt: now(), promise: Promise.resolve(null) };
+    job.promise = tail.then(async () => {
+      if (!existsSync(videoPath) || viewerLeft(job)) return null;
       try {
-        const index = await build(videoPath, baseInterval);
-        if (!index) {
+        const result = await build(videoPath, mtimeMs, baseInterval, () => !viewerLeft(job));
+        if (result === "paused") {
+          log.info("trickplay.paused", { file: basename(videoPath), reason: "viewer_left" });
+          return null;
+        }
+        if (!result) {
           failed.set(videoPath, mtimeMs);
           log.warn("trickplay.failed", { file: basename(dirname(videoPath)) + "/" + basename(videoPath) });
         }
-        return index;
+        return result;
       } catch (e) {
         failed.set(videoPath, mtimeMs);
         log.warn("trickplay.failed", { error: e instanceof Error ? e.message : String(e) });
         return null;
       }
-    }).finally(() => pending.delete(videoPath));
-    tail = operation;
-    pending.set(videoPath, operation);
-    return operation;
+    }).finally(() => { if (jobs.get(videoPath) === job) jobs.delete(videoPath); });
+    tail = job.promise;
+    jobs.set(videoPath, job);
+    return job.promise;
   }
 
-  return { ensure, read: readTrickplayIndex };
+  /**
+   * A viewer asked for previews that aren't ready: start or keep alive a viewer
+   * run. "unavailable" when this file already failed (until it changes).
+   */
+  function request(videoPath: string, baseInterval = TARGET_INTERVAL): TrickplayRequest {
+    let mtimeMs: number;
+    try { mtimeMs = statSync(videoPath).mtimeMs; } catch { return "unavailable"; }
+    if (failed.get(videoPath) === mtimeMs) return "unavailable";
+    void ensure(videoPath, baseInterval, "viewer");
+    return "preparing";
+  }
+
+  return { ensure, request, read: readTrickplayIndex };
 }

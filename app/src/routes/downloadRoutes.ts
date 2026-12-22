@@ -6,7 +6,7 @@ import { database } from "../database";
 import { getUserSetting } from "../db";
 import { childLocalOnly, childStatus, isChildUser } from "../childTime";
 import { DOWNLOADS_ADMIN_SETTING_KEYS, dlSettings, trickplaySettings, downloadCookiesConfigured, downloadSettings, profileDownloadsEnabled, removeDownloadCookies, saveDownloadCookies, setDownloadSettings, setProfileDownloadsEnabled } from "../downloadConfig";
-import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, ensureTrickplay, fetchSubtitleSidecars, forgetRemovedDownloads, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listRemovedDownloads, listSubtitleFiles, liveStreamEnabled, previewDownloadRename, prioritizeDownload, removeDownload, renameDownloadsToTemplate, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
+import { activeDownloadProgress, cancelAllPendingDownloads, downloadStats, downloadStatusSummary, enqueueDownload, ensureMobilePlayback, fetchSubtitleSidecars, requestTrickplay, forgetRemovedDownloads, getDirectVideoResponse, getDownload, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, listDownloads, listRemovedDownloads, listSubtitleFiles, liveStreamEnabled, previewDownloadRename, prioritizeDownload, removeDownload, renameDownloadsToTemplate, setDownloadPinned, srtToVtt, ytdlpJavascriptRuntimeStatus, ytdlpStatus } from "../downloader";
 import { createDownloadRule, deleteDownloadRule, DownloadRuleValidationError, listDownloadRules, previewDownloadRule, updateDownloadRule, type DownloadRuleInput } from "../downloadRules";
 import { availableSubtitlesForVideo, invalidateSubtitleAvailability, normalizeSubtitleLanguage, subtitleStreamForVideo } from "../subtitleAvailability";
 import { subtitleLanguageLabel } from "../subtitleLanguages";
@@ -383,8 +383,9 @@ async function playableDownloadPath(c: ApiContext): Promise<string | Response> {
   return row.path;
 }
 
-// Seek-preview sprite-sheet index. Missing sheets are generated in the
-// background (first request after an upgrade); clients get 404 until ready.
+// Seek-preview sprite-sheet index. Missing sheets (downloads from before
+// previews existed) are prepared while the player keeps asking: 202 means
+// "preparing, ask again"; preparation pauses once the viewer has gone.
 api.get("/videos/:id/trickplay", async (c) => {
   const settings = trickplaySettings();
   // Turned off by the administrator: no previews are shown or prepared.
@@ -394,8 +395,9 @@ api.get("/videos/:id/trickplay", async (c) => {
   const id = c.req.param("id");
   const index = readTrickplayIndex(path);
   if (!index) {
-    void ensureTrickplay(path, settings.interval);
-    return c.json({ error: "not available" }, 404);
+    return requestTrickplay(path, settings.interval) === "preparing"
+      ? c.json({ preparing: true }, 202, { "Cache-Control": "no-store" })
+      : c.json({ error: "not available" }, 404);
   }
   return c.json(
     { ...index, urls: Array.from({ length: index.sheets }, (_, n) => `/api/videos/${id}/trickplay/${n}`) },

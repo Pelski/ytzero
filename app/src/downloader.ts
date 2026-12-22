@@ -1341,6 +1341,7 @@ function invalidateDirectVideoSources(userId: number): void {
 export { destroyHlsSession, getAudioHeadResponse, getAudioResponse, getAudioVodPlaylist, getDirectVideoResponse, getHlsPlaylist, getHlsResource, getHlsSegment, hasHlsSession, getLiveAudioPlaylist, getLiveAudioResource, invalidateAudioSources, invalidateDirectVideoSources, isSegmentName, liveStreamEnabled, retryAudioSource };
 export const ensureMobilePlayback = mobilePlayback.ensure;
 export const ensureTrickplay = trickplay.ensure;
+export const requestTrickplay = trickplay.request;
 // ---------- scheduler ----------
 
 let ticking = false;

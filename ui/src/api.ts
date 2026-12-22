@@ -290,7 +290,8 @@ export const api = {
   pinDownload: (id: string, pinned: boolean, profileId?: number) =>
     http<{ ok: true; download: VideoDownload | null }>(`/videos/${id}/download/pin${profileId ? `?profile_id=${profileId}` : ""}`, { method: "PUT", body: JSON.stringify({ pinned }) }),
   streamUrl: (id: string) => `/api/videos/${id}/stream`,
-  videoTrickplay: (id: string) => http<TrickplayInfo>(`/videos/${id}/trickplay`),
+  /** `{ preparing: true }` while the server is still making the previews: ask again later. */
+  videoTrickplay: (id: string) => http<TrickplayInfo | { preparing: true }>(`/videos/${id}/trickplay`),
   directStreamUrl: (id: string) => `/api/videos/${id}/direct-stream`,
   directHlsUrl: (id: string) => `/api/videos/${id}/direct-hls/index.m3u8`,
   hlsUrl: (id: string) => `/api/videos/${id}/hls/index.m3u8`,

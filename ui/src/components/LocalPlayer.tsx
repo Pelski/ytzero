@@ -32,6 +32,9 @@ import "./LocalPlayer.css";
 import "./PlayerVolume.css";
 import "./LocalPlayerTransportLock.css";
 
+/** How often a player asks again for seek previews the server is still preparing (keeps them going while open). */
+const TRICKPLAY_RETRY_MS = 10_000;
+
 // The gear's menu stays out of the player chunk (public share pages load it too); until it arrives an inert gear holds its place.
 const PlayerSettingsMenu = lazy(() => import("./PlayerSettingsMenu"));
 
@@ -248,16 +251,29 @@ const LocalPlayer = forwardRef<LocalPlayerHandle, {
   const [isFullscreen, setIsFullscreen] = useState(() => Boolean(fullscreenRef?.current && fullscreenRef.current.ownerDocument.fullscreenElement === fullscreenRef.current));
 
   // Seek-preview thumbnails exist only for downloaded files; the sheets are preloaded so hovering never waits.
+  // While the server is still preparing them the player asks again now and then: the previews appear without
+  // reopening the video, and the server stops preparing them soon after the player is gone.
   useEffect(() => {
     setTrickplay(null);
     if (!downloaded || !videoId) return;
     let cancelled = false;
-    api.videoTrickplay(videoId).then((info) => {
-      if (cancelled) return;
-      for (const url of info.urls) new Image().src = url;
-      setTrickplay(info);
-    }).catch(() => {});
-    return () => { cancelled = true; };
+    let retry: number | undefined;
+    const load = () => {
+      api.videoTrickplay(videoId).then((info) => {
+        if (cancelled) return;
+        if ("preparing" in info) {
+          retry = window.setTimeout(load, TRICKPLAY_RETRY_MS);
+          return;
+        }
+        for (const url of info.urls) new Image().src = url;
+        setTrickplay(info);
+      }).catch(() => {});
+    };
+    load();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(retry);
+    };
   }, [downloaded, videoId]);
 
   // ---------- subtitles ----------
