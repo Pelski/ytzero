@@ -1,3 +1,4 @@
+import { isLowPowerHost } from "./hostCapacity";
 import { SUBTITLE_LANGUAGES } from "./subtitleLanguages";
 import type { BaseLocalizedText } from "./serverMessages";
 import { localizeServerMessage } from "./serverMessages";
@@ -63,8 +64,9 @@ export const DL_DEFAULTS = {
   embed_metadata: 0,
   write_info_json: 0,
   write_nfo: 0,
-  // Seek-preview sprite sheets for downloaded videos (instance-wide).
-  trickplay_enabled: 1,
+  // Seek-preview sprite sheets for downloaded videos (instance-wide). Off by
+  // default on small servers, where preparing them is noticeable.
+  trickplay_enabled: isLowPowerHost() ? 0 : 1,
   trickplay_interval: "10",
   write_subs: 0,
   write_auto_subs: 0,
@@ -184,9 +186,9 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
     type: "toggle",
     label: { en: "Seek previews", pl: "Podglądy przy przewijaniu", de: "Vorschaubilder beim Spulen" },
     description: {
-      en: "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.",
-      pl: "Przygotowuje małe obrazki widoczne nad paskiem przewijania pobranych filmów. Wyłącz na słabszych urządzeniach, żeby oszczędzać procesor.",
-      de: "Erstellt kleine Bilder über der Zeitleiste heruntergeladener Videos. Auf langsamen Geräten ausschalten, um Rechenzeit zu sparen.",
+      en: "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.",
+      pl: "Przygotowuje małe obrazki widoczne nad paskiem przewijania pobranych filmów. Domyślnie wyłączone na serwerach z małą liczbą rdzeni procesora; na każdym słabszym urządzeniu wyłącz, żeby oszczędzać procesor.",
+      de: "Erstellt kleine Bilder über der Zeitleiste heruntergeladener Videos. Auf Servern mit wenigen Prozessorkernen standardmäßig aus; auf langsamen Geräten ausschalten, um Rechenzeit zu sparen.",
     },
     defaultValue: DL_DEFAULTS.trickplay_enabled,
   },

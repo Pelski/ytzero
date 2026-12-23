@@ -280,7 +280,9 @@ are excluded from portable backups together with the media and are generated
 again on demand when missing. Whether they are prepared (`downloads_trickplay_enabled`)
 and their base interval (`downloads_trickplay_interval`, 10/15/30/60 seconds)
 are administrator-owned portable configuration in `instance.downloads`; older
-archives without them restore the defaults (on, 10 seconds).
+archives without them restore the defaults (10 seconds; on, except on low-power
+hosts — two usable cores, or an ARM board with up to four — where previews
+start off).
 
 Public sharing is instance-local security state. `public_share_policy` contains
 the default-off installation-wide kill switch, while `public_shares` contains

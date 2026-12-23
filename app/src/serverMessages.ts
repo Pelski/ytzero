@@ -6,7 +6,7 @@ export type BaseLocalizedText = Record<"en" | "pl" | "de", string>;
 export const SERVER_MESSAGES = {
   "fr": {
     "Seek previews": "Aperçus de navigation",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "Prépare de petites images affichées au-dessus de la barre de lecture des vidéos téléchargées. Désactivez-les sur les appareils lents pour économiser le processeur.",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prépare de petites images affichées au-dessus de la barre de lecture des vidéos téléchargées. Désactivé par défaut sur les serveurs avec peu de cœurs ; désactivez-le sur tout appareil lent pour économiser le processeur.",
     "Seek preview interval": "Intervalle des aperçus",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "Temps entre deux images d’aperçu. Un intervalle plus long sollicite moins le processeur. S’applique aux aperçus préparés à partir de maintenant.",
     "10 seconds": "10 secondes",
@@ -261,7 +261,7 @@ export const SERVER_MESSAGES = {
   },
   "es": {
     "Seek previews": "Vistas previas al desplazarse",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "Prepara pequeñas imágenes que aparecen sobre la barra de reproducción de los vídeos descargados. Desactívalas en dispositivos lentos para ahorrar procesador.",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prepara pequeñas imágenes que aparecen sobre la barra de reproducción de los vídeos descargados. Desactivado de forma predeterminada en servidores con pocos núcleos; desactívalo en cualquier dispositivo lento para ahorrar procesador.",
     "Seek preview interval": "Intervalo de las vistas previas",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "Tiempo entre dos imágenes de vista previa. Un intervalo más largo consume menos procesador. Se aplica a las vistas previas preparadas a partir de ahora.",
     "10 seconds": "10 segundos",
@@ -516,7 +516,7 @@ export const SERVER_MESSAGES = {
   },
   "pt-BR": {
     "Seek previews": "Prévias ao avançar",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "Prepara pequenas imagens exibidas acima da barra de reprodução dos vídeos baixados. Desative em dispositivos lentos para economizar processador.",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Prepara pequenas imagens exibidas acima da barra de reprodução dos vídeos baixados. Desativado por padrão em servidores com poucos núcleos; desative em qualquer dispositivo lento para economizar processador.",
     "Seek preview interval": "Intervalo das prévias",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "Tempo entre duas imagens de prévia. Um intervalo maior usa menos processador. Vale para as prévias preparadas a partir de agora.",
     "10 seconds": "10 segundos",
@@ -771,7 +771,7 @@ export const SERVER_MESSAGES = {
   },
   "ru": {
     "Seek previews": "Превью при перемотке",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "Готовит маленькие картинки над полосой перемотки скачанных видео. Отключите на медленных устройствах, чтобы сэкономить процессор.",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Готовит маленькие картинки над полосой перемотки скачанных видео. По умолчанию выключено на серверах с небольшим числом ядер; отключите на любом медленном устройстве, чтобы сэкономить процессор.",
     "Seek preview interval": "Интервал превью",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "Время между двумя картинками превью. Чем больше интервал, тем меньше нагрузка на процессор. Действует для превью, подготовленных с этого момента.",
     "10 seconds": "10 секунд",
@@ -1026,7 +1026,7 @@ export const SERVER_MESSAGES = {
   },
   "ja": {
     "Seek previews": "シークプレビュー",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "ダウンロードした動画のシークバーの上に表示する小さな画像を用意します。処理の遅い機器ではオフにすると CPU を節約できます。",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "ダウンロードした動画のシークバーの上に表示する小さな画像を用意します。CPU コアの少ないサーバーでは既定でオフです。処理の遅い機器ではオフにすると CPU を節約できます。",
     "Seek preview interval": "プレビューの間隔",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "プレビュー画像どうしの間隔です。間隔を長くすると CPU の負荷が下がります。今後作成されるプレビューに適用されます。",
     "10 seconds": "10秒",
@@ -1281,7 +1281,7 @@ export const SERVER_MESSAGES = {
   },
   "hu": {
     "Seek previews": "Előnézetek tekeréskor",
-    "Prepares small pictures shown above the seek bar of downloaded videos. Turn it off on slow devices to save processor time.": "Kis képeket készít a letöltött videók idősávja fölé. Lassú eszközökön kapcsold ki, hogy kíméld a processzort.",
+    "Prepares small pictures shown above the seek bar of downloaded videos. Off by default on servers with few processor cores; turn it off on any slow device to save processor time.": "Kis képeket készít a letöltött videók idősávja fölé. Kevés processzormagos szervereken alapból ki van kapcsolva; bármely lassú eszközön kapcsold ki, hogy kíméld a processzort.",
     "Seek preview interval": "Előnézetek gyakorisága",
     "Time between two preview pictures. A longer interval needs less processor time. Applies to previews prepared from now on.": "Két előnézeti kép közötti idő. Hosszabb időköz kevésbé terheli a processzort. Az ezután készülő előnézetekre vonatkozik.",
     "10 seconds": "10 másodperc",
