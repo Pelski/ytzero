@@ -1,8 +1,10 @@
-import type { Channel } from "../api";
+import type { Channel, Tag } from "../api";
 
-/** Match the feed's ANY-tag semantics for the channel row. */
+/** The feed's ANY-tag rule; an empty selection matches everything. */
+export function matchesAnyTag(tags: Pick<Tag, "id">[], selectedTags: number[]): boolean {
+  return selectedTags.length === 0 || tags.some((tag) => selectedTags.includes(tag.id));
+}
+
 export function filterChannelsByTags(channels: Channel[], selectedTags: number[]): Channel[] {
-  if (selectedTags.length === 0) return channels;
-  const selected = new Set(selectedTags);
-  return channels.filter((channel) => channel.tags.some((tag) => selected.has(tag.id)));
+  return selectedTags.length === 0 ? channels : channels.filter((channel) => matchesAnyTag(channel.tags, selectedTags));
 }

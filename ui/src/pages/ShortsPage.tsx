@@ -6,6 +6,7 @@ import { emitToast, subscribe } from "../events";
 import { api, type Tag, type Video } from "../api";
 import { useI18n } from "../i18n";
 import { useDocumentTitle } from "../useDocumentTitle";
+import { useLoadMoreOnScroll, usePagedList } from "../usePagedList";
 import TagFilterBar from "../components/TagFilterBar";
 import ShortCard from "../components/ShortCard";
 import { Button, Chip, EmptyState } from "../components/ui";
@@ -27,43 +28,26 @@ export default function ShortsPage() {
   const [likedOnly, setLikedOnly] = useState(() =>
     sessionStorage.getItem("shortsLikedOnly") === "1"
   );
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [playerIdx, setPlayerIdx] = useState<number | null>(null);
   const [watchedIds, setWatchedIds] = useState<Set<string>>(new Set());
   const [likedIds, setLikedIds] = useState<Map<string, boolean>>(new Map());
   const [socialEnabled, setSocialEnabled] = useState(false);
   const [socialShareVideo, setSocialShareVideo] = useState<Video | null>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
-  const hasMoreRef = useRef(true);
-  const loadingMoreRef = useRef(false);
   const deepLinkRequestRef = useRef<string | null>(null);
 
-  const load = useCallback(async (requestedPage: number) => {
-    if (requestedPage === 0) setLoading(true);
-    else { setLoadingMore(true); loadingMoreRef.current = true; }
-    try {
-      const feed = await api.feed({
-        shorts: true,
-        only_shorts: true,
-        tags: selectedTags,
-        liked: likedOnly || undefined,
-        page: requestedPage,
-      });
-      setVideos((prev) => (requestedPage === 0 ? feed.videos : [...prev, ...feed.videos]));
-      const more = feed.videos.length === 40;
-      setHasMore(more);
-      hasMoreRef.current = more;
-      setLoading(false);
-    } finally {
-      setLoadingMore(false);
-      loadingMoreRef.current = false;
-    }
+  // Tags and "liked only" form one query; changing either starts a new list.
+  const fetchPage = useCallback(async (page: number) => {
+    const feed = await api.feed({ shorts: true, only_shorts: true, tags: selectedTags, liked: likedOnly || undefined, page });
+    return { items: feed.videos, hasMore: feed.videos.length === 40 };
   }, [selectedTags, likedOnly]);
-
-  useEffect(() => { load(0).catch(console.error); }, [load]);
+  const shortsList = usePagedList(fetchPage, (rows: Video[], first) => setVideos((prev) => {
+    if (first) return rows;
+    const shown = new Set(prev.map((video) => video.video_id));
+    return [...prev, ...rows.filter((video) => !shown.has(video.video_id))];
+  }));
+  const { loading, loadingMore, hasMore, loadMore } = shortsList;
+  useLoadMoreOnScroll(loadMoreRef, shortsList, "300px");
 
   const loadTags = useCallback(() => {
     api.tags().then((r) => setTags(r.tags)).catch(console.error);
@@ -77,27 +61,10 @@ export default function ShortsPage() {
     return subscribe("plugins-changed", () => { void loadSocial(true); });
   }, []);
 
-  useEffect(() => {
-    const el = loadMoreRef.current;
-    if (!el || !hasMore) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !loadingMoreRef.current) setPage((p) => p + 1);
-      },
-      { rootMargin: "300px" }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [hasMore, videos]);
-
-  useEffect(() => {
-    if (page === 0) return;
-    load(page).catch(console.error);
-  }, [page, load]);
-
+  // Each handler empties the list first: the cards of the previous selection
+  // must not stay on screen while the filtered list is still loading.
   const toggleTag = (id: number) => {
-    setLoading(true);
-    setPage(0);
+    setVideos([]);
     setSelectedTags((s) => {
       const next = s.includes(id) ? s.filter((t) => t !== id) : [...s, id];
       sessionStorage.setItem("shortsTags", JSON.stringify(next));
@@ -106,26 +73,19 @@ export default function ShortsPage() {
   };
 
   const clearTags = () => {
-    setLoading(true);
-    setPage(0);
+    setVideos([]);
     setSelectedTags([]);
     sessionStorage.removeItem("shortsTags");
   };
 
   const toggleLikedOnly = () => {
+    setVideos([]);
     setLikedOnly((prev) => {
       const next = !prev;
       sessionStorage.setItem("shortsLikedOnly", next ? "1" : "0");
       return next;
     });
-    setPage(0);
   };
-
-  const loadMore = useCallback(() => {
-    if (!hasMoreRef.current || loadingMoreRef.current) return;
-    loadingMoreRef.current = true;
-    setPage((p) => p + 1);
-  }, []);
 
   const playerPath = useCallback((id: string) => `/shorts/${encodeURIComponent(id)}`, []);
 
@@ -300,7 +260,7 @@ export default function ShortsPage() {
           {loadingMore && <ShortsGridSkeleton count={6} />}
           {hasMore && !loadingMore && (
             <div className="load-more" ref={loadMoreRef}>
-              <Button onClick={() => setPage((p) => p + 1)}>{t("loadMore")}</Button>
+              <Button onClick={loadMore}>{t("loadMore")}</Button>
             </div>
           )}
         </>

@@ -18,8 +18,9 @@ import { GRID_SIZES, persistGridSize, readGridSize, type GridSize } from "../gri
 import { Button, ButtonLink, Divider, EmptyState, IconButton, RevealRegion } from "../components/ui";
 import { parseAppTimestamp } from "../dateTime";
 import type { PlaybackQueueContext, PlayVideo } from "../playbackQueue";
-import { filterChannelsByTags } from "./feedChannelFilter";
+import { filterChannelsByTags, matchesAnyTag } from "./feedChannelFilter";
 import { feedVideosAfterFeedback, shelfVideosAfterFeedback } from "./feedCardFeedback";
+import { useLoadMoreOnScroll, usePagedList } from "../usePagedList";
 import { groupFeedByDay } from "./feedDayGroups";
 import type { ScheduledProgressPlacement } from "../../../shared/scheduledProgressPlacement";
 
@@ -171,10 +172,6 @@ export default function FeedPage({
     try { return JSON.parse(sessionStorage.getItem("feedTags") ?? "[]"); } catch { return []; }
   });
   const [showAll, setShowAll] = useState(() => sessionStorage.getItem("feedShowAll") === "1");
-  const [page, setPage] = useState(0);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const refreshingRef = useRef(false);
   const [gridSize, setGridSize] = useState<GridSize>(readGridSize);
@@ -241,34 +238,22 @@ export default function FeedPage({
 
   const cardFeedbackRef = useRef(new Map<string, CardFeedback>());
 
-  // A slow answer for an earlier tag selection, sort or "show all" must never
-  // replace or extend the list for the current one.
-  const feedQueryRef = useRef("");
-  const load = useCallback(async (requestedPage = page) => {
-    const query = JSON.stringify([selectedTags, showAll, feedSort]);
-    feedQueryRef.current = query;
-    if (requestedPage === 0) setLoading(true);
-    else setLoadingMore(true);
-    try {
-      const feed = await api.feed({ tags: selectedTags, page: requestedPage, show_all: showAll, sort: feedSort });
-      if (feedQueryRef.current !== query) return;
-      const rows = feedVideosAfterFeedback(feed.videos, cardFeedbackRef.current, keepWatchedInFeed);
-      setVideos((prev) => (requestedPage === 0 ? rows : [...prev, ...rows]));
-      setAppearingOrder(requestedPage === 0 ? new Map() : new Map(rows.map((video, index) => [video.video_id, index])));
-      setHasMore(feed.videos.length === 40);
-      setLoading(false);
-    } catch (error) {
-      // A failed request must not leave the cleared list loading forever.
-      if (feedQueryRef.current === query) setLoading(false);
-      throw error;
-    } finally {
-      if (feedQueryRef.current === query) setLoadingMore(false);
-    }
-  }, [selectedTags, page, showAll, feedSort, keepWatchedInFeed]);
-
-  useEffect(() => {
-    load().catch(console.error);
-  }, [load]);
+  // Tags, sort and "show all" form one query; changing any of them starts a new list.
+  const fetchPage = useCallback(async (page: number) => {
+    const feed = await api.feed({ tags: selectedTags, page, show_all: showAll, sort: feedSort });
+    return { items: feedVideosAfterFeedback(feed.videos, cardFeedbackRef.current, keepWatchedInFeed), hasMore: feed.videos.length === 40 };
+  }, [selectedTags, showAll, feedSort, keepWatchedInFeed]);
+  const feedList = usePagedList(fetchPage, (rows: Video[], first) => {
+    setVideos((prev) => {
+      if (first) return rows;
+      // New uploads shift later pages, so a page can repeat the end of the previous one.
+      const shown = new Set(prev.map((video) => video.video_id));
+      return [...prev, ...rows.filter((video) => !shown.has(video.video_id))];
+    });
+    setAppearingOrder(first ? new Map() : new Map(rows.map((video, index) => [video.video_id, index])));
+  });
+  const { loading, loadingMore, hasMore, loadMore, reload } = feedList;
+  useLoadMoreOnScroll(loadMoreRef, feedList, "200px");
 
   const loadTags = useCallback(() =>
     api.tags().then((r) => setTags(r.tags)).catch(console.error), []);
@@ -302,35 +287,15 @@ export default function FeedPage({
   useEffect(() => subscribe("tags-changed", loadTags), [loadTags]);
   useEffect(() => subscribe("queue-changed", loadQueued), [loadQueued]);
 
-  // Infinite scroll
-  useEffect(() => {
-    const el = loadMoreRef.current;
-    // Wait for the first page of a new selection before asking for the next one.
-    if (!el || !hasMore || loading) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => { if (entry.isIntersecting) setPage((p) => p + 1); },
-      { rootMargin: "200px" }
-    );
-    obs.observe(el);
-    return () => obs.disconnect();
-  }, [hasMore, videos, loading]);
-
   const changeGridSize = (size: GridSize) => {
     setGridSize(size);
     persistGridSize(size);
   };
 
-  // A new selection starts from an empty list: the cards of the previous one
+  // Each handler empties the list first: the cards of the previous selection
   // must not stay on screen while the filtered feed is still loading.
-  const startNewSelection = () => {
-    setLoading(true);
-    setPage(0);
-    setVideos([]);
-    setHasMore(false);
-  };
-
   const toggleTag = (id: number) => {
-    startNewSelection();
+    setVideos([]);
     setSelectedTags((s) => {
       const next = s.includes(id) ? s.filter((t) => t !== id) : [...s, id];
       sessionStorage.setItem("feedTags", JSON.stringify(next));
@@ -339,7 +304,7 @@ export default function FeedPage({
   };
 
   const toggleShowAll = () => {
-    startNewSelection();
+    setVideos([]);
     const next = !showAll;
     setShowAll(next);
     if (next) sessionStorage.setItem("feedShowAll", "1");
@@ -356,7 +321,7 @@ export default function FeedPage({
   };
 
   const clearTags = () => {
-    startNewSelection();
+    setVideos([]);
     setSelectedTags([]);
     sessionStorage.removeItem("feedTags");
   };
@@ -369,9 +334,7 @@ export default function FeedPage({
     try {
       const r = await api.refresh();
       showToast(t("refreshed", { channels: r.channels, added: r.added }));
-      setLoading(true);
-      setPage(0);
-      await load(0);
+      await reload();
     } catch (e) {
       showToast(`${t("refreshError")} ${e instanceof Error ? e.message : e}`);
     } finally {
@@ -379,17 +342,15 @@ export default function FeedPage({
       emit("feed-refresh-finished");
       setRefreshing(false);
     }
-  }, [load, showToast, t]);
+  }, [reload, showToast, t]);
 
   const reloadView = useCallback(async () => {
     if (refreshingRef.current) return;
     refreshingRef.current = true;
     emit("feed-refresh-started");
-    setLoading(true);
-    setPage(0);
     try {
       await Promise.all([
-        load(0),
+        reload(),
         loadTags(),
         loadQueued(),
         loadInProgress(),
@@ -401,7 +362,7 @@ export default function FeedPage({
       refreshingRef.current = false;
       emit("feed-refresh-finished");
     }
-  }, [load, loadTags, loadQueued, loadInProgress, loadSubscriptionState]);
+  }, [reload, loadTags, loadQueued, loadInProgress, loadSubscriptionState]);
 
   useEffect(() => subscribe("feed-view-reload-requested", () => { void reloadView(); }), [reloadView]);
 
@@ -467,9 +428,9 @@ export default function FeedPage({
   // in their original position too. The Continue shelf still shows anything
   // outside the loaded feed (for example an external video or a later page).
   const feedIds = new Set(videos.map((video) => video.video_id));
-  const continueVideos = keepWatchedInFeed
-    ? inProgress.filter((video) => !feedIds.has(video.video_id))
-    : inProgress;
+  // Selected tags narrow the shelf the same way they narrow the feed.
+  const continueVideos = inProgress.filter((video) =>
+    matchesAnyTag(video.tags, selectedTags) && !(keepWatchedInFeed && feedIds.has(video.video_id)));
   const inProgressIds = new Set(continueVideos.map((video) => video.video_id));
   const feedVideos = videos.filter((video) => !inProgressIds.has(video.video_id));
   const showQueuedSection = dueQueuedVideos.length > 0 && selectedTags.length === 0;
@@ -639,7 +600,7 @@ export default function FeedPage({
           {loadingMore && <VideoGridSkeleton count={4} gridSize={gridSize} />}
           {hasMore && !loadingMore && (
             <div className="load-more">
-              <Button ref={loadMoreRef} onClick={() => setPage((p) => p + 1)}>{t("loadMore")}</Button>
+              <Button ref={loadMoreRef} onClick={loadMore}>{t("loadMore")}</Button>
             </div>
           )}
         </>
