@@ -262,7 +262,7 @@ export default function WatchPage() {
   // player. Watch together already holds those spots, so with a room the chat stays aside.
   const liveChatPlacement: WatchLiveChatPlacement = watchTogether.room ? "aside" : singleColumn ? "below" : cinemaMode ? "side" : "aside";
   return (
-    <div className={`watch-layout${cinemaMode ? " theater" : ""}${watchTogether.room ? " together" : ""}`}>
+    <div className={`watch-layout${cinemaMode ? " theater" : ""}${watchTogether.room ? " together" : ""}${settings && !showRelated ? " watch-layout--no-related" : ""}`}>
       <div>
         <div className={`watch-player-stage${watchTogether.room ? " watch-player-stage--together" : ""}`}>
           <div className="cinema-player-wrap">

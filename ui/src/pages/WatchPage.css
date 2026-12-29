@@ -7,6 +7,16 @@
   margin-inline: auto;
 }
 .watch-player-stage { min-width: 0; }
+/* Outside theater, everything under the player keeps the player's width, centered in its column. */
+.watch-layout:not(.theater, .together) > div:first-child {
+  width: 100%;
+  min-width: 0;
+  max-width: max(80vh * 16 / 9, 720px);
+  margin-inline: auto;
+}
+.watch-layout:not(.theater, .together) .watch-player-shell { margin-inline: auto; }
+/* Suggestions are off and nothing else (chat, playlist) needs the side column. */
+.watch-layout--no-related:not(.theater, .together):has(> aside:empty) { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 1280px) {
   .watch-layout { grid-template-columns: 1fr; }
 }
