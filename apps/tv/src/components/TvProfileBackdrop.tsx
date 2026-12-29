@@ -1,26 +1,15 @@
 import { memo } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useIncreasedContrast } from "../motion";
 import { colors } from "../theme";
 
 /** Quiet full-screen artwork keeps profile selection separate from the feed. */
 export const TvProfileBackdrop = memo(function TvProfileBackdrop({ accent = colors.accentStrong }: { accent?: string }) {
   const contrast = useIncreasedContrast();
-  return <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }]}>
-    {!contrast ? <Svg width="100%" height="100%">
-      <Defs>
-        <RadialGradient id="profile-glow" cx="50%" cy="48%" rx="65%" ry="80%">
-          <Stop offset="0" stopColor={accent} stopOpacity="0.24" />
-          <Stop offset="1" stopColor={colors.background} stopOpacity="0" />
-        </RadialGradient>
-        <RadialGradient id="profile-corner" cx="85%" cy="100%" rx="70%" ry="80%">
-          <Stop offset="0" stopColor="#46346b" stopOpacity="0.35" />
-          <Stop offset="1" stopColor={colors.background} stopOpacity="0" />
-        </RadialGradient>
-      </Defs>
-      <Rect width="100%" height="100%" fill="url(#profile-glow)" />
-      <Rect width="100%" height="100%" fill="url(#profile-corner)" />
-    </Svg> : null}
-  </View>;
+  // An avatar color is free text on the server; the gradient needs a hex color.
+  const glow = /^#[0-9a-f]{6}$/i.test(accent) ? accent : colors.accentStrong;
+  return <View accessible={false} pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.background }, !contrast && {
+    experimental_backgroundImage: "radial-gradient(ellipse 70% 80% at 85% 100%, rgba(70,52,107,0.35) 0%, rgba(70,52,107,0) 100%), "
+      + `radial-gradient(ellipse 65% 80% at 50% 48%, ${glow}3d 0%, ${glow}00 100%)`,
+  }]} />;
 });

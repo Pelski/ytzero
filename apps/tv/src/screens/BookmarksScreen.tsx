@@ -40,7 +40,7 @@ export function BookmarksScreen({ api, videoUpdate, focusRequest, language, prof
   const [error, setError] = useState(false);
   const [firstBookmarkTarget, setFirstBookmarkTarget] = useState<TvView | null>(null);
   const bookmarksRef = useRef(bookmarks);
-  bookmarksRef.current = bookmarks;
+  useEffect(() => { bookmarksRef.current = bookmarks; }, [bookmarks]);
   const handledFocusRequest = useRef<number | null>(null);
   const retryRef = useRef<TvView>(null);
   const emptyRef = useRef<TvView>(null);
@@ -57,13 +57,8 @@ export function BookmarksScreen({ api, videoUpdate, focusRequest, language, prof
     setLoading(true);
     setError(false);
     setFirstBookmarkTarget(null);
-    try {
-      setBookmarks((await api.bookmarks()).bookmarks);
-    } catch {
-      setError(true);
-    } finally {
-      setLoading(false);
-    }
+    await api.bookmarks().then((result) => setBookmarks(result.bookmarks)).catch(() => setError(true));
+    setLoading(false);
   }, [api]);
 
   useEffect(() => { void load(); }, [load]);

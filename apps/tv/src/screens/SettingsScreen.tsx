@@ -14,12 +14,13 @@ type SystemProfilesSettings = {
   linkedName: string | null; isCurrentLinked: boolean;
   onEnabledChange: (enabled: boolean) => Promise<void>; onLinkCurrent: () => Promise<void>;
 };
-type Props = { systemProfiles: SystemProfilesSettings; openDetails: boolean; onOpenDetailsChange: (value: boolean) => Promise<void>; focusRequest: number; instanceUrl: string; profileFocusTarget: FocusDestination; onPrimaryFocusTarget: (target: TvView | null) => void; onChangeInstance: () => Promise<void>; onSignOut: () => Promise<void>; t: Translate };
-export function SettingsScreen({ systemProfiles, openDetails, onOpenDetailsChange, focusRequest, instanceUrl, profileFocusTarget, onPrimaryFocusTarget, onChangeInstance, onSignOut, t }: Props) {
+type Props = { feedDayDividers: { enabled: boolean; onChange: (enabled: boolean) => Promise<void> } | null; systemProfiles: SystemProfilesSettings; openDetails: boolean; onOpenDetailsChange: (value: boolean) => Promise<void>; focusRequest: number; instanceUrl: string; profileFocusTarget: FocusDestination; onPrimaryFocusTarget: (target: TvView | null) => void; onChangeInstance: () => Promise<void>; onSignOut: () => Promise<void>; t: Translate };
+export function SettingsScreen({ feedDayDividers, systemProfiles, openDetails, onOpenDetailsChange, focusRequest, instanceUrl, profileFocusTarget, onPrimaryFocusTarget, onChangeInstance, onSignOut, t }: Props) {
   const contentFocusAllowed = useContentFocusAllowed();
   const handledFocusRequest = useRef<number | null>(null);
   const [connection, setConnection] = useState<TvView | null>(null);
   const [session, setSession] = useState<TvView | null>(null);
+  const [dayDividers, setDayDividers] = useState<TvView | null>(null);
   const [preference, setPreference] = useState<TvView | null>(null);
   const [systemToggle, setSystemToggle] = useState<TvView | null>(null);
   const [systemLink, setSystemLink] = useState<TvView | null>(null);
@@ -45,9 +46,12 @@ export function SettingsScreen({ systemProfiles, openDetails, onOpenDetailsChang
         <TvButton ref={setConnection} deferPress label={t("changeInstance")} accessibilityState={{ busy }} nextFocusUp={focusTag(profileFocusTarget)} nextFocusDown={focusTag(session ?? undefined)} onPress={() => void run(onChangeInstance)} />
       </TvSettingRow></TvSettingsSection>
       <TvSettingsSection title={t("session")}><TvSettingRow title={t("signOut")} detail={t("signOutHint")}>
-        <TvButton ref={setSession} label={t("signOut")} variant="danger" accessibilityState={{ busy }} nextFocusUp={focusTag(connection ?? undefined)} nextFocusDown={focusTag(preference ?? undefined)} onPress={() => void run(onSignOut)} />
+        <TvButton ref={setSession} label={t("signOut")} variant="danger" accessibilityState={{ busy }} nextFocusUp={focusTag(connection ?? undefined)} nextFocusDown={focusTag(dayDividers ?? preference ?? undefined)} onPress={() => void run(onSignOut)} />
       </TvSettingRow></TvSettingsSection>
-      <TvSettingsSection title={t("devicePlayback")}><TvSwitch ref={setPreference} label={t("openDetailsFirst")} description={t("openDetailsFirstHint")} value={openDetails} busy={busy} nextFocusUp={session ?? undefined} nextFocusDown={systemToggle ?? undefined} onValueChange={(value) => void run(() => onOpenDetailsChange(value))} /></TvSettingsSection>
+      {feedDayDividers ? <TvSettingsSection title={t("navToday")}><TvSwitch ref={setDayDividers} label={t("feedDayDividers")} description={t("feedDayDividersHint")}
+        value={feedDayDividers.enabled} busy={busy} nextFocusUp={session ?? undefined} nextFocusDown={preference ?? undefined}
+        onValueChange={(value) => void run(() => feedDayDividers.onChange(value))} /></TvSettingsSection> : null}
+      <TvSettingsSection title={t("devicePlayback")}><TvSwitch ref={setPreference} label={t("openDetailsFirst")} description={t("openDetailsFirstHint")} value={openDetails} busy={busy} nextFocusUp={dayDividers ?? session ?? undefined} nextFocusDown={systemToggle ?? undefined} onValueChange={(value) => void run(() => onOpenDetailsChange(value))} /></TvSettingsSection>
       {systemProfiles.available ? <TvSettingsSection title={t("appleProfilesTitle")}>
         <TvSwitch ref={setSystemToggle} label={t("appleProfilesAutomatic")} value={systemProfiles.enabled}
           description={!systemProfiles.canLink ? t("appleProfilesUpdateServer") : !systemProfiles.canRemember ? t("appleProfilesAddUsers") : t("appleProfilesAutomaticHint")}

@@ -1,20 +1,16 @@
+import { FocusTargets } from "./focusTargets";
+
 /** Keep pagination anchored to an existing item before its footer moves. */
-export class PaginationFocus<T> {
-  private targets = new Map<string, T>();
+export class PaginationFocus<T> extends FocusTargets<T> {
   private lastId: string | null = null;
   private pending = false;
   private generation = 0;
-
-  register(id: string, target: T | null) {
-    if (target === null) this.targets.delete(id);
-    else this.targets.set(id, target);
-  }
 
   remember(id: string) { this.lastId = id; }
 
   target(ids: readonly string[]) {
     const id = this.lastId && ids.includes(this.lastId) ? this.lastId : ids.at(-1);
-    return id ? this.targets.get(id) ?? null : null;
+    return id ? this.get(id) : null;
   }
 
   cancel() { this.generation++; this.pending = false; }
@@ -33,9 +29,4 @@ export class PaginationFocus<T> {
       if (generation === this.generation) this.pending = false;
     }
   }
-}
-
-/** Includes the bottom item of every column when the final row is incomplete. */
-export function isPaginationEdge(index: number, count: number, columns: number) {
-  return index >= 0 && index < count && index + Math.max(1, columns) >= count;
 }

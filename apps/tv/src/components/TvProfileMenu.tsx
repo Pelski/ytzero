@@ -116,12 +116,7 @@ const ProfilePickerCard = memo(function ProfilePickerCard({ api, busy, nextFocus
       onBlur={() => onLeaveAccent(profile.avatar_color)}
       onFocus={() => onPreviewAccent(profile.avatar_color)}
       onPress={() => onChoose(profile)}
-      style={({ focused, pressed }) => [
-        styles.profileCard,
-        focused && styles.profileCardFocused,
-        profile.pin_locked && styles.profileCardDisabled,
-        pressed && styles.pressed,
-      ]}
+      style={[styles.profileCard, profile.pin_locked && styles.profileCardDisabled]}
     >
       {({ focused }) => <>
         <View style={[styles.profilePortrait, focused && styles.profilePortraitFocused]}>
@@ -309,7 +304,7 @@ export function TvProfileMenu({
           accessibilityLabel={`${t("currentProfile")}: ${active.name}. ${t("profiles")}`}
           nextFocusDown={focusTag(contentFocusTarget)}
           onPress={openMenu}
-          style={({ focused }) => [styles.trigger, focused && styles.triggerFocused]}
+          style={styles.trigger}
         >
           {({ focused }) => <>
             <TvControlSurface focused={focused} floating filled={false} radius={33} />
@@ -482,10 +477,8 @@ const styles = StyleSheet.create({
   selectionDescription: { color: colors.textMuted, fontSize: typography.caption.fontSize, lineHeight: 32, maxWidth: 1000, marginBottom: 24 },
   triggerWrap: { overflow: "visible" },
   trigger: { minWidth: 150, maxWidth: 330, minHeight: 66, paddingHorizontal: 9, paddingRight: 18, borderRadius: 33, flexDirection: "row", alignItems: "center", gap: 12 },
-  triggerFocused: { shadowColor: colors.black, shadowOpacity: 0.5, shadowRadius: 22, shadowOffset: { width: 0, height: 11 } },
   triggerName: { flexShrink: 1, color: colors.text, fontSize: typography.caption.fontSize, fontWeight: "700" },
   triggerNameFocused: { color: colors.text },
-  pressed: {},
   avatar: { alignItems: "center", justifyContent: "center", overflow: "hidden" },
   avatarInitial: { color: colors.white, fontWeight: "800" },
   incognitoDot: { position: "absolute", right: -1, bottom: -1, width: 15, height: 15, borderRadius: 8, backgroundColor: colors.success },
@@ -506,7 +499,6 @@ const styles = StyleSheet.create({
   profileList: { width: "100%", flexGrow: 0, overflow: "visible" },
   profileListContent: { minWidth: "100%", flexGrow: 1, justifyContent: "center", alignItems: "center", paddingHorizontal: 100, paddingVertical: 30 },
   profileCard: { width: 284, minHeight: 334, marginHorizontal: 14, borderRadius: 30, paddingHorizontal: 22, paddingVertical: 24, alignItems: "center", justifyContent: "flex-start", backgroundColor: "transparent" },
-  profileCardFocused: { shadowColor: colors.black, shadowOpacity: 0.5, shadowRadius: 26, shadowOffset: { width: 0, height: 14 } },
   profilePortrait: { padding: 9, borderRadius: 99, borderWidth: 3, borderColor: "transparent" },
   profilePortraitFocused: { borderColor: colors.text, shadowColor: colors.accentStrong, shadowOpacity: 0.55, shadowRadius: 30, shadowOffset: { width: 0, height: 0 } },
   currentBadge: { position: "absolute", right: 5, bottom: 5, width: 44, height: 44, borderRadius: 22, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center", borderWidth: 3, borderColor: colors.background },

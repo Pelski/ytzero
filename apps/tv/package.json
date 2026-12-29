@@ -9,6 +9,7 @@
     "prebuild": "expo prebuild --clean",
     "android": "expo run:android",
     "tvos": "expo run:ios",
+    "tvos:release": "expo run:ios --configuration Release",
     "test": "bun test src",
     "typecheck": "tsc --noEmit"
   },

@@ -1,18 +1,14 @@
 import { TvPageBackButton } from "./TvPageBackButton";
 import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 import { TVFocusGuideView } from "../tvTypes";
 import type { Translate } from "../i18n";
 import { colors, screenPadding } from "../theme";
 import { Logo } from "./Logo";
 import { TvSurface } from "./TvSurface";
-import { useViewport } from "../viewport";
 
 export function TvSetupLayout({ title, description, t, onBack, children, copyFooter, copyHeader }: { title: string; description: string; t: Translate; onBack?: () => void; children: ReactNode; copyFooter?: ReactNode; copyHeader?: ReactNode }) {
-  const { width, height } = useViewport();
   return <TVFocusGuideView autoFocus style={styles.screen}>
-    <Svg pointerEvents="none" width={width} height={height} style={StyleSheet.absoluteFill}><Defs><LinearGradient id="setup-background" x1="1" y1="0" x2="0" y2="1"><Stop offset="0" stopColor="#172134" /><Stop offset="0.5" stopColor="#0b101a" /><Stop offset="1" stopColor={colors.background} /></LinearGradient></Defs><Rect width="100%" height="100%" fill="url(#setup-background)" /></Svg>
     {onBack ? <TvPageBackButton t={t} onPress={onBack} /> : null}
     <View style={[styles.header, onBack && styles.headerWithBack]}><Logo compact /></View>
     <View style={styles.body}>
@@ -22,7 +18,7 @@ export function TvSetupLayout({ title, description, t, onBack, children, copyFoo
   </TVFocusGuideView>;
 }
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background, paddingHorizontal: screenPadding + 20, paddingVertical: 48 },
+  screen: { flex: 1, backgroundColor: colors.background, experimental_backgroundImage: `linear-gradient(to bottom left, #172134 0%, #0b101a 50%, ${colors.background} 100%)`, paddingHorizontal: screenPadding + 20, paddingVertical: 48 },
   header: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: 28 },
   headerWithBack: { paddingLeft: 96 },
   body: { flex: 1, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 100, paddingBottom: 35 },

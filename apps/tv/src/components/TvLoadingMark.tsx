@@ -1,5 +1,5 @@
-import { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View } from "react-native";
+import { useEffect } from "react";
+import { Animated, Easing, StyleSheet, useAnimatedValue, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "../theme";
 import { useReducedMotion } from "../motion";
@@ -24,7 +24,7 @@ const lightLevels = [
 ];
 
 export function TvLoadingMark({ accessibilityLabel, size = 44 }: Props) {
-  const phase = useRef(new Animated.Value(0)).current;
+  const phase = useAnimatedValue(0);
   const reduced = useReducedMotion();
 
   useEffect(() => {

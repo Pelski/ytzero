@@ -77,3 +77,20 @@ describe("return focus after playback", () => {
     expect(clock.size).toBe(0);
   });
 });
+
+test("reports the end of a restoration exactly once, and never after a cancel", async () => {
+  for (const [succeedsAt, cancels, expected] of [[1, false, 1], [Infinity, false, 1], [3, true, 0]] as const) {
+    let queued: (() => void) | undefined;
+    let attempts = 0;
+    let settled = 0;
+    const cancel = restoreFocus(() => "card", async () => ++attempts >= succeedsAt, undefined, (run) => { queued = run; return () => { queued = undefined; }; }, () => { settled++; });
+    for (let turn = 0; turn < 30 && queued; turn++) {
+      const run = queued;
+      queued = undefined;
+      run();
+      if (cancels) cancel();
+      await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
+    }
+    expect(settled).toBe(expected);
+  }
+});

@@ -10,7 +10,8 @@ nie certyfikat Apple ani deklaracja zgodności ze wszystkimi dokumentami HIG.
 - Materiały: `TvSurface` rozróżnia panel nawigacyjny od powierzchni treści.
   Kontekst panelu uniemożliwia tworzenie szkła pod jego przyciskami. `TvControlSurface`
   stosuje tam cienkie wypełnienia. Samodzielne przyciski nawigacji mają natywne
-  szkło również w spoczynku; wiersze treści korzystają z niego przy focusie. Ustawienia, formularz połączenia i długi opis mają
+  szkło również w spoczynku; wiersze treści dostają przy focusie zwykłe wypełnienie,
+  bo tworzenie szkła przy każdym ruchu pilota migało. Ustawienia, formularz połączenia i długi opis mają
   zwykłe powierzchnie treści. Miniatury pozostają obrazami.
 - Focus: jeden mechanizm powiększania, spokojne rozjaśnienie, bez obrysu opcji listy
   i bez dużych białych prostokątów. Ramka pozostaje dla pól tekstowych, obszaru
@@ -40,9 +41,9 @@ ustawieniami YT Zero. Most UIKit nie zapisuje ani nie eksportuje tych danych.
 - Po teście `Increase Contrast` został włączony tryb nieprzezroczysty. Przywrócono
   wcześniejsze ustawienie systemowe: zwiększony kontrast wyłączony, ograniczenie
   przezroczystości wyłączone. Obsługa tych preferencji pozostaje w aplikacji.
-- `opacity: 0` na zachowanej liście unieważniało natywny efekt szkła. Granica
-  `TvGlassVisibility` usuwa wyłącznie ukryty materiał, a odtwarza go przy powrocie.
-  Listy, offset i przyciski pozostają zamontowane. Zamiana załadowanych wyników
+- `opacity: 0` na zachowanej liście unieważniało natywny efekt szkła. Lista zostaje
+  teraz widoczna pod nieprzezroczystymi szczegółami, a z focusu wyłącza ją
+  `TVFocusGuideView`. Listy, offset, przyciski i ich szkło pozostają nietknięte. Zamiana załadowanych wyników
   filtrów używa przesunięcia, bez animacji przezroczystości nad szkłem.
 - Licznik kolejki powodował błąd renderowania na Hermes bez `Intl.PluralRules`.
   Polyfill FormatJS z zależnościami oraz danymi dziewięciu języków ładuje się przed
@@ -150,10 +151,9 @@ się na przyciskach i miniaturkach, po przewinięciu hero poza widok, w sidebarz
 modalach i po opuszczeniu strony lub aplikacji. Licznik ma własne ciemne tło.
 Komentarze korzystają z tego samego czytnika pełnego tekstu co opis filmu.
 
-Dolne rozmycie nakłada drugą kopię tej samej grafiki przez `CAGradientLayer`.
-Maska jest na własnym widoku UIKit wewnątrz `TvGradientMask`, ponieważ Fabric
-nadpisuje maskę głównego widoku przy aktualizacji obramowań. Efekt nie rozmywa
-kontrolek ani górnej części zdjęcia; ograniczenie przezroczystości go wyłącza.
+Dolne rozmycie, zdjęcie i przyciemnienie spłaszcza poza głównym wątkiem natywny
+widok `TvBackdrop` do jednej bitmapy. Efekt nie rozmywa kontrolek ani górnej
+części zdjęcia; ograniczenie przezroczystości go wyłącza.
 
 Na tvOS z Fabric zarówno feed, jak i Watch Page wymagają jawnego rozmiaru
 `FlatList`: samo `flex: 1` potrafiło zwinąć listę po załadowaniu danych. To

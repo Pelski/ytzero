@@ -41,8 +41,8 @@ export function PlaylistScreen({ api, language, t, playlistId, onBack, onOpen, v
   const [continueTarget, setContinueTarget] = useState<TvView | null>(null);
   const [retryTarget, setRetryTarget] = useState<TvView | null>(null);
   const [firstVideoTarget, setFirstVideoTarget] = useState<TvView | null>(null);
-  const playFocus = useVideoFocusMemory(setPlayTarget);
-  const continueFocus = useVideoFocusMemory(setContinueTarget);
+  const [playButton, rememberPlay] = useVideoFocusMemory(setPlayTarget);
+  const [continueButton, rememberContinue] = useVideoFocusMemory(setContinueTarget);
   const [sortOpen, setSortOpen] = useState(false);
   const [sortSaving, setSortSaving] = useState(false);
   const [sortError, setSortError] = useState(false);
@@ -57,11 +57,11 @@ export function PlaylistScreen({ api, language, t, playlistId, onBack, onOpen, v
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true); setError(false);
-    try {
-      const [details, contents] = await Promise.all([api.channelPlaylist(playlistId), api.channelPlaylistVideos(playlistId)]);
+    // Promise handlers: React Compiler skips components that contain try/finally.
+    await Promise.all([api.channelPlaylist(playlistId), api.channelPlaylistVideos(playlistId)]).then(([details, contents]) => {
       if (generation.current === request) setPage({ playlist: details.playlist, videos: playlistVideos(contents), sort: normalizePlaylistSort(contents.sort) });
-    } catch { if (generation.current === request) setError(true); }
-    finally { if (generation.current === request) setLoading(false); }
+    }).catch(() => { if (generation.current === request) setError(true); });
+    if (generation.current === request) setLoading(false);
   }, [api, playlistId]);
   useEffect(() => { void load(); return () => { generation.current++; }; }, [load]);
   useEffect(() => () => restoreSortFocus.current?.(), []);
@@ -96,24 +96,25 @@ export function PlaylistScreen({ api, language, t, playlistId, onBack, onOpen, v
     if (sortLock.current) return;
     sortLock.current = true; setSortSaving(true); setSortError(false);
     const request = ++generation.current;
-    try {
-      await api.updatePlaylistSort(playlistId, sort);
-      const contents = await api.channelPlaylistVideos(playlistId);
+    await api.updatePlaylistSort(playlistId, sort).then(() => api.channelPlaylistVideos(playlistId)).then((contents) => {
       if (request !== generation.current) return;
       setPage((current) => current ? { ...current, videos: playlistVideos(contents), sort: normalizePlaylistSort(contents.sort) } : null);
       closeSort();
-    } catch { if (request === generation.current) setSortError(true); }
-    finally { sortLock.current = false; if (request === generation.current) setSortSaving(false); }
+    }).catch(() => { if (request === generation.current) setSortError(true); });
+    sortLock.current = false;
+    if (request === generation.current) setSortSaving(false);
   };
   const continuation = page ? playlistContinueTarget(page.videos) : null;
   const first = page?.videos[0];
   const videos = page?.videos ?? emptyVideos;
+  const openVideo = useCallback((video: Video) => onOpen(video, context), [context, onOpen]);
+  const openActions = useCallback((video: Video) => onVideoLongPress(video, updateVideo), [onVideoLongPress, updateVideo]);
   const renderVideo = useCallback(({ item, index }: ListRenderItemInfo<Video>) => (
     <VideoCard ref={index === 0 ? setFirstVideoTarget : undefined} video={item} width={cardWidth} language={language}
       thumbnailSource={api.thumbnailSource(item.thumbnail)} channelSource={api.thumbnailSource(item.channel_thumbnail ?? page?.playlist.channel_thumbnail ?? "")}
       viewsLabel={t("views")} nextFocusUp={index < columns ? continueTarget ?? playTarget ?? backTarget ?? undefined : undefined}
-      onPress={() => onOpen(item, context)} onLongPress={() => onVideoLongPress(item, updateVideo)} />
-  ), [api, backTarget, cardWidth, columns, context, continueTarget, language, onOpen, onVideoLongPress, page?.playlist.channel_thumbnail, playTarget, t, updateVideo]);
+      onPress={openVideo} onLongPress={openActions} />
+  ), [api, backTarget, cardWidth, columns, continueTarget, language, openActions, openVideo, page?.playlist.channel_thumbnail, playTarget, t]);
   return <View style={[styles.screen, { width, height }]}>
     <TvPageBackButton ref={setBackTarget} t={t} onPress={onBack} nextFocusRight={focusTag(profileFocusTarget)} nextFocusDown={focusTag(continueTarget ?? playTarget ?? retryTarget ?? undefined)} />
     {loading && !page ? <View style={styles.loading}><TvLoadingMark accessibilityLabel={t("loadingPlaylists")} /></View> : <TvGridList
@@ -126,8 +127,8 @@ export function PlaylistScreen({ api, language, t, playlistId, onBack, onOpen, v
             <Text accessibilityRole="header" style={styles.title}>{page.playlist.title}</Text>
             <Text style={styles.meta}>{page.playlist.channel_title} · {t("videos")}: {count.format(page.videos.length)}</Text>
             <View style={styles.actions}>
-              {continuation ? <TvButton ref={continueFocus.ref} deferPress label={t("continueWatching")} icon="play" onPress={() => { continueFocus.remember(); onOpen(continuation, context, true); }} nextFocusUp={focusTag(backTarget ?? undefined)} nextFocusDown={focusTag(firstVideoTarget ?? undefined)} /> : null}
-              {first ? <TvButton ref={playFocus.ref} deferPress label={t("playlistPlayAll")} icon="play" onPress={() => { playFocus.remember(); onOpen(first, context, true); }} nextFocusUp={focusTag(backTarget ?? undefined)} nextFocusDown={focusTag(firstVideoTarget ?? undefined)} /> : null}
+              {continuation ? <TvButton ref={continueButton} deferPress label={t("continueWatching")} icon="play" onPress={() => { rememberContinue(); onOpen(continuation, context, true); }} nextFocusUp={focusTag(backTarget ?? undefined)} nextFocusDown={focusTag(firstVideoTarget ?? undefined)} /> : null}
+              {first ? <TvButton ref={playButton} deferPress label={t("playlistPlayAll")} icon="play" onPress={() => { rememberPlay(); onOpen(first, context, true); }} nextFocusUp={focusTag(backTarget ?? undefined)} nextFocusDown={focusTag(firstVideoTarget ?? undefined)} /> : null}
               <TvButton ref={sortTarget} deferPress label={`${t("playlistSort")}: ${sortOptions.find((option) => option.value === page.sort)?.label}`}
                 onPress={() => { restoreSortFocus.current?.(); sortVisible.current = true; setSortError(false); setSortOpen(true); }} nextFocusUp={focusTag(backTarget ?? undefined)} nextFocusDown={focusTag(firstVideoTarget ?? undefined)} />
             </View>

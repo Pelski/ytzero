@@ -130,6 +130,10 @@ export class YtZeroApi {
     return this.request("/settings");
   }
 
+  updateSettings(patch: Partial<TvProfileSettings>): Promise<unknown> {
+    return this.timedRequest("/settings", { method: "PUT", body: JSON.stringify(patch) });
+  }
+
   profiles(): Promise<{ profiles: Profile[]; active_id: number; hide_other_profiles: boolean }> {
     return this.timedRequest("/profiles");
   }

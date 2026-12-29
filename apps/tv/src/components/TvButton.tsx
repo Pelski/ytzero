@@ -35,20 +35,12 @@ export const TvButton = forwardRef<TvView, Props>(function TvButton(
       hasTVPreferredFocus={preferredFocus}
       onFocus={onFocus}
       onBlur={onBlur}
-      style={({ focused, pressed }) => [
-        styles.base,
-        !label && styles.iconOnly,
-        styles[variant],
-        focused && styles.focused,
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-        style,
-      ]}
+      style={[styles.base, !label && styles.iconOnly, style]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={typeof radius === "number" ? radius : 33} focused={focused} filled={variant !== "ghost"} floating={variant !== "ghost"} emphasized={variant === "primary"} />
-        {icon ? <Svg accessible={false} width={26} height={26} viewBox="0 0 24 24"><Path fill={variant === "danger" && !focused ? colors.danger : colors.text} d={icons[icon]} /></Svg> : null}
-        {label ? <Text style={[styles.label, labelStyles[variant], focused && styles.focusedLabel, disabled && styles.disabledLabel]}>{label}</Text> : null}
+        {icon ? <Svg accessible={false} style={disabled && styles.disabled} width={26} height={26} viewBox="0 0 24 24"><Path fill={variant === "danger" && !focused ? colors.danger : colors.text} d={icons[icon]} /></Svg> : null}
+        {label ? <Text style={[styles.label, labelStyles[variant], focused && styles.focusedLabel, disabled && styles.disabledLabel, disabled && styles.disabled]}>{label}</Text> : null}
       </>}
     </TvPressable>
   );
@@ -56,13 +48,8 @@ export const TvButton = forwardRef<TvView, Props>(function TvButton(
 
 const styles = StyleSheet.create({
   base: { minHeight: 66, minWidth: 66, paddingHorizontal: 28, borderRadius: 33, borderWidth: 0, flexDirection: "row", gap: 12, alignItems: "center", justifyContent: "center" },
-  default: {},
   iconOnly: { width: 66, paddingHorizontal: 0 },
-  primary: {},
-  danger: {},
-  ghost: { backgroundColor: "transparent" },
-  focused: { shadowColor: colors.black, shadowOpacity: 0.5, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
-  pressed: {},
+  // On the content only: opacity on the control would dissolve its glass.
   disabled: { opacity: 0.45 },
   label: { color: colors.text, fontSize: 23, fontWeight: "600", flexShrink: 1, textAlign: "center" },
   defaultLabel: { color: colors.text },

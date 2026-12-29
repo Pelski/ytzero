@@ -8,6 +8,7 @@ export const colors = {
   textMuted: "#b5b5bd",
   controlFill: "rgba(255,255,255,0.08)",
   focusFill: "rgba(255,255,255,0.18)",
+  focusPlate: "rgba(96,96,100,0.78)",
   focusStrong: "#58677e",
   modalScrim: "rgba(0,0,0,0.4)",
   accent: "#0a5fff",

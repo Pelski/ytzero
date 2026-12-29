@@ -48,8 +48,11 @@ exclude media URLs, tickets, headers, titles and raw error messages. Framework
 console warnings alone do not establish a playback failure; compare them with
 these snapshots and visible/audio symptoms. TextKit compatibility and MediaRemote
 registration warnings are not suppressed or treated as fatal player errors.
-`TvGradientMask` blends a blurred artwork copy into the lower background using
-a UIKit-owned gradient mask, leaving the upper artwork sharp.
+`TvBackdrop` hands artwork to a native view that flattens the picture, the blur of
+its lower part and the shading into one opaque bitmap, then cross-fades slides.
+Cards use `TvFocusLift`: UIKit scales the artwork and shows its ring from the
+focus update itself, without a React render. Rebuild the development client for
+both native views.
 
 Followed playlists open as a catalogue first, then a video grid with Play All and
 Continue Watching. Both clients read and save each followed playlist's sort on
@@ -164,10 +167,31 @@ bun install
 bun test src
 bun run typecheck
 bunx expo prebuild --clean --no-install
-bun run tvos
+bun run tvos          # development build; slow by design
+bun run tvos:release  # what a television should run and be judged by
 # or
 bun run android
 ```
+
+### Keeping the interface smooth
+
+- Judge speed in a Release build. Development React is several times slower.
+- Never change `zIndex` when focus moves. Fabric flattens list rows, so a new
+  stacking order detaches and re-attaches every later card and its glass.
+- Create glass once and keep it. Content rows get a plain focus plate; only
+  floating controls own a glass effect. No shadow or opacity on a view that
+  contains glass, and no shadow on a transparent view: both force an offscreen pass.
+- Large gradients use `experimental_backgroundImage`. A full-screen `Svg` is
+  drawn by the CPU into a 33 MB bitmap at 4K.
+- Never remove the focused card directly. UIKit remembers its native view, which
+  Fabric reuses for another video, so focus and scroll jump there. Move focus to
+  `focusAfterRemoval` first (`closeVideoActions` in `App.tsx`).
+- `nextFocusUp`/`nextFocusDown` on a control that grows with focus rarely fire:
+  the lifted control covers the one-pixel native guide. When the destination is
+  not straight above or below, wrap it in a full-width `TVFocusGuideView`.
+- React Compiler silently skips a component that reads or writes a ref while
+  rendering, or contains `try`/`finally`. Keep `TvApp`, the browse screens and the
+  cards compilable, and pass cards stable handlers.
 
 Expo Go does not support this TV fork, so use a generated development build.
 See [`../../docs/tv-app-research.md`](../../docs/tv-app-research.md) for the

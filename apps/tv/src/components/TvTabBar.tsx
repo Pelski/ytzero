@@ -65,7 +65,7 @@ const TabButton = forwardRef<TvView, {
       nextFocusUp={focusTag(nextFocusUp)}
       nextFocusDown={focusTag(nextFocusDown)}
       onPress={onPress}
-      style={({ focused, pressed }) => [styles.tab, focused && styles.tabFocused, pressed && styles.tabPressed]}
+      style={({ pressed }) => [styles.tab, pressed && styles.tabPressed]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={33} focused={focused} emphasized={active} />
@@ -85,8 +85,7 @@ const styles = StyleSheet.create({
   scrollerWrap: { width: "100%", overflow: "hidden", marginTop: 14, marginBottom: 28 },
   row: { gap: 12, paddingHorizontal: 20, paddingVertical: 10 },
   tab: { minHeight: 66, paddingLeft: 22, paddingRight: 22, borderRadius: 33, flexDirection: "row", alignItems: "center", gap: 11 },
-  tabFocused: { shadowColor: colors.black, shadowOpacity: 0.6, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
-  tabPressed: { opacity: 0.74,  },
+  tabPressed: { opacity: 0.74 },
   label: { color: colors.text, fontSize: 23, lineHeight: 29, fontWeight: "700" },
   labelFocused: { color: colors.text },
   count: { minWidth: 30, height: 30, borderRadius: 15, paddingHorizontal: 8, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.1)" },

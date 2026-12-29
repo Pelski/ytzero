@@ -1,5 +1,6 @@
 import AVFoundation
 import AVKit
+import React
 import UIKit
 import ExpoModulesCore
 
@@ -18,6 +19,7 @@ public final class YtZeroPlayerControlModule: Module {
     Name("YtZeroPlayerControl")
     Events("queueSelection", "contrastChanged")
     OnCreate {
+      Self.configureArtworkCaches()
       self.contrastObserver = NotificationCenter.default.addObserver(
         forName: UIAccessibility.darkerSystemColorsStatusDidChangeNotification, object: nil, queue: .main
       ) { [weak self] _ in
@@ -30,7 +32,20 @@ public final class YtZeroPlayerControlModule: Module {
     }
     AsyncFunction("getIncreasedContrast") { UIAccessibility.isDarkerSystemColorsEnabled }.runOnQueue(.main)
     View(YtZeroFocusScopeView.self) {}
-    View(YtZeroGradientMaskView.self) {}
+    View(YtZeroFocusMemoryView.self) {}
+    View(YtZeroFocusLiftView.self) {
+      Prop("radius") { (view: YtZeroFocusLiftView, radius: Double) in view.radius = radius }
+      Prop("focusedScale") { (view: YtZeroFocusLiftView, scale: Double) in view.focusedScale = scale }
+      Prop("pressed") { (view: YtZeroFocusLiftView, pressed: Bool) in view.pressed = pressed }
+    }
+    View(YtZeroBackdropView.self) {
+      Prop("source") { (view: YtZeroBackdropView, source: BackdropSource?) in view.source = source }
+      Prop("fallback") { (view: YtZeroBackdropView, source: BackdropSource?) in view.fallback = source }
+      Prop("shade") { (view: YtZeroBackdropView, shade: UIColor) in view.shade = shade }
+      Prop("softened") { (view: YtZeroBackdropView, softened: Bool) in view.softened = softened }
+      Prop("contrast") { (view: YtZeroBackdropView, contrast: Bool) in view.contrast = contrast }
+      OnViewDidUpdateProps { (view: YtZeroBackdropView) in view.update() }
+    }
     View(YtZeroScrollEdgesView.self) {
       Prop("enabled") { (view: YtZeroScrollEdgesView, enabled: Bool) in view.effectsEnabled = enabled }
     }
@@ -60,7 +75,8 @@ public final class YtZeroPlayerControlModule: Module {
         promise.resolve(false)
         return
       }
-      controller.dismiss(animated: !UIAccessibility.isReduceMotionEnabled) {
+      // From the presenter: AVKit itself would only dismiss an open details panel.
+      controller.presentingViewController?.dismiss(animated: !UIAccessibility.isReduceMotionEnabled) {
         promise.resolve(true)
       }
       #else
@@ -91,6 +107,21 @@ public final class YtZeroPlayerControlModule: Module {
         controls.append(UIMenu(title: labels["queue"] ?? "", image: UIImage(systemName: "list.bullet"), children: entries))
       }
       controller.transportBarCustomMenuItems = controls
+      if let panel = controller.presentedViewController as? YtZeroDetailsPanel, panel.videoId != currentId {
+        panel.dismiss(animated: true)
+      }
+      return true
+      #else
+      return false
+      #endif
+    }.runOnQueue(.main)
+    AsyncFunction("showDetails") { (player: SharedRef<AVPlayer>, details: PlayerDetails) -> Bool in
+      #if os(tvOS)
+      guard let controller = self.controller(for: player.ref), controller.presentedViewController == nil else { return false }
+      let panel = YtZeroDetailsPanel(details: details, player: player.ref) { [weak self] in
+        self?.sendEvent("queueSelection", ["videoId": "", "currentId": details.id, "action": "page"])
+      }
+      controller.present(panel, animated: true)
       return true
       #else
       return false
@@ -172,6 +203,18 @@ public final class YtZeroPlayerControlModule: Module {
       player.ref.seek(to: CMTime(seconds: seconds, preferredTimescale: 600))
     }.runOnQueue(.main)
   }
+
+  /// React Native keeps 20 MB of decoded images and drops anything above 2 MB.
+  /// One page of television thumbnails already exceeds that, so scrolling back
+  /// decoded the same pictures again and showed empty cards meanwhile. The
+  /// system's default HTTP cache is equally small.
+  private static func configureArtworkCaches() {
+    let megabyte: UInt64 = 1024 * 1024
+    let decoded = min(256 * megabyte, ProcessInfo.processInfo.physicalMemory / 16)
+    RCTSetImageCacheLimits(UInt(12 * megabyte), UInt(decoded))
+    URLCache.shared = URLCache(memoryCapacity: Int(16 * megabyte), diskCapacity: Int(256 * megabyte))
+  }
+
   #if os(tvOS)
   private func controller(for player: AVPlayer?) -> AVPlayerViewController? {
     func find(_ root: UIViewController) -> AVPlayerViewController? {
@@ -313,49 +356,37 @@ public final class YtZeroFocusScopeView: ExpoView {
 
   func focus(_ view: UIView) -> Bool {
     requestedView = view
+    // After a modal closes, UIKit pins focus to the view that had it before and
+    // overrides every other request. This request is newer than that memory.
+    let restoring = sequence(first: self as UIResponder, next: \.next)
+      .compactMap { $0 as? UIViewController }.filter(\.restoresFocusAfterTransition)
+    restoring.forEach { $0.restoresFocusAfterTransition = false }
+    defer {
+      restoring.forEach { $0.restoresFocusAfterTransition = true }
+      requestedView = nil
+    }
     setNeedsFocusUpdate()
     updateFocusIfNeeded()
-    requestedView = nil
+    if !view.isFocused {
+      // UIKit refuses to focus an item that is scrolled out of view.
+      reveal(view)
+      setNeedsFocusUpdate()
+      updateFocusIfNeeded()
+    }
     return view.isFocused
+  }
+
+  private func reveal(_ view: UIView) {
+    var ancestor = view.superview
+    while let current = ancestor {
+      if let scroll = current as? UIScrollView {
+        scroll.scrollRectToVisible(view.convert(view.bounds, to: scroll).insetBy(dx: -20, dy: -60), animated: false)
+      }
+      ancestor = current.superview
+    }
   }
   #endif
 }
-
-/// Fade a blurred copy of the artwork into its lower half. This masks ordinary
-/// image content, never a UIVisualEffectView or the foreground controls.
-public final class YtZeroGradientMaskView: ExpoView {
-  private let maskedContent = UIView()
-  private let gradient = CAGradientLayer()
-
-  public required init(appContext: AppContext? = nil) {
-    super.init(appContext: appContext)
-    gradient.colors = [UIColor.clear.cgColor, UIColor.clear.cgColor, UIColor.black.cgColor, UIColor.black.cgColor]
-    gradient.locations = [0, 0.42, 0.76, 1]
-    // Fabric clears the Expo view's layer.mask while updating borders. Keep
-    // the mask on a UIKit-owned content view so React layouts cannot erase it.
-    maskedContent.layer.mask = gradient
-    addSubview(maskedContent)
-    isUserInteractionEnabled = false
-  }
-
-  public override func mountChildComponentView(_ childComponentView: UIView, index: Int) {
-    maskedContent.insertSubview(childComponentView, at: index)
-  }
-
-  public override func unmountChildComponentView(_ childComponentView: UIView, index: Int) {
-    childComponentView.removeFromSuperview()
-  }
-
-  public override func layoutSubviews() {
-    super.layoutSubviews()
-    CATransaction.begin()
-    CATransaction.setDisableActions(true)
-    maskedContent.frame = bounds
-    gradient.frame = bounds
-    CATransaction.commit()
-  }
-}
-
 
 /// Deliberately excludes URLs, headers, userInfo, titles and server messages.
 /// AVPlayerItemErrorLog contains playback tickets in its URI fields.

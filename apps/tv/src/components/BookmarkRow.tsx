@@ -28,13 +28,13 @@ export const BookmarkRow = forwardRef<TvView, Props>(function BookmarkRow(
   { bookmark, dateLabel, emptyDescriptionLabel, actionsLabel, thumbnailSource, nextFocusUp, onFocusChange, onLongPress, onPress },
   ref,
 ) {
-  const memory = useVideoFocusMemory(ref);
+  const [target, remember] = useVideoFocusMemory(ref);
   const [focused, setFocused] = useState(false);
   const scale = useTvScale(focused, false, 1.018);
   const reduced = useReducedMotion();
   const press = useVideoPress(
-    () => { memory.remember(); onPress(); },
-    onLongPress ? () => { memory.remember(); onLongPress(); } : undefined,
+    () => { remember(); onPress(); },
+    onLongPress ? () => { remember(); onLongPress(); } : undefined,
   );
   const time = formatBookmarkTime(bookmark.position_seconds);
   const duration = formatVideoDuration(bookmark.duration);
@@ -46,13 +46,13 @@ export const BookmarkRow = forwardRef<TvView, Props>(function BookmarkRow(
   };
 
   return (
-    <Animated.View style={[styles.lift, { transform: [{ scale }] }, focused && styles.liftFocused]}>
+    <Animated.View style={[styles.lift, { transform: [{ scale }] }]}>
       <Pressable
-        ref={memory.ref}
+        ref={target}
         accessibilityLabel={`${time}. ${description}. ${bookmark.title}. ${bookmark.channel_title}`}
         accessibilityRole="button"
         accessibilityActions={onLongPress ? [{ name: "showMenu", label: actionsLabel }] : undefined}
-        onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "showMenu") { memory.remember(); onLongPress?.(); } }}
+        onAccessibilityAction={(event) => { if (event.nativeEvent.actionName === "showMenu") { remember(); onLongPress?.(); } }}
         nextFocusUp={focusTag(nextFocusUp)}
         delayLongPress={520}
         onFocus={() => changeFocus(true)}
@@ -98,7 +98,6 @@ export const BookmarkRow = forwardRef<TvView, Props>(function BookmarkRow(
 
 const styles = StyleSheet.create({
   lift: { borderRadius: 28 },
-  liftFocused: { zIndex: 10, shadowColor: colors.black, shadowOpacity: 0.7, shadowRadius: 26, shadowOffset: { width: 0, height: 15 } },
   row: { minHeight: 166, padding: 14, borderRadius: 28, backgroundColor: colors.surface, flexDirection: "row", alignItems: "center", gap: 24 },
   rowPressed: { opacity: 0.8 },
   moment: { width: 142, alignSelf: "stretch", borderRadius: 20, backgroundColor: colors.surfaceRaised, alignItems: "center", justifyContent: "center", gap: 9 },

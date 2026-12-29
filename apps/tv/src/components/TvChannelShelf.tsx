@@ -1,8 +1,8 @@
-import { forwardRef, useCallback, type Ref } from "react";
+import { forwardRef, memo, useCallback, type Ref } from "react";
 import { Image, StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import type { Channel } from "../types";
 import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
-import { colors, typography } from "../theme";
+import { colors, screenPadding, typography } from "../theme";
 import { TvHorizontalList } from "./TvHorizontalList";
 import { TvControlSurface } from "./TvSurface";
 import { TvPressable } from "./TvPressable";
@@ -21,7 +21,7 @@ type Props = {
 };
 const channelKey = (channel: Channel) => channel.channel_id;
 
-export function TvChannelShelf({ title, liveLabel, channels, firstItemRef, nextFocusUp, nextFocusDown, thumbnailSource, onOpen }: Props) {
+export const TvChannelShelf = memo(function TvChannelShelf({ title, liveLabel, channels, firstItemRef, nextFocusUp, nextFocusDown, thumbnailSource, onOpen }: Props) {
   const renderChannel = useCallback(({ item: channel, index }: ListRenderItemInfo<Channel>) => (
     <ChannelItem
       ref={index === 0 ? firstItemRef : undefined}
@@ -29,9 +29,8 @@ export function TvChannelShelf({ title, liveLabel, channels, firstItemRef, nextF
       liveLabel={liveLabel}
       nextFocusUp={nextFocusUp}
       nextFocusDown={nextFocusDown}
-
       source={thumbnailSource(channel.thumbnail)}
-      onPress={() => onOpen(channel)}
+      onOpen={onOpen}
     />
   ), [firstItemRef, liveLabel, nextFocusDown, nextFocusUp, onOpen, thumbnailSource]);
   if (channels.length === 0) return null;
@@ -48,16 +47,16 @@ export function TvChannelShelf({ title, liveLabel, channels, firstItemRef, nextF
       />
     </TVFocusGuideView>
   );
-}
+});
 
-const ChannelItem = forwardRef<TvView, {
+const ChannelItem = memo(forwardRef<TvView, {
   channel: Channel;
   liveLabel: string;
   nextFocusUp?: FocusDestination;
   nextFocusDown?: FocusDestination;
   source: { uri: string; headers?: Record<string, string> };
-  onPress: () => void;
-}>(function ChannelItem({ channel, liveLabel, nextFocusUp, nextFocusDown, source, onPress }, ref) {
+  onOpen: (channel: Channel) => void;
+}>(function ChannelItem({ channel, liveLabel, nextFocusUp, nextFocusDown, source, onOpen }, ref) {
   return (
     <TvPressable deferPress focusScale={1.045}
       ref={ref}
@@ -65,8 +64,8 @@ const ChannelItem = forwardRef<TvView, {
       accessibilityLabel={channel.is_live === 1 ? `${channel.title}. ${liveLabel}` : channel.title}
       nextFocusUp={focusTag(nextFocusUp)}
       nextFocusDown={focusTag(nextFocusDown)}
-      onPress={onPress}
-      style={({ focused, pressed }) => [styles.item, focused && styles.itemFocused, pressed && styles.itemPressed]}
+      onPress={() => onOpen(channel)}
+      style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={24} focused={focused} filled={false} />
@@ -79,14 +78,14 @@ const ChannelItem = forwardRef<TvView, {
       </>}
     </TvPressable>
   );
-});
+}));
 
 const styles = StyleSheet.create({
-  section: { width: "100%", marginBottom: 28 },
+  // Runs off the screen edge instead of being cut at the page padding.
+  section: { marginRight: -screenPadding, marginBottom: 28 },
   heading: { color: colors.text, fontSize: 27, lineHeight: 34, fontWeight: "700", marginBottom: 17, marginHorizontal: 20 },
-  row: { gap: 20, paddingHorizontal: 20, paddingTop: 7, paddingBottom: 9 },
+  row: { gap: 20, paddingLeft: 20, paddingRight: 20 + screenPadding, paddingTop: 7, paddingBottom: 9 },
   item: { width: 200, minHeight: 240, alignItems: "center", paddingHorizontal: 12, paddingTop: 12, paddingBottom: 10, borderRadius: 24, backgroundColor: "transparent" },
-  itemFocused: { shadowColor: colors.black, shadowOpacity: 0.6, shadowRadius: 22, shadowOffset: { width: 0, height: 12 } },
   itemPressed: { opacity: 0.76 },
   avatarWrap: { width: 112, height: 112 },
   avatar: { width: 112, height: 112, borderRadius: 56, backgroundColor: colors.surfaceRaised },

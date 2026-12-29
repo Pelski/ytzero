@@ -62,7 +62,7 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
   const localVideoIds = useMemo(() => local.videos.map(videoKey), [local.videos]);
   const pagination = usePaginationFocus(localVideoIds, columns, hasMore, query);
   const cardWidth = Math.floor((width - screenPadding * 2 - (columns - 1) * 28) / columns);
-  resultsRef.current = { local, youtube };
+  useEffect(() => { resultsRef.current = { local, youtube }; }, [local, youtube]);
 
   useEffect(() => () => { request.current++; openRequest.current++; }, []);
   useEffect(() => { onPrimaryFocusTarget(searchTarget); return () => onPrimaryFocusTarget(null); }, [onPrimaryFocusTarget, searchTarget]);
@@ -92,15 +92,17 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
     if (localBusy || !hasMore) return;
     const id = request.current;
     setLocalBusy(true); setLocalError(false);
-    try {
+    // Promise handlers: React Compiler skips components that contain try/finally.
+    const fetchPage = async () => {
       const result = await api.searchLocal(query, page + 1);
       if (id !== request.current) return;
       await beforeAppend?.();
       if (id !== request.current) return;
       setLocal((current) => ({ ...current, videos: [...new Map([...current.videos, ...result.videos].map((video) => [video.video_id, video])).values()] }));
       setPage((current) => current + 1); setHasMore(result.hasMore);
-    } catch { if (id === request.current) setLocalError(true); }
-    finally { if (id === request.current) setLocalBusy(false); }
+    };
+    await fetchPage().catch(() => { if (id === request.current) setLocalError(true); });
+    if (id === request.current) setLocalBusy(false);
   };
   const updateVideo = useCallback((updated: Video) => {
     const update = (current: Results) => ({ ...current, videos: current.videos.map((video) => video.video_id === updated.video_id ? { ...video, ...updated } : video) });
@@ -115,19 +117,19 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
       openingRef.current = true;
       setOpening(true);
     }
-    try {
+    const openReady = async () => {
       const ready = video.external ? (await api.video(video.video_id)).video : video;
       if (id !== openRequest.current) return;
       if (actions) onVideoLongPress(ready, updateVideo);
       else onOpen(ready, sessionContext([...resultsRef.current.local.videos, ...resultsRef.current.youtube.videos]));
-    } catch { if (id === openRequest.current) setOpenError(true); }
-    finally {
-      if (id === openRequest.current) {
-        openingRef.current = false;
-        setOpening(false);
-      }
-    }
+    };
+    await openReady().catch(() => { if (id === openRequest.current) setOpenError(true); });
+    if (id !== openRequest.current) return;
+    openingRef.current = false;
+    setOpening(false);
   }, [api, onOpen, onVideoLongPress, updateVideo]);
+
+  const openActions = useCallback((video: Video) => open(video, true), [open]);
 
   const remote = useMemo(() => {
     const localIds = new Set(local.videos.map(videoKey));
@@ -144,7 +146,7 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
       if (!busy && !error && data.videos.length === 0 && data.channels.length === 0) return;
       result.push({ key: `${source}:title`, kind: "title", label });
       if (data.channels.length > 0) result.push({ key: `${source}:channels`, kind: "channels", channels: data.channels });
-      for (const row of gridRows(data.videos, columns, videoKey)) {
+      for (const row of gridRows(data.videos, columns)) {
         result.push({ key: `${source}:videos:${row.key}`, kind: "videos", source, items: row.items });
       }
       if (busy && !(source === "local" && hasMore)) result.push({ key: `${source}:busy`, kind: "busy" });
@@ -188,22 +190,22 @@ export function SearchScreen({ api, t, language, focusRequest, profileFocusTarge
     if (row.kind === "videos") return <View style={styles.gridRow}>{row.items.map(({ item: video, index }) => {
       const localResult = row.source === "local";
       return <VideoCard key={video.video_id}
-        ref={localResult ? pagination.itemRef(video.video_id) : undefined}
+        ref={localResult ? pagination.itemTarget(video.video_id) : undefined}
         nextFocusDown={localResult ? pagination.down(index) : undefined}
-        onFocusChange={localResult ? (focused) => pagination.onItemFocus(video.video_id, focused) : undefined}
+        onFocusChange={localResult ? pagination.onItemFocus : undefined}
         video={video} width={cardWidth} language={language}
         thumbnailSource={thumbnailSource(video.thumbnail)} channelSource={video.channel_thumbnail ? thumbnailSource(video.channel_thumbnail) : undefined}
-        viewsLabel={t("views")} onPress={() => void open(video)} onLongPress={() => void open(video, true)} />;
+        viewsLabel={t("views")} onPress={open} onLongPress={openActions} />;
     })}</View>;
     if (row.kind === "busy") return <View style={styles.status}><ActivityIndicator size="small" color={colors.textMuted} /><Text style={styles.hint}>{t("searchLoading")}</Text></View>;
     if (row.kind === "error") return <View style={styles.status}><Text accessibilityLiveRegion="polite" style={styles.error}>{t("searchError")}</Text><TvButton label={t("tryAgain")} onPress={() => runSearch(query)} /></View>;
-    if (row.kind === "more") return <TVFocusGuideView destinations={pagination.destinations}><TvButton ref={pagination.buttonRef}
+    if (row.kind === "more") return <TVFocusGuideView destinations={pagination.destinations}><TvButton ref={pagination.setButton}
       onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={focusTag(pagination.up)}
       label={localBusy ? t("searchLoading") : t("loadMore")} accessibilityState={{ busy: localBusy }}
       onPress={() => { if (!localBusy) void pagination.load(more); }} style={styles.more} /></TVFocusGuideView>;
     return <TvEmptyState icon="search" title={t(row.started ? "searchEmpty" : "searchStartTitle")}
       description={t(row.started ? "searchEmptyHint" : "searchStartHint")} />;
-  }, [cardWidth, language, localBusy, more, onOpenChannel, open, pagination, query, runSearch, searchTarget, t, thumbnailSource]);
+  }, [cardWidth, language, localBusy, more, onOpenChannel, open, openActions, pagination, query, runSearch, searchTarget, t, thumbnailSource]);
   const rowKey = useCallback((row: SearchRow) => row.key, []);
   return <FlatList ref={list} data={rows} keyExtractor={rowKey} renderItem={renderRow}
     style={{ width, height }} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled"

@@ -1,9 +1,9 @@
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Image, StyleSheet, Text, View, type ImageURISource } from "react-native";
+import { AppState, StyleSheet, Text, View, type ImageURISource } from "react-native";
 import type { Translate } from "../i18n";
 import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Video } from "../types";
-import { colors, typography } from "../theme";
+import { colors, screenPadding, typography } from "../theme";
 import { useReducedMotion } from "../motion";
 import { useVideoFocusMemory } from "../focus";
 import { TvButton } from "./TvButton";
@@ -13,7 +13,7 @@ import { TvHorizontalList } from "./TvHorizontalList";
 import { TvPressable } from "./TvPressable";
 import { TvChannelIdentity } from "./TvChannelIdentity";
 import { formatVideoDuration } from "../duration";
-import { imageSourceWithHeaders } from "../imageSource";
+import { TvArtwork } from "./TvArtwork";
 
 const videoKey = (video: Video) => video.video_id;
 
@@ -39,8 +39,8 @@ export const TvFeaturedVideo = forwardRef<TvView, {
     setPlayTarget(target);
     if (typeof ref === "function") ref(target); else if (ref) ref.current = target;
   }, [ref]);
-  const playMemory = useVideoFocusMemory(setPlayRef);
-  const detailsMemory = useVideoFocusMemory(null);
+  const [playButton, rememberPlay] = useVideoFocusMemory(setPlayRef);
+  const [detailsButton, rememberDetails] = useVideoFocusMemory(null);
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => setForeground(state === "active"));
     return () => subscription.remove();
@@ -88,9 +88,9 @@ export const TvFeaturedVideo = forwardRef<TvView, {
         {video.description ? <Text numberOfLines={2} style={styles.description}>{video.description}</Text> : null}
       </TvScreenTransition>
       <TVFocusGuideView autoFocus style={styles.controls}>
-        <TvButton {...controlFocus("play")} ref={playMemory.ref} deferPress label={t("playVideo")} icon="play" variant="primary"
-          nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { playMemory.remember(); onOpen(video, true); }} />
-        <TvButton {...controlFocus("details")} ref={detailsMemory.ref} deferPress label={t("videoDetails")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { detailsMemory.remember(); onOpen(video, false); }} />
+        <TvButton {...controlFocus("play")} ref={playButton} deferPress label={t("playVideo")} icon="play" variant="primary"
+          nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { rememberPlay(); onOpen(video, true); }} />
+        <TvButton {...controlFocus("details")} ref={detailsButton} deferPress label={t("videoDetails")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => { rememberDetails(); onOpen(video, false); }} />
         {videos.length > 1 ? <View style={styles.pagination}>
           <TvSurface radius={37}>
           <TvButton {...controlFocus("previous")} variant="ghost" style={styles.arrow} label="" icon="left" accessibilityLabel={t("previousSlide")} nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(thumbnailTarget ?? nextFocusDown)} onPress={() => step(-1)} />
@@ -114,12 +114,16 @@ export const TvFeaturedVideo = forwardRef<TvView, {
 });
 
 const FeaturedThumbnail = forwardRef<TvView, { video: Video; source: ImageURISource; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocus: () => void; onBlur: () => void; onPress: () => void }>(function FeaturedThumbnail({ video, source, selected, nextFocusUp, nextFocusDown, onFocus, onBlur, onPress }, ref) {
-  const memory = useVideoFocusMemory(ref);
-  return <TvPressable ref={memory.ref} deferPress focusScale={1.04} accessibilityRole="button" accessibilityLabel={video.title} accessibilityState={{ selected }}
-    nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(nextFocusDown)} onPress={() => { memory.remember(); onPress(); }}
+  const [target, remember] = useVideoFocusMemory(ref);
+  return <TvPressable ref={target} deferPress focusScale={1.04} accessibilityRole="button" accessibilityLabel={video.title} accessibilityState={{ selected }}
+    nextFocusUp={focusTag(nextFocusUp)} nextFocusDown={focusTag(nextFocusDown)} onPress={() => { remember(); onPress(); }}
     onFocus={onFocus} onBlur={onBlur}
-    style={({ focused }) => [styles.thumbnail, selected && styles.selectedThumbnail, focused && styles.focusedThumbnail]}>
-    <Image source={imageSourceWithHeaders(source)} resizeMode="contain" style={styles.image} />
+    style={styles.thumbnail}>
+    {({ focused }) => <>
+      <TvArtwork source={source} placeholderSize={20} />
+      {/* Drawn over the picture: a border on the tile itself would leave a gap around it. */}
+      {focused || selected ? <View style={[styles.thumbnailBorder, focused && styles.focusedThumbnail]} /> : null}
+    </>}
   </TvPressable>;
 });
 const styles = StyleSheet.create({
@@ -133,10 +137,9 @@ const styles = StyleSheet.create({
   pagination: { marginLeft: "auto", flexDirection: "row", alignItems: "center", gap: 4, padding: 4 },
   arrow: { width: 66, paddingHorizontal: 0 },
   counter: { color: colors.text, paddingHorizontal: 8, fontSize: typography.caption.fontSize, fontVariant: ["tabular-nums"], minWidth: 82, textAlign: "center" },
-  strip: { width: "100%", marginBottom: 28 },
-  thumbnails: { paddingHorizontal: 20, paddingVertical: 10, gap: 16 },
-  thumbnail: { width: 208, height: 117, borderRadius: 14, borderWidth: 3, borderColor: "transparent", backgroundColor: "#101115", overflow: "hidden" },
-  selectedThumbnail: { borderColor: "rgba(255,255,255,0.55)" },
+  strip: { marginRight: -screenPadding, marginBottom: 28 },
+  thumbnails: { paddingLeft: 20, paddingRight: 20 + screenPadding, paddingVertical: 10, gap: 16 },
+  thumbnail: { width: 208, height: 117, borderRadius: 14, backgroundColor: "#101115", overflow: "hidden" },
+  thumbnailBorder: { ...StyleSheet.absoluteFill, borderRadius: 14, borderWidth: 3, borderColor: "rgba(255,255,255,0.55)" },
   focusedThumbnail: { borderColor: colors.white },
-  image: { width: "100%", height: "100%" },
 });

@@ -174,6 +174,8 @@ export type TvProfileSettings = {
   app_icon_color?: string;
   sidebar_nav?: string;
   feed_sort?: string;
+  feed_day_dividers?: string;
+  timezone?: string;
   feed_autoplay_direction?: string;
   feed_autoplay_enabled?: string;
   feed_autoplay_behavior?: string;

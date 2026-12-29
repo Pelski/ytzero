@@ -14,7 +14,6 @@ import { TvButton } from "../components/TvButton";
 import { TvListButton } from "../components/TvListButton";
 import { TvLoadingMark } from "../components/TvLoadingMark";
 import { TvPageHeading } from "../components/TvPageHeading";
-import { TvGlassVisibility } from "../components/TvGlassSurface";
 import type { VideoActionOptions } from "../components/TvVideoActionMenu";
 import { PlaylistScreen } from "./PlaylistScreen";
 import { imageSourceWithHeaders } from "../imageSource";
@@ -46,11 +45,9 @@ export function FollowedPlaylistsScreen(props: Props) {
   const load = useCallback(async () => {
     const request = ++generation.current;
     setLoading(true); setError(false);
-    try {
-      const result = await api.followedPlaylists();
-      if (generation.current === request) setPlaylists(result.playlists);
-    } catch { if (generation.current === request) setError(true); }
-    finally { if (generation.current === request) setLoading(false); }
+    await api.followedPlaylists().then((result) => { if (generation.current === request) setPlaylists(result.playlists); })
+      .catch(() => { if (generation.current === request) setError(true); });
+    if (generation.current === request) setLoading(false);
   }, [api]);
   useEffect(() => { void load(); return () => { generation.current++; }; }, [load]);
   useEffect(() => {
@@ -91,9 +88,8 @@ export function FollowedPlaylistsScreen(props: Props) {
     />
   ), [api, count, profileFocusTarget, selectPlaylist, t, targetRef]);
   return <View style={[styles.screen, { width, height }]}>
-    <TvGlassVisibility visible={!selectedId}>
     <TVFocusGuideView autoFocus focusable={!selectedId} accessibilityElementsHidden={Boolean(selectedId)}
-      importantForAccessibility={selectedId ? "no-hide-descendants" : "auto"} style={[styles.screen, { width, height }, selectedId && styles.hidden]}>
+      importantForAccessibility={selectedId ? "no-hide-descendants" : "auto"} style={[styles.screen, { width, height }]}>
       <FlatList data={playlists} keyExtractor={playlistKey} style={[styles.list, { width, height }]} contentContainerStyle={styles.content}
         {...tvVerticalListPerformance}
         ListHeaderComponent={<TvPageHeading title={t("navFollowedPlaylists")} />}
@@ -103,18 +99,17 @@ export function FollowedPlaylistsScreen(props: Props) {
             action={<TvButton ref={setRetryTarget} label={t("refresh")} onPress={() => void load()} />} />}
         ListFooterComponent={playlists.length > 0 ? <View style={styles.footer}>
           {error && playlists.length > 0 ? <Text style={styles.hint}>{t("playlistsLoadError")}</Text> : undefined}
-          <TvButton ref={setRetryTarget} label={t("refresh")} focusable={!loading || handled.current !== null} accessibilityState={{ busy: loading }} onPress={() => { if (!loading) void load(); }} />
+          <TvButton ref={setRetryTarget} label={t("refresh")} accessibilityState={{ busy: loading }} onPress={() => { if (!loading) void load(); }} />
         </View> : undefined}
         ItemSeparatorComponent={renderSeparator}
         renderItem={renderPlaylist}
       />
     </TVFocusGuideView>
-    </TvGlassVisibility>
     {selectedId ? <View style={StyleSheet.absoluteFill}><PlaylistScreen key={selectedId} {...props} playlistId={selectedId} /></View> : null}
   </View>;
 }
 const styles = StyleSheet.create({
-  screen: { flexGrow: 0, flexShrink: 0, backgroundColor: colors.background }, hidden: { opacity: 0 },
+  screen: { flexGrow: 0, flexShrink: 0, backgroundColor: colors.background },
   list: { flexGrow: 0, flexShrink: 0 },
   content: { paddingHorizontal: screenPadding + 20, paddingTop: 132, paddingBottom: 90 },
   thumbnail: { width: 192, height: 108, borderRadius: 14, backgroundColor: colors.surfaceRaised },

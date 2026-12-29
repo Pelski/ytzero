@@ -1,11 +1,12 @@
 import { NativeModule, requireNativeModule } from "expo";
 import type { VideoPlayer } from "expo-video";
-import type { PlayerQueue } from "./playerQueueControl";
+import type { PlayerDetails, PlayerQueue } from "./playerQueueControl";
 
-type QueueEvent = { videoId: string; currentId: string; action?: "details" };
+type QueueEvent = { videoId: string; currentId: string; action?: "details" | "page" };
 declare class QueueControl extends NativeModule<{ queueSelection: (event: QueueEvent) => void }> {
   setQueue(player: VideoPlayer, currentId: string, nextId: string, previousId: string, items: PlayerQueue["items"], labels: PlayerQueue["labels"]): Promise<boolean>;
   clearQueue(player: VideoPlayer): Promise<void>;
+  showDetails?(player: VideoPlayer, details: PlayerDetails): Promise<boolean>;
   setShortsNavigation?(player: VideoPlayer, currentId: string, nextId: string, previousId: string): Promise<boolean>;
   enableShortsNavigation?(player: VideoPlayer, enabled: boolean): Promise<void>;
 }
@@ -24,5 +25,6 @@ export const updatePlayerQueue = (player: VideoPlayer, queue: PlayerQueue): Prom
   pendingUpdate = update.then(() => {}, () => {});
   return update;
 };
+export const showPlayerDetails = (player: VideoPlayer, details: PlayerDetails) => control.showDetails?.(player, details) ?? Promise.resolve(false);
 export const clearPlayerQueue = (player: VideoPlayer) => control.clearQueue(player);
 export const subscribePlayerQueue = (callback: (event: QueueEvent) => void) => control.addListener("queueSelection", callback);

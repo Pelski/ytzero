@@ -13,9 +13,12 @@ export function visibleFeedTags(tags: Tag[]): Tag[] {
 
 /** The web feed uses ANY-tag matching for the watched-channel shelf. */
 export function channelsForTags(topChannels: Channel[], channels: Channel[], selectedTags: number[]): Channel[] {
-  if (selectedTags.length === 0) return topChannels;
-  const selected = new Set(selectedTags);
-  return channels.filter((channel) => channel.tags.some((tag) => selected.has(tag.id)));
+  return selectedTags.length === 0 ? topChannels : channels.filter((channel) => matchesAnyTag(channel.tags, selectedTags));
+}
+
+/** The feed's ANY-tag rule; an empty selection matches everything. */
+export function matchesAnyTag(tags: readonly Pick<Tag, "id">[] | undefined, selectedTags: number[]): boolean {
+  return selectedTags.length === 0 || (tags?.some((tag) => selectedTags.includes(tag.id)) ?? false);
 }
 
 export function dueScheduledVideos(videos: Video[], now = new Date()): Video[] {

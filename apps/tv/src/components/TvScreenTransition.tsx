@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { Animated, Easing, StyleSheet, type StyleProp, type ViewStyle } from "react-native";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Animated, Easing, StyleSheet, useAnimatedValue, type StyleProp, type ViewStyle } from "react-native";
 import { motion, useReducedMotion } from "../motion";
 import { TvSurface } from "./TvSurface";
 
@@ -10,7 +10,7 @@ export function TvScreenTransition({ children, style, active = true, fade = fals
   const reduced = useReducedMotion();
   const parentEntering = useTvTransition();
   const [entering, setEntering] = useState(!reduced);
-  const progress = useRef(new Animated.Value(reduced ? 1 : 0)).current;
+  const progress = useAnimatedValue(reduced ? 1 : 0);
   useEffect(() => {
     if (reduced) { progress.setValue(1); setEntering(false); return; }
     if (!active) { progress.setValue(0); setEntering(true); return; }

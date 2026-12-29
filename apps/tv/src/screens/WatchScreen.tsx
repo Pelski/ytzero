@@ -1,3 +1,4 @@
+import { focusWhenReady } from "../focus";
 import { TvControlSurface } from "../components/TvSurface";
 import { TvPageBackButton } from "../components/TvPageBackButton";
 import { formatVideoDuration } from "../duration";
@@ -75,7 +76,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [playingFrom, setPlayingFrom] = useState<number | null>(autoplay ? initialPosition ?? resumePosition(preview.watch_position, preview.watch_duration, preview.watched) : null);
-  const returnToBrowse = useRef(autoplay);
+  const [returnsToBrowse, setReturnsToBrowse] = useState(autoplay);
   const queue = useSessionQueue();
   const queued = queue.items.some((item) => item.video_id === video.video_id);
   const sequence = usePlaybackSequence(api, video, queueContext, settings);
@@ -110,9 +111,9 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
   const [commentsTarget, setCommentsTarget] = useState<TvView | null>(null);
 
   useEffect(() => {
-    if (playingFrom !== null) return;
-    const frame = requestAnimationFrame(() => firstActionTarget?.requestTVFocus());
-    return () => cancelAnimationFrame(frame);
+    if (playingFrom !== null || !firstActionTarget) return;
+    // Closing the player dismisses AVKit and its modal first; ask until both are gone.
+    return focusWhenReady(firstActionTarget, () => {});
   }, [firstActionTarget, playingFrom]);
 
   useEffect(() => {
@@ -125,15 +126,10 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
     const current = () => alive.current && requestVersion.current === version;
     setCommentsLoading(true);
     setCommentsError(false);
-    try {
-      const result = await api.videoComments(preview.video_id);
-      if (!current()) return;
-      setComments(result.comments.slice(0, 18));
-    } catch {
-      if (current()) setCommentsError(true);
-    } finally {
-      if (current()) setCommentsLoading(false);
-    }
+    // Promise handlers: React Compiler skips components that contain try/finally.
+    await api.videoComments(preview.video_id).then((result) => { if (current()) setComments(result.comments.slice(0, 18)); })
+      .catch(() => { if (current()) setCommentsError(true); });
+    if (current()) setCommentsLoading(false);
   }, [api, preview.video_id]);
 
   const load = useCallback(async () => {
@@ -142,20 +138,16 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
     setLoading(true);
     setLoadError(false);
     setSaveFailed(false);
-    try {
-      const page = await api.video(preview.video_id);
+    await api.video(preview.video_id).then((page) => {
       if (!current()) return;
       loadedDetailsId.current = preview.video_id;
       setVideo(page.video);
       setRelated(page.related);
-    } catch {
-      if (current()) setLoadError(true);
-    } finally {
-      if (current()) setLoading(false);
-    }
+    }).catch(() => { if (current()) setLoadError(true); });
+    if (current()) setLoading(false);
   }, [api, preview.video_id]);
 
-  const detailsVisible = playingFrom === null && !returnToBrowse.current;
+  const detailsVisible = playingFrom === null && !returnsToBrowse;
   useEffect(() => {
     if (!detailsVisible || loadedDetailsId.current === preview.video_id) return;
     setVideo((current) => current.video_id === preview.video_id ? current : preview);
@@ -175,7 +167,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
 
   const closePlayer = (result: PlaybackResult, next?: Video, playedVideo = video) => {
     if (!alive.current) return;
-    if (result.showDetails) returnToBrowse.current = false;
+    if (result.showDetails) setReturnsToBrowse(false);
     setPlayingFrom(null);
     setSaveFailed(result.saveFailed);
     if ((!incognito || isChild) && result.duration > 0) {
@@ -184,8 +176,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
       if (!result.saveFailed) onVideoChange(updated);
     }
     if (next) { onOpenVideo(next, queueContext ?? video.playback_context ?? sequence.context ?? undefined, true); return; }
-    if (returnToBrowse.current) { onBack(); return; }
-    requestAnimationFrame(() => firstActionTarget?.requestTVFocus());
+    if (returnsToBrowse && !result.showDetails) onBack();
   };
 
   const openActions = useCallback(() => onVideoLongPress(video, (updated) => {
@@ -232,10 +223,10 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
 
   return (
     <View style={[styles.screen, { width, height }]}>
-    {playingFrom === null && !returnToBrowse.current ? <TvPageBackButton ref={setBackTarget} t={t}
+    {detailsVisible ? <TvPageBackButton ref={setBackTarget} t={t}
       nextFocusRight={focusTag(profileFocusTarget)} nextFocusDown={focusTag(channelTarget ?? firstActionTarget ?? undefined)}
       onPress={onBack} /> : null}
-    {playingFrom === null && !returnToBrowse.current ? <FlatList
+    {detailsVisible ? <FlatList
       style={[styles.screen, { width, height, flexBasis: height, flexGrow: 0, flexShrink: 0 }]}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
@@ -375,7 +366,7 @@ export function WatchScreen({ api, incognito, isChild, language, t, video: initi
         </>
       )}
     /> : null}
-    {playingFrom !== null ? <TvNativePlayer api={api} video={video} startPosition={playingFrom} incognito={incognito} isChild={isChild} t={t} onClose={closePlayer} queueVideos={sequence.queueVideos} nextVideo={sequence.next} previousVideo={sequence.previous} queueContext={queueContext ?? video.playback_context ?? sequence.context}
+    {playingFrom !== null ? <TvNativePlayer api={api} video={video} startPosition={playingFrom} incognito={incognito} isChild={isChild} language={language} t={t} onClose={closePlayer} queueVideos={sequence.queueVideos} nextVideo={sequence.next} previousVideo={sequence.previous} queueContext={queueContext ?? video.playback_context ?? sequence.context}
       queueLoading={sequence.loading}
       onAdvance={(next) => { requestVersion.current++; setVideo(next); setPreview(next); }}
       onProgress={(played, result) => {
@@ -402,7 +393,7 @@ function ChannelButton({ api, video, nextFocusUp, nextFocusDown, onTargetReady, 
       nextFocusUp={focusTag(nextFocusUp)}
       nextFocusDown={focusTag(nextFocusDown)}
       onPress={onPress}
-      style={({ focused, pressed }) => [styles.channelButton, focused && styles.channelButtonFocused, pressed && styles.channelButtonPressed]}
+      style={({ pressed }) => [styles.channelButton, pressed && styles.channelButtonPressed]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={39} focused={focused} filled={false} />
@@ -461,7 +452,6 @@ const styles = StyleSheet.create({
   meta: { color: colors.textMuted, fontSize: typography.caption.fontSize, lineHeight: typography.caption.lineHeight, marginTop: 14 },
   channelName: { color: colors.text, fontSize: typography.caption.fontSize, fontWeight: "700", marginTop: 24 },
   channelButton: { alignSelf: "flex-start", flexDirection: "row", alignItems: "center", minWidth: 440, maxWidth: "100%", minHeight: 78, paddingVertical: 8, paddingHorizontal: 10, marginTop: 24, borderRadius: 39, backgroundColor: "transparent" },
-  channelButtonFocused: { shadowColor: colors.black, shadowOpacity: 0.68, shadowRadius: 20, shadowOffset: { width: 0, height: 11 } },
   channelButtonPressed: { opacity: 0.85 },
   channelAvatar: { width: 62, height: 62, borderRadius: 31, backgroundColor: colors.surfaceRaised },
   channelAvatarPlaceholder: { backgroundColor: colors.surfaceRaised },

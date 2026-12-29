@@ -18,7 +18,8 @@ import { TvTagFilter } from "../components/TvTagFilter";
 import { TvVideoShelf } from "../components/TvVideoShelf";
 import type { VideoActionOptions } from "../components/TvVideoActionMenu";
 import { VideoCard } from "../components/VideoCard";
-import { channelsForTags, dueScheduledVideos, scheduledVideosInOrder, visibleFeedTags, withoutInProgress } from "../feedSections";
+import { feedDaySections } from "../feedDays";
+import { channelsForTags, dueScheduledVideos, matchesAnyTag, scheduledVideosInOrder, visibleFeedTags, withoutInProgress } from "../feedSections";
 import { focusWhenReady, useContentFocusAllowed } from "../focus";
 import { colors, typography, screenPadding } from "../theme";
 import { browseQueue, type OpenVideo } from "../playbackQueue";
@@ -29,6 +30,7 @@ import { useViewport } from "../viewport";
 
 type FeedSort = "published" | "arrival";
 const videoKey = (video: Video) => video.video_id;
+const leavesContinueWatching = (video: Video) => video.status === "archived" || video.watched === 1;
 
 type Props = {
   active: boolean;
@@ -36,6 +38,8 @@ type Props = {
   videoUpdate: Video | null;
   destination: TvBrowseDestination;
   feedSort: FeedSort;
+  /** Time zone of the day labels, or null when the profile does not split its feed by day. */
+  dayDividers: string | null;
   focusRequest: number;
   language: Language;
   profileFocusTarget: FocusDestination;
@@ -52,7 +56,7 @@ type Props = {
   viewportWidth: number;
 };
 
-export function FeedScreen({ active, api, videoUpdate, destination, feedSort, focusRequest, language, profileFocusTarget, showTopChannels, onPrimaryFocusTarget, onBackdropChange, onBackdropScroll, t, onOpenChannel, onSearch, onOpen, onVideoLongPress, viewportHeight: height, viewportWidth: width }: Props) {
+export function FeedScreen({ active, api, videoUpdate, destination, feedSort, dayDividers, focusRequest, language, profileFocusTarget, showTopChannels, onPrimaryFocusTarget, onBackdropChange, onBackdropScroll, t, onOpenChannel, onSearch, onOpen, onVideoLongPress, viewportHeight: height, viewportWidth: width }: Props) {
   const contentFocusAllowed = useContentFocusAllowed();
   const home = destination === "/";
   const shortsView = destination === "/shorts";
@@ -102,12 +106,12 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
   const setFilterFocused = useCallback((focused: boolean) => { filterFocused.current = focused; }, []);
   const { scale } = useViewport();
 
-  const load = useCallback(async (nextPage: number, beforeAppend?: () => Promise<void>) => {
+  const load = useCallback((nextPage: number, beforeAppend?: () => Promise<void>) => {
     const requestId = ++feedRequestId.current;
     const current = () => requestId === feedRequestId.current;
     nextPage === 0 ? setLoading(true) : setLoadingMore(true);
     setError(false);
-    try {
+    const fetchPage = async () => {
       const result = home
         ? await api.feed({ page: nextPage, sort: feedSort, tags: selectedTags }).then((feed) => ({
             videos: feed.videos,
@@ -142,17 +146,15 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         });
       } else commit();
       if (current()) filterChangePending.current = false;
-    } catch {
-      if (requestId === feedRequestId.current) {
-        setError(true);
-      }
-    } finally {
-      if (requestId === feedRequestId.current) {
-        if (nextPage === 0) { hasContent.current = true; setInitialFeedLoaded(true); }
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    }
+    };
+    // Promise handlers rather than try/finally, which React Compiler cannot
+    // compile: it would skip this screen and re-render every shelf with it.
+    return fetchPage().catch(() => { if (current()) setError(true); }).then(() => {
+      if (!current()) return;
+      if (nextPage === 0) { hasContent.current = true; setInitialFeedLoaded(true); }
+      setLoading(false);
+      setLoadingMore(false);
+    });
   }, [api, contentSwap, destination, feedSort, home, scale, selectedTags]);
 
   useEffect(() => { void load(0); return () => { feedRequestId.current++; contentSwap.cancel(); }; }, [contentSwap, load]);
@@ -185,11 +187,22 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
   const dueScheduled = useMemo(() => dueScheduledVideos(scheduled), [scheduled]);
   const featured = home && appliedFilter.tags.length === 0 && dueScheduled.length > 0;
   useEffect(() => { onBackdropScroll.setValue(0); }, [onBackdropScroll]);
-  const feedVideos = useMemo(() => home ? withoutInProgress(videos, [...inProgress, ...(featured ? dueScheduled : [])])
-    : destination === "/watchlist" ? scheduledVideosInOrder(videos) : videos, [destination, featured, home, inProgress, dueScheduled, videos]);
+  // Selected tags narrow the shelf the same way they narrow the feed.
+  const continueVideos = useMemo(() => inProgress.filter((video) => matchesAnyTag(video.tags, appliedFilter.tags)), [appliedFilter.tags, inProgress]);
+  const feedVideos = useMemo(() => home ? withoutInProgress(videos, [...continueVideos, ...(featured ? dueScheduled : [])])
+    : destination === "/watchlist" ? scheduledVideosInOrder(videos) : videos, [continueVideos, destination, featured, home, dueScheduled, videos]);
+  const daySections = useMemo(() => home && dayDividers !== null
+    ? feedDaySections(feedVideos, (video) => appliedFilter.sort === "arrival" ? video.found_at : video.published_at, new Date(), dayDividers)
+      .map(({ label, count }) => ({ label: t(label), count }))
+    : undefined, [appliedFilter.sort, dayDividers, feedVideos, home, t]);
+  const firstRowLength = Math.min(columns, daySections?.[0]?.count ?? columns);
   const feedVideoIds = useMemo(() => feedVideos.map(videoKey), [feedVideos]);
-  const pagination = usePaginationFocus(feedVideoIds, columns, hasMore, `${destination}:${feedSort}:${selectedTags.join(",")}`);
+  const { destinations, down, focusAfterRemoval, itemTarget, itemView, load: loadPage, onButtonBlur, onButtonFocus, onItemFocus, setButton, up } =
+    usePaginationFocus(feedVideoIds, columns, hasMore, `${destination}:${feedSort}:${selectedTags.join(",")}`, daySections);
+  const videoView = useCallback((video: Video) => itemView(video.video_id), [itemView]);
   const queueContext = useMemo(() => browseQueue(destination, feedVideos, appliedFilter.sort, appliedFilter.tags), [destination, feedVideos, appliedFilter]);
+  const latestQueue = useRef(queueContext);
+  useEffect(() => { latestQueue.current = queueContext; }, [queueContext]);
   const visibleChannels = useMemo(
     () => channelsForTags(topChannels, channels, appliedFilter.tags),
     [channels, appliedFilter.tags, topChannels],
@@ -238,33 +251,27 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
     setSelectedTags([]);
   }, [contentSwap]);
 
+  const staysInGrid = useCallback((updated: Video) => destination === "/archive" ? updated.status === "archived"
+    : destination === "/watchlist" ? updated.status === "queued" : updated.status !== "archived", [destination]);
   const applyVideoChange = useCallback((updated: Video) => {
     setVideos((current) => current
       .map((video) => video.video_id === updated.video_id ? updated : video)
       .filter((video) => {
-        if (video.video_id !== updated.video_id) return true;
-        if (destination === "/archive") return updated.status === "archived";
-        if (destination === "/watchlist") return updated.status === "queued";
-        return updated.status !== "archived";
+        return video.video_id !== updated.video_id || staysInGrid(updated);
       }));
     setInProgress((current) => current
       .map((video) => video.video_id === updated.video_id ? updated : video)
-      .filter((video) => video.video_id !== updated.video_id || (updated.status !== "archived" && updated.watched !== 1)));
+      .filter((video) => video.video_id !== updated.video_id || !leavesContinueWatching(updated)));
     setScheduled((current) => {
       const withoutVideo = current.filter((video) => video.video_id !== updated.video_id);
       return updated.status === "queued" ? [...withoutVideo, updated] : withoutVideo;
     });
-  }, [destination]);
+  }, [staysInGrid]);
 
   // Playback updates individual entries; remounting the screen here discards
   // the originating card, loaded pages, filters and scroll position.
   useEffect(() => { if (videoUpdate) applyVideoChange(videoUpdate); }, [applyVideoChange, videoUpdate]);
 
-  const removeFromHistory = useCallback(async (video: Video) => {
-    if (video.history_id == null) return;
-    await api.removeFromHistory(video.history_id);
-    setVideos((current) => current.filter((item) => item.video_id !== video.video_id));
-  }, [api]);
 
   const header = (
     <View ref={headerRef} collapsable={false}>
@@ -274,11 +281,11 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         onBackdropChange={onBackdropChange}
         onOpen={(video, play) => onOpen(video, { version: 1, kind: "watchlist", sort: "schedule", dueOnly: true }, play)}
         nextFocusUp={profileFocusTarget} nextFocusDown={firstContinueTarget ?? firstChannelTarget ?? firstTagTarget ?? firstVideoTarget ?? undefined} /> : null}
-      {home ? <TvVideoShelf title={t("continueWatching")} videos={inProgress} cardWidth={shelfCardWidth}
+      {home ? <TvVideoShelf title={t("continueWatching")} videos={continueVideos} cardWidth={shelfCardWidth}
         firstItemRef={setFirstContinueTarget} language={language} nextFocusUp={featuredStripTarget ?? profileFocusTarget}
         nextFocusDown={firstChannelTarget ?? firstTagTarget ?? firstVideoTarget ?? undefined} thumbnailSource={thumbnailSource}
         onOpen={(video) => onOpen(video, video.playback_context ?? { version: 1, kind: "in-progress" })}
-        onLongPress={(video) => onVideoLongPress(video, applyVideoChange)} viewsLabel={t("views")} /> : null}
+        onLongPress={(video) => onVideoLongPress(video, applyVideoChange, { leavesList: leavesContinueWatching })} viewsLabel={t("views")} /> : null}
       {home && showTopChannels ? <TvChannelShelf title={t("watchedChannels")} liveLabel={t("liveBadge")} channels={visibleChannels}
         firstItemRef={setFirstChannelTarget} thumbnailSource={thumbnailSource} onOpen={onOpenChannel}
         nextFocusUp={firstContinueTarget ?? featuredStripTarget ?? profileFocusTarget} nextFocusDown={firstTagTarget ?? firstVideoTarget ?? undefined} /> : null}
@@ -297,18 +304,28 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
     </View>
   );
 
+  // Cards hold on to these, so appending a page leaves the mounted ones alone.
+  const openFeedVideo = useCallback((video: Video) => onOpen(video, latestQueue.current), [onOpen]);
+  const openFeedActions = useCallback((video: Video) => onVideoLongPress(
+    video,
+    applyVideoChange,
+    {
+      leavesList: (updated) => !staysInGrid(updated),
+      ...(destination === "/history" && video.history_id != null ? {
+        onRemove: async () => { await api.removeFromHistory(video.history_id!); },
+        onRemoved: () => setVideos((current) => current.filter((item) => item.video_id !== video.video_id)),
+      } : {}),
+    },
+  ), [api, applyVideoChange, destination, onVideoLongPress, staysInGrid]);
   const renderVideo = useCallback(({ item, index }: ListRenderItemInfo<Video>) => {
     const focusProps = {
-      ref: pagination.itemRef(item.video_id, index === 0 ? setFirstVideoTarget : undefined),
-      nextFocusDown: pagination.down(index),
-      nextFocusUp: index < columns ? gridFocusUpTarget : undefined,
-      onFocusChange: (focused: boolean) => { pagination.onItemFocus(item.video_id, focused); },
-      onLongPress: () => onVideoLongPress(
-        item,
-        applyVideoChange,
-        destination === "/history" && item.history_id != null ? { onRemove: () => removeFromHistory(item) } : undefined,
-      ),
-      onPress: () => onOpen(item, queueContext),
+      ref: itemTarget(item.video_id, index === 0 ? setFirstVideoTarget : undefined),
+      nextFocusDown: down(index),
+      nextFocusUp: index < firstRowLength ? gridFocusUpTarget : undefined,
+      onFocusChange: onItemFocus,
+      focusAfterRemoval,
+      onLongPress: openFeedActions,
+      onPress: openFeedVideo,
       channelSource: api.thumbnailSource(item.channel_thumbnail ?? ""),
     };
     return shortsView ? (
@@ -331,9 +348,9 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         viewsLabel={t("views")}
       />
     );
-  }, [pagination, api, applyVideoChange, cardWidth, columns, destination, gridFocusUpTarget, language, onOpen, queueContext, onVideoLongPress, removeFromHistory, shortsView, t]);
+  }, [down, itemTarget, onItemFocus, api, cardWidth, firstRowLength, focusAfterRemoval, gridFocusUpTarget, language, openFeedActions, openFeedVideo, shortsView, t]);
 
-  const emptyPresentation = browseEmptyState(destination, appliedFilter.tags.length > 0, hasSubscriptions, Boolean(featured || (home && (inProgress.length > 0 || visibleChannels.length > 0))));
+  const emptyPresentation = browseEmptyState(destination, appliedFilter.tags.length > 0, hasSubscriptions, Boolean(featured || (home && (continueVideos.length > 0 || visibleChannels.length > 0))));
 
   if (screenLoading) {
     return (
@@ -358,6 +375,8 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         onScrollEndDrag={settleScroll}
         scrollEventThrottle={16}
         columns={columns}
+        sections={daySections}
+        itemView={videoView}
         rowStyle={shortsView ? styles.shortRow : styles.row}
         keyExtractor={videoKey}
         ListHeaderComponent={header}
@@ -368,8 +387,8 @@ export function FeedScreen({ active, api, videoUpdate, destination, feedSort, fo
         ListFooterComponent={(
           <>
           {hasMore && feedVideos.length > 0 ? (
-          <TVFocusGuideView destinations={pagination.destinations} style={styles.footer}>
-            <TvButton ref={pagination.buttonRef} onFocus={pagination.onButtonFocus} onBlur={pagination.onButtonBlur} nextFocusUp={focusTag(pagination.up)} label={loadingMore ? t("loadingFeed") : t("loadMore")} accessibilityState={{ busy: loadingMore || loading }} onPress={() => { if (!loadingMore && !loading) void pagination.load((beforeAppend) => load(page + 1, beforeAppend)); }} />
+          <TVFocusGuideView destinations={destinations} style={styles.footer}>
+            <TvButton ref={setButton} onFocus={onButtonFocus} onBlur={onButtonBlur} nextFocusUp={focusTag(up)} label={loadingMore ? t("loadingFeed") : t("loadMore")} accessibilityState={{ busy: loadingMore || loading }} onPress={() => { if (!loadingMore && !loading) void loadPage((beforeAppend) => load(page + 1, beforeAppend)); }} />
           </TVFocusGuideView>
         ) : null}
           </>

@@ -21,6 +21,9 @@ export function focusTag(destination: FocusDestination | undefined): number | un
   return findNodeHandle(destination) ?? undefined;
 }
 
+/** The native view behind TVFocusGuideView, with its documented imperative method. */
+export type TvFocusGuide = TvView & { setDestinations(destinations: FocusDestination[]): void };
+
 /** TVFocusGuideView with the ref it forwards to its native view (missing from the 0.88 typings). */
 export const TVFocusGuideView = NativeTVFocusGuideView as unknown as ComponentType<ComponentProps<typeof NativeTVFocusGuideView> & { ref?: Ref<TvView | null> }>;
 

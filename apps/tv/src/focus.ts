@@ -5,7 +5,7 @@ import { type FocusDestination, type TvView } from "./tvTypes";
 import { focusOnEntry, isFocusInteraction } from "./focusEntry";
 
 /** UIKit can focus native modal content that is outside React's root view. */
-export async function requestTvFocus(target: TvView | null | undefined, stillActive: () => boolean = () => true): Promise<boolean> {
+export async function requestTvFocus(target: FocusDestination | undefined, stillActive: () => boolean = () => true): Promise<boolean> {
   if (!target || !stillActive()) return false;
   if (Platform.OS === "ios" && Platform.isTV) {
     const tag = findNodeHandle(target);
@@ -16,8 +16,8 @@ export async function requestTvFocus(target: TvView | null | undefined, stillAct
     // persistent React-root preference that can pull later navigation back.
     return handled;
   }
-  target.requestTVFocus();
-  return true;
+  if (typeof target !== "number") target.requestTVFocus();
+  return typeof target !== "number";
 }
 
 /** Retry entry focus until ready, unless the user has already taken control. */
@@ -61,18 +61,41 @@ export function useTvShellFocus(context: object, active: boolean) {
   return { pending, onContentFocus, sidebarRequest, contentFocusAllowed: active && manualNavigation !== context };
 }
 
-let activatedVideoTarget: { current: TvView | null } | null = null;
+/** Resolves the target that takes over from a removed item, or undefined when it was the last one. */
+export type FocusAfterRemoval = (id: string) => (() => TvView | null) | undefined;
+
+export type ActivatedVideoTarget = {
+  /** The activated card, or its neighbour once the card has left the list. */
+  readonly current: TvView | null;
+  /** Only the neighbour; undefined when the card was the only one. */
+  readonly next: (() => TvView | null) | undefined;
+};
+let activatedVideoTarget: ActivatedVideoTarget | null = null;
 // Capture this handle at activation, not a recycled native View or a getter
 // for the next card activated inside the details/queue screen.
 export const lastActivatedVideoTarget = () => activatedVideoTarget;
 
-/** Remember the actual native card, including its row and horizontal position. */
-export function useVideoFocusMemory(forwarded: ForwardedRef<TvView>) {
+// Outside the hook: React Compiler cannot compile a getter.
+function rememberVideoTarget(target: () => TvView | null, neighbour: (() => TvView | null) | undefined) {
+  activatedVideoTarget = { get current() { return target() ?? neighbour?.() ?? null; }, next: neighbour };
+}
+
+/**
+ * Remember the actual native card, including its row and horizontal position.
+ * An action can take the card out of its list; its neighbour then stands in.
+ */
+export function useVideoFocusMemory(forwarded: ForwardedRef<TvView>, id = "", focusAfterRemoval?: FocusAfterRemoval) {
   const target = useRef<TvView | null>(null);
   const ref = useCallback((value: TvView | null) => {
     target.current = value;
     if (typeof forwarded === "function") forwarded(value);
     else if (forwarded) forwarded.current = value;
   }, [forwarded]);
-  return { ref, remember: () => { activatedVideoTarget = target; } };
+  const remember = useCallback(() => {
+    // The order is read now: after the removal nobody knows where the card was.
+    rememberVideoTarget(() => target.current, focusAfterRemoval?.(id));
+  }, [focusAfterRemoval, id]);
+  // A tuple, because React Compiler reads `memory.ref` as a ref accessed during
+  // render and skips the whole component.
+  return [ref, remember] as const;
 }

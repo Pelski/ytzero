@@ -5,6 +5,7 @@ import { libraryMessages } from "./libraryMessages";
 import { queueMessages } from "./queueMessages";
 import { systemProfileMessages } from "./systemProfileMessages";
 import { discoveryMessages } from "./discoveryMessages";
+import { feedDayMessages } from "./feedDayMessages";
 
 type DeviceSettingsMessages = {
   devicePlayback: string;
@@ -370,6 +371,7 @@ const videoActionMessages: Record<Language, VideoActionMessages> = {
 
 const en = {
   ...discoveryMessages.en,
+  ...feedDayMessages.en,
     ...libraryMessages.en,
     ...emptyMessages.en,
     ...searchMessages.en,
@@ -436,6 +438,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.pl,
     ...systemProfileMessages.pl,
     ...discoveryMessages.pl,
+    ...feedDayMessages.pl,
     ...libraryMessages.pl,
     ...emptyMessages.pl,
     ...searchMessages.pl,
@@ -493,6 +496,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.de,
     ...systemProfileMessages.de,
     ...discoveryMessages.de,
+    ...feedDayMessages.de,
     ...libraryMessages.de,
     ...emptyMessages.de,
     ...searchMessages.de,
@@ -511,6 +515,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.fr,
     ...systemProfileMessages.fr,
     ...discoveryMessages.fr,
+    ...feedDayMessages.fr,
     ...libraryMessages.fr,
     ...emptyMessages.fr,
     ...searchMessages.fr,
@@ -529,6 +534,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.es,
     ...systemProfileMessages.es,
     ...discoveryMessages.es,
+    ...feedDayMessages.es,
     ...libraryMessages.es,
     ...emptyMessages.es,
     ...searchMessages.es,
@@ -547,6 +553,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages["pt-BR"],
     ...systemProfileMessages["pt-BR"],
     ...discoveryMessages["pt-BR"],
+    ...feedDayMessages["pt-BR"],
     ...libraryMessages["pt-BR"],
     ...emptyMessages["pt-BR"],
     ...searchMessages["pt-BR"],
@@ -565,6 +572,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.ru,
     ...systemProfileMessages.ru,
     ...discoveryMessages.ru,
+    ...feedDayMessages.ru,
     ...libraryMessages.ru,
     ...emptyMessages.ru,
     ...searchMessages.ru,
@@ -583,6 +591,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.ja,
     ...systemProfileMessages.ja,
     ...discoveryMessages.ja,
+    ...feedDayMessages.ja,
     ...libraryMessages.ja,
     ...emptyMessages.ja,
     ...searchMessages.ja,
@@ -601,6 +610,7 @@ const messages: Record<Language, Messages> = {
     ...deviceSettingsMessages.hu,
     ...systemProfileMessages.hu,
     ...discoveryMessages.hu,
+    ...feedDayMessages.hu,
     ...libraryMessages.hu,
     ...emptyMessages.hu,
     ...searchMessages.hu,

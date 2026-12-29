@@ -28,6 +28,10 @@ type MenuView = "actions" | "schedule" | "playlists";
 
 export type VideoActionOptions = {
   onRemove?: () => Promise<void>;
+  /** Takes the video out of the list after `onRemove` succeeded. */
+  onRemoved?: () => void;
+  /** True when this change takes the card out of the list it was opened from. */
+  leavesList?: (updated: Video) => boolean;
 };
 
 type Props = {

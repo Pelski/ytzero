@@ -1,5 +1,5 @@
-import { forwardRef, useEffect, useRef } from "react";
-import { Animated, StyleSheet, Text, View } from "react-native";
+import { forwardRef, useEffect } from "react";
+import { Animated, StyleSheet, Text, useAnimatedValue, View } from "react-native";
 import { colors, typography } from "../theme";
 import { type FocusDestination, type TvView, focusTag } from "../tvTypes";
 import { motion, useReducedMotion } from "../motion";
@@ -23,7 +23,7 @@ export const TvSwitch = forwardRef<TvView, Props>(function TvSwitch(
   ref,
 ) {
   const reduced = useReducedMotion();
-  const offset = useRef(new Animated.Value(value ? 32 : 0)).current;
+  const offset = useAnimatedValue(value ? 32 : 0);
   useEffect(() => {
     if (reduced) { offset.setValue(value ? 32 : 0); return; }
     const animation = Animated.spring(offset, { toValue: value ? 32 : 0, ...motion.focus, useNativeDriver: true });
@@ -42,11 +42,7 @@ export const TvSwitch = forwardRef<TvView, Props>(function TvSwitch(
       disabled={disabled}
       hasTVPreferredFocus={preferredFocus}
       onPress={() => { if (!busy) onValueChange(!value); }}
-      style={({ focused }) => [
-        styles.row,
-        focused && styles.rowFocused,
-        disabled && styles.disabled,
-      ]}
+      style={[styles.row, disabled && styles.disabled]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={28} focused={focused} />
@@ -72,12 +68,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 24,
-  },
-  rowFocused: {
-    shadowColor: colors.black,
-    shadowOpacity: 0.62,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
   },
   disabled: { opacity: 0.42 },
   copy: { flex: 1 },

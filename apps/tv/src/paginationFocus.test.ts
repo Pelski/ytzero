@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isPaginationEdge, PaginationFocus } from "./paginationFocus";
+import { PaginationFocus } from "./paginationFocus";
 
 const deferred = () => {
   let resolve!: () => void;
@@ -8,14 +8,6 @@ const deferred = () => {
 };
 
 describe("pagination focus", () => {
-  test("every bottom column reaches the footer, including an incomplete last row", () => {
-    expect(Array.from({ length: 10 }, (_, i) => i).filter((i) => isPaginationEdge(i, 10, 4))).toEqual([6, 7, 8, 9]);
-    expect(Array.from({ length: 12 }, (_, i) => i).filter((i) => isPaginationEdge(i, 12, 4))).toEqual([8, 9, 10, 11]);
-    expect(isPaginationEdge(-1, 10, 4)).toBe(false);
-    expect(isPaginationEdge(0, 0, 4)).toBe(false);
-    expect(isPaginationEdge(10, 10, 4)).toBe(false);
-  });
-
   test("returns to the originating column before append, without following the moving footer", async () => {
     const memory = new PaginationFocus<string>();
     const ids = ["a", "b", "c", "d"];

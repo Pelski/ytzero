@@ -1,11 +1,11 @@
 import { isFocusInteraction } from "./src/focusEntry";
-import { lastActivatedVideoTarget, requestTvFocus, TvContentFocusRequests, useTvShellFocus } from "./src/focus";
+import { type ActivatedVideoTarget, lastActivatedVideoTarget, requestTvFocus, TvContentFocusRequests, useTvShellFocus } from "./src/focus";
 import { restoreFocus } from "./src/focusRestoration";
-import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
-import { Animated, BackHandler, StyleSheet, TVEventControl, useTVEventHandler, useWindowDimensions, View } from "react-native";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Animated, BackHandler, StyleSheet, TVEventControl, useAnimatedValue, useTVEventHandler, useWindowDimensions, View } from "react-native";
 import { YtZeroApi } from "./src/api";
 import { deviceLanguage, normalizeLanguage, translator, type Translate } from "./src/i18n";
-import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "./src/tvTypes";
+import { type FocusDestination, type TvFocusGuide, TVFocusGuideView, type TvView, focusTag } from "./src/tvTypes";
 import { InstanceScreen } from "./src/screens/InstanceScreen";
 import { PairScreen } from "./src/screens/PairScreen";
 import { SearchScreen } from "./src/screens/SearchScreen";
@@ -39,13 +39,15 @@ import { TvQueueSheet } from "./src/components/TvQueueSheet";
 import { TvSurface } from "./src/components/TvSurface";
 import { TvButton } from "./src/components/TvButton";
 import { TvFocusScope } from "./src/components/TvFocusScope";
-import { TvGlassVisibility } from "./src/components/TvGlassSurface";
+import { nativeFocusMemory, TvFocusMemory } from "./src/components/TvFocusMemory";
 import type { OpenVideo, PlaybackQueueContext } from "./src/playbackQueue";
 
 type Screen = "profile-selection" | "boot" | "instance" | "pair" | "channel" | "playlist" | "detail" | TvDestination;
 type DetailReturnScreen = "channel" | "playlist" | TvBrowseDestination;
 
 type VideoActionRequest = { video: Video; onChange: (updated: Video) => void; options?: VideoActionOptions };
+/** Read when focus actually moves: the card may have left its list by then. */
+type ReturnFocusTarget = { readonly current: FocusDestination };
 type BackdropController = ReturnType<typeof createBackdropController>;
 
 function createBackdropController() {
@@ -66,15 +68,18 @@ function createBackdropController() {
   };
 }
 
-function TvHomeBackdrop({ api, controller, height, opacity }: {
-  api: YtZeroApi; controller: BackdropController; height: number; opacity: Animated.Value | Animated.AnimatedInterpolation<number>;
+function TvHomeBackdrop({ api, controller, height, cover }: {
+  api: YtZeroApi; controller: BackdropController; height: number; cover: Animated.AnimatedInterpolation<number>;
 }) {
   const [thumbnail, setThumbnail] = useState(controller.current);
   useEffect(() => controller.subscribe(setThumbnail), [controller]);
   if (!thumbnail) return null;
-  return <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+  return <View pointerEvents="none" style={StyleSheet.absoluteFill}>
     <TvBackdrop source={api.backdropSource(thumbnail)} fallbackSource={api.thumbnailSource(thumbnail)} style={{ height }} />
-  </Animated.View>;
+    {/* Darkening costs one blended layer; fading the artwork itself would
+        composite the whole screen offscreen on every frame of a scroll. */}
+    <Animated.View style={[StyleSheet.absoluteFill, styles.backdropCover, { opacity: cover }]} />
+  </View>;
 }
 
 function TvQueueTrigger({ trigger, t, nextFocusDown, nextFocusRight, onOpen }: {
@@ -101,23 +106,28 @@ function TvApp() {
   const [queueVisible, setQueueVisible] = useState(false);
   const queueTrigger = useRef<TvView>(null);
   const queueReturnFocus = useRef<TvView | null>(null);
-  const returnFocus = useRef<{ current: TvView | null } | null>(null);
+  const returnFocus = useRef<ReturnFocusTarget | null>(null);
+  const actionReturnFocus = useRef<ActivatedVideoTarget | null>(null);
+  const pendingRemoval = useRef<(() => void) | null>(null);
+  // The last focused view of each browse screen, so navigation can hand focus back.
+  const lastContentFocus = useRef<{ screen: Screen; tag: number } | null>(null);
   const cancelFocusReturn = useRef<(() => void) | null>(null);
   const previousScreen = useRef<Screen>("boot");
+  const contentGuide = useRef<TvFocusGuide | null>(null);
   const display = useWindowDimensions();
   // Lay out on the canvas this interface was drawn on, then shrink it onto the
   // screen the platform actually reports. See `src/viewport.ts`.
-  const canvas = useMemo(() => resolveTvCanvas(display), [display.width, display.height, display.fontScale]);
+  const canvas = useMemo(() => resolveTvCanvas(display), [display]);
   const { width, height } = canvas;
   const canvasStyle = useMemo(
     () => ({ width: canvas.width, height: canvas.height, transform: [{ scale: canvas.scale }] }),
     [canvas.width, canvas.height, canvas.scale],
   );
   const [screen, setScreen] = useState<Screen>("boot");
-  const backdropController = useMemo(createBackdropController, []);
-  const backdropScroll = useRef(new Animated.Value(0)).current;
-  const backdropOpacity = useMemo(() => backdropScroll.interpolate({
-    inputRange: [0, height * 0.7], outputRange: [1, 0], extrapolate: "clamp",
+  const [backdropController] = useState(createBackdropController);
+  const backdropScroll = useAnimatedValue(0);
+  const backdropCover = useMemo(() => backdropScroll.interpolate({
+    inputRange: [0, height * 0.7], outputRange: [0, 1], extrapolate: "clamp",
   }), [backdropScroll, height]);
   const [instanceUrl, setInstanceUrl] = useState("");
   const [accessToken, setAccessToken] = useState<string | undefined>();
@@ -133,6 +143,8 @@ function TvApp() {
   const [profileMenuVisible, setProfileMenuVisible] = useState(false);
   const [topBarTarget, setTopBarTarget] = useState<TvView | null>(null);
   const [feedSort, setFeedSort] = useState<"published" | "arrival">("published");
+  const [feedDayDividers, setFeedDayDividers] = useState(false);
+  const [timeZone, setTimeZone] = useState("UTC");
   const [showTopChannels, setShowTopChannels] = useState(true);
   const [shortsEnabled, setShortsEnabled] = useState(true);
   const [videoActionConfig, setVideoActionConfig] = useState<VideoCardActionConfig>(() => tvVideoCardActionConfig(null));
@@ -141,8 +153,8 @@ function TvApp() {
   const [incognito, setIncognito] = useState(false);
   const [profileFocusTarget, setProfileFocusTarget] = useState<TvView | null>(null);
   const [contentFocusTarget, setContentFocusTarget] = useState<FocusDestination | null>(null);
+  const [contentMemory, setContentMemory] = useState<TvView | null>(null);
   const contentFocusFallback = useRef<TvView | null>(null);
-  contentFocusFallback.current = contentFocusTarget as TvView | null;
   const [returnDestination, setReturnDestination] = useState<TvBrowseDestination>("/");
   const [detailReturnScreen, setDetailReturnScreen] = useState<DetailReturnScreen>("/");
   const [contentFocusRequest, setContentFocusRequest] = useState(0);
@@ -169,14 +181,23 @@ function TvApp() {
   const shellDestination: TvDestination | null = browsingScreen === "playlist" ? "/followed-playlists" : browsingScreen === "channel" ? returnDestination : browsingScreen === "/settings" || isTvBrowseDestination(browsingScreen) ? browsingScreen : null;
   const hasShell = Boolean(api) && shellDestination !== null;
   const inShell = hasShell && screen !== "detail";
-  const focusContext = useMemo(() => ({}), [screen, contentFocusRequest, api, profileState?.active.id]);
+  // A new object for every destination, even one with the same key as before.
+  // Not a useMemo with unused dependencies: React Compiler would make it constant.
+  const focusKey = [screen, contentFocusRequest, instanceUrl, accessToken, profileState?.active.id].join(":");
+  const [focusContext, setFocusContext] = useState({ key: focusKey });
+  if (focusContext.key !== focusKey) setFocusContext({ key: focusKey });
   const shellFocus = useTvShellFocus(focusContext, inShell && launchRevealing);
   const screenRef = useRef(screen);
   const queueVisibleRef = useRef(queueVisible);
   const openDetailsRef = useRef(openDetails);
-  screenRef.current = screen;
-  queueVisibleRef.current = queueVisible;
-  openDetailsRef.current = openDetails;
+  // Written after commit, not during render: React Compiler skips a component
+  // that touches refs while rendering, and this one would re-render every screen.
+  useLayoutEffect(() => {
+    contentFocusFallback.current = contentFocusTarget as TvView | null;
+    screenRef.current = screen;
+    queueVisibleRef.current = queueVisible;
+    openDetailsRef.current = openDetails;
+  });
 
   useEffect(() => {
     clearQueue();
@@ -237,25 +258,39 @@ function TvApp() {
     setScreen("/followed-playlists");
   }, []);
 
+  // Disabling a guide creates a native UIFocusGuide that react-native-tvos 0.88
+  // leaves behind when the guide is enabled again. It keeps user interaction off
+  // for the whole subtree, so the remote went dead after closing the details.
   useEffect(() => {
-    const returning = previousScreen.current === "detail" && screen === detailReturnScreen;
-    previousScreen.current = screen;
-    if (!returning) return;
-    const target = returnFocus.current;
+    if (screen !== "detail") contentGuide.current?.setDestinations([]);
+  }, [screen]);
+
+  const { onContentFocus } = shellFocus;
+  const returnFocusTo = useCallback((target: ReturnFocusTarget | null) => {
+    cancelFocusReturn.current?.();
     let active = true;
     const cancel = restoreFocus(() => target?.current ?? null, async (view) => {
       const focused = await requestTvFocus(view, () => active);
-      if (active && focused) shellFocus.onContentFocus();
+      if (active && focused) onContentFocus();
       return focused;
     }, () => contentFocusFallback.current);
     const stop = () => { active = false; cancel(); };
     cancelFocusReturn.current = stop;
-    return () => { stop(); cancelFocusReturn.current = null; };
-  }, [detailReturnScreen, screen, shellFocus.onContentFocus]);
+    return stop;
+  }, [onContentFocus]);
+
+  useEffect(() => {
+    const returning = previousScreen.current === "detail" && screen === detailReturnScreen;
+    previousScreen.current = screen;
+    if (!returning) return;
+    return returnFocusTo(returnFocus.current);
+  }, [detailReturnScreen, returnFocusTo, screen]);
 
   useTVEventHandler((event) => {
     // Menu starts the return itself; its delayed native event must not cancel it.
-    if (event.eventType !== "menu" && isFocusInteraction(event)) cancelFocusReturn.current?.();
+    // Nor may the release of the Select press that chose a menu action.
+    if (event.eventType === "menu" || (event.eventType === "select" && Number(event.eventKeyAction) === 1)) return;
+    if (isFocusInteraction(event)) cancelFocusReturn.current?.();
   });
 
   useEffect(() => {
@@ -311,28 +346,33 @@ function TvApp() {
   }, [detailReturnScreen, pairingFromSettings, returnDestination, screen]);
 
   const navigate = useCallback((destination: TvDestination) => {
+    if (destination === screenRef.current) {
+      // Choosing the open screen again continues where the viewer left it.
+      const last = lastContentFocus.current;
+      if (last?.screen === destination) { returnFocusTo({ current: last.tag }); return; }
+    }
     setSelectedPlaylistId(null);
     setSelectedChannelId(null);
     setContentFocusTarget(null);
     if (isTvBrowseDestination(destination)) setReturnDestination(destination);
     setContentFocusRequest((request) => request + 1);
     setScreen(destination);
-  }, []);
+  }, [returnFocusTo]);
 
   const readProfileSettings = useCallback(async (client: YtZeroApi) => {
-    try {
-      const result = await client.settings();
-      setLanguage(normalizeLanguage(result.settings.language));
-      setBrandName(result.settings.app_name?.trim() || "YT Zero");
-      setBrandColor(/^#[0-9a-f]{6}$/i.test(result.settings.app_icon_color ?? "") ? result.settings.app_icon_color! : colors.accent);
-      setSidebarNav(typeof result.settings.sidebar_nav === "string" ? result.settings.sidebar_nav : "");
-      setFeedSort(result.settings.feed_sort === "arrival" ? "arrival" : "published");
-      setShowTopChannels(result.settings.show_top_channels !== "0");
-      setShortsEnabled(result.settings.show_shorts !== "disabled");
-      setVideoActionConfig(tvVideoCardActionConfig(result.settings.video_card_action_buttons));
-    } catch {
-      // Device locale remains the safe fallback when this profile cannot read settings.
-    }
+    // Device locale remains the safe fallback when this profile cannot read settings.
+    const settings = await client.settings().then((result) => result.settings).catch(() => undefined);
+    if (!settings) return;
+    setLanguage(normalizeLanguage(settings.language));
+    setBrandName(settings.app_name?.trim() || "YT Zero");
+    setBrandColor(/^#[0-9a-f]{6}$/i.test(settings.app_icon_color ?? "") ? settings.app_icon_color! : colors.accent);
+    setSidebarNav(typeof settings.sidebar_nav === "string" ? settings.sidebar_nav : "");
+    setFeedSort(settings.feed_sort === "arrival" ? "arrival" : "published");
+    setFeedDayDividers(settings.feed_day_dividers === "1");
+    setTimeZone(settings.timezone || "UTC");
+    setShowTopChannels(settings.show_top_channels !== "0");
+    setShortsEnabled(settings.show_shorts !== "disabled");
+    setVideoActionConfig(tvVideoCardActionConfig(settings.video_card_action_buttons));
   }, []);
 
   const readProfileState = useCallback(async (client: YtZeroApi, knownAuth?: AuthStatus): Promise<ProfileState> => {
@@ -363,11 +403,8 @@ function TvApp() {
       return "profile-selection";
     }
     if (resolution.kind === "switch") {
-      try {
-        await client.switchProfile(resolution.profile.id);
-        const switched = await readProfileState(client);
-        if (switched.active.id !== resolution.profile.id) throw new Error("profile switch not applied");
-      } catch {
+      const switched = await client.switchProfile(resolution.profile.id).then(() => readProfileState(client)).catch(() => null);
+      if (switched?.active.id !== resolution.profile.id) {
         // Never reveal the previous user's feed if authorization changed or the
         // switch failed. The existing picker handles PINs and retry explicitly.
         setPreferredProfileId(resolution.profile.id);
@@ -405,43 +442,40 @@ function TvApp() {
     let active = true;
     setBootError(false);
     setScreen("boot");
-    void (async () => {
-      try {
-        const [stored, detailsPreference] = await Promise.all([loadConnection(), loadOpenDetails(deviceStore, legacyDeviceStore).catch(() => false)]);
-        if (!active) return;
-        setOpenDetails(detailsPreference);
-        if (!stored.instanceUrl) return setScreen("instance");
-        setInstanceUrl(stored.instanceUrl);
-        if (!stored.accessToken) {
-          await beginPairing(stored.instanceUrl);
-          return;
-        }
-        const restored = new YtZeroApi(stored.instanceUrl, stored.accessToken);
-        const auth = await restored.authStatus();
-        if (!active) return;
-        if (!auth.authenticated) {
-          await clearAccessToken();
-          await beginPairing(stored.instanceUrl);
-          return;
-        }
-        if (stored.legacyShared && auth.scope !== "account") {
-          // An old device-wide profile session has no provable system-user
-          // owner. Re-pair instead of giving it to whichever user opens first.
-          await beginPairing(stored.instanceUrl);
-          return;
-        }
-        // Migrate only after verifying token scope. Older servers without scope
-        // retain a personal pairing instead of sharing an unknown credential.
-        const id = stored.connectionId || await saveConnection(stored.instanceUrl, stored.accessToken, auth.scope === "account" ? "account" : "profile");
-        setAccessToken(stored.accessToken);
-        const destination = await initializeProfileSession(restored, auth, id);
-        if (active) setScreen(destination);
-      } catch {
-        // Network/storage failures must not discard a valid pairing or expose
-        // content under a stale profile. Retrying repeats the whole selection.
-        if (active) setBootError(true);
+    const restore = async () => {
+      const [stored, detailsPreference] = await Promise.all([loadConnection(), loadOpenDetails(deviceStore, legacyDeviceStore).catch(() => false)]);
+      if (!active) return;
+      setOpenDetails(detailsPreference);
+      if (!stored.instanceUrl) return setScreen("instance");
+      setInstanceUrl(stored.instanceUrl);
+      if (!stored.accessToken) {
+        await beginPairing(stored.instanceUrl);
+        return;
       }
-    })();
+      const restored = new YtZeroApi(stored.instanceUrl, stored.accessToken);
+      const auth = await restored.authStatus();
+      if (!active) return;
+      if (!auth.authenticated) {
+        await clearAccessToken();
+        await beginPairing(stored.instanceUrl);
+        return;
+      }
+      if (stored.legacyShared && auth.scope !== "account") {
+        // An old device-wide profile session has no provable system-user
+        // owner. Re-pair instead of giving it to whichever user opens first.
+        await beginPairing(stored.instanceUrl);
+        return;
+      }
+      // Migrate only after verifying token scope. Older servers without scope
+      // retain a personal pairing instead of sharing an unknown credential.
+      const id = stored.connectionId || await saveConnection(stored.instanceUrl, stored.accessToken, auth.scope === "account" ? "account" : "profile");
+      setAccessToken(stored.accessToken);
+      const destination = await initializeProfileSession(restored, auth, id);
+      if (active) setScreen(destination);
+    };
+    // Network/storage failures must not discard a valid pairing or expose
+    // content under a stale profile. Retrying repeats the whole selection.
+    restore().catch(() => { if (active) setBootError(true); });
     return () => { active = false; };
   }, [beginPairing, initializeProfileSession, bootAttempt]);
 
@@ -471,7 +505,8 @@ function TvApp() {
   }, [createPairing, instanceUrl, pairingFromSettings, pairingInstanceUrl]);
 
   const signOut = useCallback(async () => {
-    try { await api?.logout(); } catch { /* Local cleanup still signs this television out. */ }
+    // Local cleanup still signs this television out when the server is unreachable.
+    await api?.logout().catch(() => undefined);
     await clearAccessToken();
     await systemProfilesNative.writePreference(null);
     setLinkedProfile(null);
@@ -548,7 +583,13 @@ function TvApp() {
     setSystemProfilesEnabled(enabled);
   }, [linkCurrentProfile]);
 
+  const changeFeedDayDividers = useCallback(async (enabled: boolean) => {
+    await api?.updateSettings({ feed_day_dividers: enabled ? "1" : "0" });
+    setFeedDayDividers(enabled);
+  }, [api]);
+
   const openChannel = useCallback((channelId: string) => {
+    cancelFocusReturn.current?.();
     setVideoActionRequest(null);
     setSelected(null);
     setSelectedChannelId(channelId);
@@ -560,7 +601,36 @@ function TvApp() {
   const openChannelResult = useCallback((channel: import("./src/types").Channel) => openChannel(channel.channel_id), [openChannel]);
 
   const openVideoActions = useCallback((video: Video, onChange: (updated: Video) => void, options?: VideoActionOptions) => {
+    // Actions opened from the details page return to its own button.
+    actionReturnFocus.current = screenRef.current === "detail" ? null : lastActivatedVideoTarget();
     setVideoActionRequest({ video, onChange, options });
+  }, []);
+  // Rejecting or finishing a video removes its card. If the card held focus,
+  // UIKit would jump to an arbitrary one and scroll there. So the menu closes,
+  // focus moves to the neighbour, and only then does the card leave the list.
+  const closeVideoActions = useCallback(() => {
+    const target = actionReturnFocus.current;
+    const remove = pendingRemoval.current;
+    actionReturnFocus.current = null;
+    pendingRemoval.current = null;
+    setVideoActionRequest(null);
+    if (!remove) return;
+    if (!target?.next) {
+      remove();
+      if (target) returnFocusTo(target);
+      return;
+    }
+    const next = target.next;
+    let removed = false;
+    const finish = () => { if (!removed) { removed = true; remove(); } };
+    cancelFocusReturn.current?.();
+    let active = true;
+    const cancel = restoreFocus<TvView>(next, (view) => requestTvFocus(view, () => active), undefined, undefined, finish);
+    cancelFocusReturn.current = () => { active = false; cancel(); finish(); };
+  }, [returnFocusTo]);
+  const changeActionVideo = useCallback((request: VideoActionRequest, updated: Video) => {
+    if (actionReturnFocus.current && request.options?.leavesList?.(updated)) pendingRemoval.current = () => request.onChange(updated);
+    else request.onChange(updated);
   }, []);
 
   const closeChannel = useCallback(() => {
@@ -652,7 +722,7 @@ function TvApp() {
       />
     );
   } else if (browsingScreen === "/settings" && api) {
-    content = <SettingsScreen systemProfiles={{ available: systemProfilesNative.available, enabled: systemProfilesEnabled, canRemember: canRememberSystemProfile,
+    content = <SettingsScreen feedDayDividers={profileState?.active.is_child ? null : { enabled: feedDayDividers, onChange: changeFeedDayDividers }} systemProfiles={{ available: systemProfilesNative.available, enabled: systemProfilesEnabled, canRemember: canRememberSystemProfile,
       canLink: Boolean(profileState?.active.uuid),
       linkedName: profileState?.profiles.find((profile) => profile.uuid === linkedProfile?.profileUuid)?.name ?? null,
       isCurrentLinked: Boolean(profileState?.active.uuid && profileState.active.uuid === linkedProfile?.profileUuid),
@@ -703,6 +773,7 @@ function TvApp() {
         destination={browsingScreen}
         focusRequest={contentFocusRequest}
         feedSort={feedSort}
+        dayDividers={feedDayDividers ? timeZone : null}
         language={language}
         profileFocusTarget={topBarTarget ?? profileFocusTarget}
         showTopChannels={showTopChannels}
@@ -725,15 +796,15 @@ function TvApp() {
     <ViewportProvider value={canvas}>
     <View style={[styles.canvas, canvasStyle]}>
     {launchRevealing ? <TvFocusScope style={styles.root}>
-      {screen !== "detail" && browsingScreen === "/" && api
-        ? <TvHomeBackdrop api={api} controller={backdropController} height={height} opacity={backdropOpacity} />
+      {browsingScreen === "/" && api
+        ? <TvHomeBackdrop api={api} controller={backdropController} height={height} cover={backdropCover} />
         : null}
       {inShell && shellDestination && (
         <TvSidebar
           brandName={brandName} brandColor={brandColor} onExpandedChange={setSidebarExpanded}
           current={shellDestination}
           navConfig={sidebarNav}
-          contentFocusTarget={contentFocusTarget ?? undefined}
+          contentFocusTarget={(nativeFocusMemory ? contentMemory : null) ?? contentFocusTarget ?? undefined}
           focusable={!shellFocus.pending}
           focusRequest={shellFocus.sidebarRequest}
           onNavigate={navigate}
@@ -763,28 +834,35 @@ function TvApp() {
         />
       )}
       </TvSurface></View></TVFocusGuideView> : null}
-      <TVFocusGuideView focusable={screen !== "detail"}
-        onFocus={shellFocus.onContentFocus}
+      <TVFocusGuideView ref={(view) => { contentGuide.current = view as TvFocusGuide | null; }} focusable={screen !== "detail"}
+        onFocus={(event) => {
+          const tag = Number(event.nativeEvent.target);
+          if (tag) lastContentFocus.current = { screen: browsingScreen, tag };
+          shellFocus.onContentFocus();
+        }}
         accessibilityElementsHidden={screen === "detail"} importantForAccessibility={screen === "detail" ? "no-hide-descendants" : "auto"}
-        style={[styles.content, hasShell && styles.contentWithSidebar, screen === "detail" && styles.hidden]}>
+        style={[styles.content, hasShell && styles.contentWithSidebar]}>
         <TvContentFocusRequests.Provider value={shellFocus.contentFocusAllowed && !queueVisible && !profileMenuVisible && !videoActionRequest}>
-          <TvGlassVisibility visible={screen !== "detail"}>
-          <TvScreenTransition key={browsingScreen === "playlist" ? "/followed-playlists" : browsingScreen}>{content}</TvScreenTransition>
-          </TvGlassVisibility>
+          <TvFocusMemory ref={setContentMemory} style={styles.contentMemory}>
+            <TvScreenTransition key={browsingScreen === "playlist" ? "/followed-playlists" : browsingScreen}>{content}</TvScreenTransition>
+          </TvFocusMemory>
         </TvContentFocusRequests.Provider>
       </TVFocusGuideView>
-      {detailContent ? <View key={`${selected?.video_id}:${videoOpenRequest}`} style={StyleSheet.absoluteFill}>
+      {detailContent ? <View key={`${selected?.video_id}:${videoOpenRequest}`} style={[StyleSheet.absoluteFill, styles.detail]}>
         {autoplay ? detailContent : <TvScreenTransition>{detailContent}</TvScreenTransition>}
       </View> : null}
       {api ? (
         <TvVideoActionMenu
           actionConfig={videoActionConfig}
           api={api}
-          onClose={() => setVideoActionRequest(null)}
+          onClose={closeVideoActions}
           onOpenChannel={openChannel}
-          onRemove={videoActionRequest?.options?.onRemove}
+          onRemove={videoActionRequest?.options?.onRemove ? async () => {
+            await videoActionRequest.options!.onRemove!();
+            pendingRemoval.current = videoActionRequest.options!.onRemoved ?? null;
+          } : undefined}
           onVideoChange={(updated) => {
-            videoActionRequest?.onChange(updated);
+            if (videoActionRequest) changeActionVideo(videoActionRequest, updated);
             setVideoActionRequest((current) => current ? { ...current, video: updated } : null);
             setSelected((current) => current?.video_id === updated.video_id ? updated : current);
           }}
@@ -813,9 +891,13 @@ const styles = StyleSheet.create({
   // No flex here: the canvas is sized in design points, not by its parent.
   canvas: { backgroundColor: colors.background },
   root: { flex: 1, width: "100%", height: "100%", backgroundColor: colors.background },
+  backdropCover: { backgroundColor: colors.background },
+  // Covers the browse screen, which stays mounted and visible underneath: its
+  // guide already takes it out of the focus engine, and hiding it with opacity
+  // destroys every glass effect it contains.
+  detail: { backgroundColor: colors.background },
   content: { flex: 1 },
-  // Preserve list measurements, scroll offset and mounted cells under AVKit.
-  hidden: { opacity: 0 },
+  contentMemory: { flex: 1 },
   contentWithSidebar: { marginLeft: sidebarRailWidth },
   boot: { flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" },
   queueTrigger: { paddingHorizontal: 20, minWidth: topBarMetrics.height },

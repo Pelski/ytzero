@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import { AccessibilityInfo, Animated } from "react-native";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { AccessibilityInfo, Animated, useAnimatedValue } from "react-native";
 import { getIncreasedContrast, observeIncreasedContrast } from "./systemAppearance";
 
 export const motion = {
@@ -53,7 +53,7 @@ export const useIncreasedContrast = () => useContext(IncreasedContrast);
 
 export function useTvScale(focused: boolean, pressed = false, focusScale = motion.buttonScale) {
   const reduced = useReducedMotion();
-  const scale = useRef(new Animated.Value(1)).current;
+  const scale = useAnimatedValue(1);
   useEffect(() => {
     scale.stopAnimation();
     if (reduced) { scale.setValue(1); return; }

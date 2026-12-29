@@ -829,6 +829,9 @@ contains no token, digest, signing key or label.
   No server backup adapter or archive shape changes; restoring old backups leaves
   the local preference unchanged. On tvOS it uses the user-independent Keychain;
   the existing preference migrates without changing its value.
+- The Apple TV app keeps up to 256 MB of HTTP responses in the system URL cache
+  (mostly thumbnails). It is a **rebuildable cache** on that television, which
+  tvOS may empty at any time, and never enters a server backup.
 
 - The last active profile id stored in browser `localStorage` is a
   machine-bound presentation convenience. It is scoped to that browser and

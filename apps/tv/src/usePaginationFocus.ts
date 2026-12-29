@@ -1,30 +1,25 @@
 import { type TvView } from "./tvTypes";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { requestTvFocus } from "./focus";
-import { isPaginationEdge, PaginationFocus } from "./paginationFocus";
+import { isGridBottom, type GridSection } from "./gridRows";
+import { PaginationFocus } from "./paginationFocus";
 
-export function usePaginationFocus(ids: readonly string[], columns: number, enabled: boolean, scope: string) {
+export function usePaginationFocus(ids: readonly string[], columns: number, enabled: boolean, scope: string, sections?: readonly GridSection[]) {
+  // `memory` is deliberately replaced with its scope, which it never reads;
+  // React Compiler would treat that dependency as unnecessary.
+  "use no memo";
   const memory = useMemo(() => new PaginationFocus<TvView>(), [scope]);
   const idsRef = useRef(ids);
   idsRef.current = ids;
   const buttonFocused = useRef(false);
   const [button, setButton] = useState<TvView | null>(null);
   const [up, setUp] = useState<TvView | null>(null);
-  const callbacks = useMemo(() => new Map<string, { forward?: (view: TvView | null) => void; ref: (view: TvView | null) => void }>(), [memory]);
   useEffect(() => () => memory.cancel(), [memory]);
-  useEffect(() => {
-    const current = new Set(ids);
-    for (const id of callbacks.keys()) if (!current.has(id)) callbacks.delete(id);
-  }, [callbacks, ids]);
+  useEffect(() => { memory.prune(ids); }, [ids, memory]);
 
-  const itemRef = useCallback((id: string, forward?: (view: TvView | null) => void) => {
-    let entry = callbacks.get(id);
-    if (!entry || entry.forward !== forward) {
-      entry = { forward, ref: (view) => { memory.register(id, view); forward?.(view); } };
-      callbacks.set(id, entry);
-    }
-    return entry.ref;
-  }, [callbacks, memory]);
+  const itemTarget = useCallback((id: string, forward?: (view: TvView | null) => void) => memory.refFor(id, forward), [memory]);
+  const itemView = useCallback((id: string) => memory.get(id), [memory]);
+  const focusAfterRemoval = useCallback((id: string) => memory.neighbour(idsRef.current, id), [memory]);
   const onItemFocus = useCallback((id: string, focused: boolean) => {
     if (focused) {
       memory.remember(id);
@@ -32,8 +27,8 @@ export function usePaginationFocus(ids: readonly string[], columns: number, enab
   }, [memory]);
 
   const down = useCallback((index: number) => (
-    enabled && isPaginationEdge(index, idsRef.current.length, columns) ? button ?? undefined : undefined
-  ), [button, columns, enabled]);
+    enabled && isGridBottom(index, idsRef.current.length, columns, sections) ? button ?? undefined : undefined
+  ), [button, columns, enabled, sections]);
   const onButtonFocus = useCallback(() => {
     buttonFocused.current = true;
     setUp(memory.target(idsRef.current));
@@ -48,14 +43,16 @@ export function usePaginationFocus(ids: readonly string[], columns: number, enab
   const destinations = useMemo(() => button ? [button] : undefined, [button]);
 
   return useMemo(() => ({
-    itemRef,
+    itemTarget,
+    itemView,
+    focusAfterRemoval,
     onItemFocus,
     down,
-    buttonRef: setButton,
+    setButton,
     destinations,
     onButtonFocus,
     onButtonBlur,
     up: up ?? undefined,
     load,
-  }), [destinations, down, itemRef, load, onButtonBlur, onButtonFocus, onItemFocus, up]);
+  }), [destinations, down, focusAfterRemoval, itemTarget, itemView, load, onButtonBlur, onButtonFocus, onItemFocus, up]);
 }

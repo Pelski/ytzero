@@ -25,17 +25,18 @@ export function TvSurface({ children, radius = 36, material = "glass" }: {
   </>;
 }
 
-/** Floating navigation uses glass; content rows lift on focus. Descendants of
- * a glass panel share its material and only add a quiet interaction fill. */
+/** Floating navigation uses glass; content rows gain a plain plate on focus:
+ * creating a glass effect for every focus move flashes and stalls the main
+ * thread. Descendants of a glass panel share its material and only add a fill. */
 export function TvControlSurface({ radius = 33, focused = false, filled = true, emphasized = false, floating = false }: {
   radius?: number; focused?: boolean; filled?: boolean; emphasized?: boolean; floating?: boolean;
 }) {
   const parent = useContext(Surface);
   const contrast = useIncreasedContrast();
   const opaque = useReducedTransparency();
-  const glass = (focused || floating) && parent === "content" && !contrast && !opaque;
+  const glass = floating && parent === "content" && !contrast && !opaque;
   const backgroundColor = focused
-    ? contrast || opaque ? colors.focusStrong : colors.focusFill
+    ? contrast || opaque ? colors.focusStrong : glass || parent === "glass" ? colors.focusFill : colors.focusPlate
     : !filled ? "transparent"
     : glass ? "transparent"
     : contrast ? colors.surface

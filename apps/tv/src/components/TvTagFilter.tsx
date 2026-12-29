@@ -1,9 +1,9 @@
-import { forwardRef, useCallback, useMemo, useRef, type Ref } from "react";
+import { forwardRef, memo, useCallback, useMemo, useRef, type Ref } from "react";
 import { StyleSheet, Text, View, type ListRenderItemInfo } from "react-native";
 import { requestTvFocus } from "../focus";
 import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
 import type { Tag } from "../types";
-import { colors } from "../theme";
+import { colors, screenPadding } from "../theme";
 import { TvHorizontalList } from "./TvHorizontalList";
 import { TvPressable } from "./TvPressable";
 import { TvControlSurface } from "./TvSurface";
@@ -22,7 +22,7 @@ type Props = {
 
 const tagKey = (tag: Tag) => String(tag.id);
 
-export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown, firstTagRef, onToggle, onClear, clearLabel, onFocusChange }: Props) {
+export const TvTagFilter = memo(function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown, firstTagRef, onToggle, onClear, clearLabel, onFocusChange }: Props) {
   const firstChipRef = useRef<TvView>(null);
   const clear = useCallback(async () => {
     // Move off the Clear button before clearing selection removes that button.
@@ -30,10 +30,6 @@ export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown,
     onClear();
   }, [onClear]);
   const changeFocus = useCallback((focused: boolean) => { onFocusChange?.(focused); }, [onFocusChange]);
-  const setRootRef = useCallback((target: TvView | null) => {
-    if (typeof firstTagRef === "function") firstTagRef(target);
-    else if (firstTagRef) firstTagRef.current = target;
-  }, [firstTagRef]);
   const selectedTags = useMemo(() => new Set(selected), [selected]);
   const renderTag = useCallback(({ item: tag, index }: ListRenderItemInfo<Tag>) => (
     <TagChip
@@ -48,7 +44,7 @@ export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown,
   ), [changeFocus, nextFocusDown, onToggle, profileFocusTarget, selectedTags]);
   if (tags.length === 0) return null;
   return (
-    <TVFocusGuideView ref={setRootRef} autoFocus style={styles.row}>
+    <TVFocusGuideView ref={firstTagRef} autoFocus style={styles.row}>
       <TvHorizontalList
         data={tags}
         initialNumToRender={8}
@@ -68,7 +64,7 @@ export function TvTagFilter({ tags, selected, profileFocusTarget, nextFocusDown,
       />
     </TVFocusGuideView>
   );
-}
+});
 
 const TagChip = forwardRef<TvView, { tag: Tag; selected: boolean; nextFocusUp?: FocusDestination; nextFocusDown?: FocusDestination; onFocusChange: (focused: boolean) => void; onPress: () => void }>(function TagChip(
   { tag, selected, nextFocusUp, nextFocusDown, onFocusChange, onPress },
@@ -84,7 +80,7 @@ const TagChip = forwardRef<TvView, { tag: Tag; selected: boolean; nextFocusUp?: 
       onFocus={() => onFocusChange(true)}
       onBlur={() => onFocusChange(false)}
       onPress={onPress}
-      style={({ focused, pressed }) => [styles.chip, focused && styles.chipFocused, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, pressed && styles.pressed]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={33} focused={focused} emphasized={selected} />
@@ -110,7 +106,7 @@ function ClearChip({ label, nextFocusUp, nextFocusDown, onFocusChange, onPress }
       onFocus={() => onFocusChange(true)}
       onBlur={() => onFocusChange(false)}
       onPress={onPress}
-      style={({ focused, pressed }) => [styles.chip, styles.clearChip, focused && styles.chipFocused, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.chip, styles.clearChip, pressed && styles.pressed]}
     >
       {({ focused }) => <>
         <TvControlSurface radius={33} focused={focused} filled={false} />
@@ -122,11 +118,10 @@ function ClearChip({ label, nextFocusUp, nextFocusDown, onFocusChange, onPress }
 }
 
 const styles = StyleSheet.create({
-  row: { width: "100%", height: 90, marginTop: 20 },
+  row: { alignSelf: "stretch", marginRight: -screenPadding, height: 90, marginTop: 20 },
   scrollerWrap: { flex: 1, minWidth: 0, overflow: "hidden" },
-  scroller: { alignItems: "center", gap: 12, paddingVertical: 8, paddingHorizontal: 20 },
+  scroller: { alignItems: "center", gap: 12, paddingVertical: 8, paddingLeft: 20, paddingRight: 20 + screenPadding },
   chip: { minHeight: 66, paddingHorizontal: 22, borderRadius: 33, flexDirection: "row", alignItems: "center", gap: 10 },
-  chipFocused: { shadowColor: colors.black, shadowOpacity: 0.58, shadowRadius: 17, shadowOffset: { width: 0, height: 9 } },
   pressed: { opacity: 0.72 },
   label: { color: colors.text, fontSize: 23, fontWeight: "600" },
   labelFocused: { color: colors.text },

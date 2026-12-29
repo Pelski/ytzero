@@ -6,7 +6,8 @@ import { ApiError, type YtZeroApi } from "../api";
 import type { Translate } from "../i18n";
 import { PlaybackProgress, validPlaybackPosition, type PlaybackResult } from "../playback";
 import { PlaybackBuffer, type BufferedPlayback } from "../playbackBuffer";
-import type { Video } from "../types";
+import type { Language, Video } from "../types";
+import { formatVideoCardMetadata } from "../videoMetadata";
 import { colors, typography, screenPadding } from "../theme";
 import { TvBackButton } from "./TvBackButton";
 import { TvButton } from "./TvButton";
@@ -15,7 +16,7 @@ import { dismissPlayer, playPlayer, pausePlayer, seekPlayer, setPlayerMetadata, 
 import { waitForPlayerAttachment } from "../playerAttachment";
 import { reportPlaybackDiagnostic } from "../reportPlaybackDiagnostic";
 import type { PlaybackStage } from "../playbackDiagnostics";
-import { clearPlayerQueue, subscribePlayerQueue, updatePlayerQueue } from "../playerQueueControl";
+import { clearPlayerQueue, showPlayerDetails, subscribePlayerQueue, updatePlayerQueue } from "../playerQueueControl";
 import { shortsNavigation, type PlaybackQueueContext } from "../playbackQueue";
 import { focusWhenReady, suspendBackgroundFocusRedirects } from "../focus";
 import { TvFocusScope } from "./TvFocusScope";
@@ -23,7 +24,7 @@ import { useTvModalBack } from "../useTvModalBack";
 import { TvModalCanvas } from "./TvModalCanvas";
 
 type Props = {
-  api: YtZeroApi; video: Video; startPosition: number; incognito: boolean; isChild: boolean; t: Translate;
+  api: YtZeroApi; video: Video; startPosition: number; incognito: boolean; isChild: boolean; language: Language; t: Translate;
   queueVideos: Video[]; nextVideo: Video | null; previousVideo: Video | null; queueLoading: boolean;
   advanceOnEnd: boolean; queueContext: PlaybackQueueContext | null;
   onAdvance: (video: Video) => void;
@@ -187,6 +188,22 @@ export function TvNativePlayer(props: Props) {
   };
   handleFailure.current = (entry, cause) => { if (session.current?.entry === entry) fail(playbackFailure(cause), "load", cause); };
 
+  const openPage = () => { showDetails.current = true; void exitPresentation(); };
+
+  /** Reading about the video must not stop it: the panel opens over AVKit. */
+  const showDetailsPanel = async (entry: BufferedPlayback) => {
+    // Some lists carry no description; the details endpoint does.
+    const details = entry.video.description ? entry.video : await api.video(entry.video.video_id).then((page) => page.video, () => entry.video);
+    if (!alive.current || closing.current || failure.current || session.current?.entry !== entry) return;
+    const { language: locale, t: translate } = latest.current;
+    const shown = await showPlayerDetails(entry.player, {
+      id: entry.video.video_id, title: entry.video.title,
+      subtitle: [entry.video.channel_title, formatVideoCardMetadata(details, locale, translate("views"))].filter(Boolean).join("  •  "),
+      description: details.description.trim(), openLabel: translate("openVideoPage"),
+    }).catch(() => false);
+    if (!shown && alive.current && session.current?.entry === entry) openPage();
+  };
+
   const advance = async (target: Video) => {
     const current = session.current;
     if (!current || closing.current || switching.current || failure.current || target.video_id === current.entry.video.video_id) return;
@@ -327,7 +344,8 @@ export function TvNativePlayer(props: Props) {
   useEffect(() => {
     const subscription = subscribePlayerQueue(({ currentId, videoId, action }) => {
       if (currentId !== session.current?.entry.video.video_id || closing.current || switching.current || failure.current) return;
-      if (action === "details") { showDetails.current = true; void exitPresentation(); return; }
+      if (action === "details") { void showDetailsPanel(session.current.entry); return; }
+      if (action === "page") { openPage(); return; }
       const state = latest.current;
       const target = [...state.queueVideos, state.nextVideo, state.previousVideo].find((item) => item?.video_id === videoId);
       if (target) void advance(target);

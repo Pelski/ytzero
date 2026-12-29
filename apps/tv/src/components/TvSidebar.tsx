@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Easing, findNodeHandle, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, Easing, findNodeHandle, ScrollView, StyleSheet, useAnimatedValue, View } from "react-native";
 import { requestTvFocus } from "../focus";
 import type { Translate } from "../i18n";
 import { type FocusDestination, TVFocusGuideView, type TvView, focusTag } from "../tvTypes";
@@ -10,6 +10,8 @@ import { LogoMark } from "./Logo";
 import { SidebarIcon } from "./SidebarIcon";
 import { TvPressable } from "./TvPressable";
 import { TvControlSurface, TvSurface } from "./TvSurface";
+
+const hiddenWidth = sidebarExpandedWidth - sidebarRailWidth;
 
 type Props = {
   brandName: string;
@@ -132,14 +134,12 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
   const contentFocusHandle = typeof contentFocusTarget === "number"
     ? contentFocusTarget
     : contentFocusTarget ? findNodeHandle(contentFocusTarget) ?? undefined : undefined;
-  const progress = useRef(new Animated.Value(0)).current;
-  const clipWidth = useRef(new Animated.Value(sidebarRailWidth)).current;
+  const progress = useAnimatedValue(0);
+  const reveal = useAnimatedValue(0);
   const reduced = useReducedMotion();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const animateNextExpansion = useRef(true);
   const handledFocusRequest = useRef(focusRequest);
-  const expandedChange = useRef(onExpandedChange);
-  expandedChange.current = onExpandedChange;
 
   const clearCloseTimer = useCallback(() => {
     if (!closeTimer.current) return;
@@ -152,16 +152,16 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
   }, []);
   const updateExpanded = useCallback((next: boolean, animate = true) => {
     if (!animate) {
-      clipWidth.stopAnimation();
+      reveal.stopAnimation();
       progress.stopAnimation();
-      clipWidth.setValue(next ? sidebarExpandedWidth : sidebarRailWidth);
+      reveal.setValue(next ? 1 : 0);
       progress.setValue(next ? 1 : 0);
     }
     if (expandedRef.current === next) return;
     expandedRef.current = next;
     animateNextExpansion.current = animate;
     setExpanded(next);
-  }, [clipWidth, progress]);
+  }, [progress, reveal]);
   const open = useCallback((_key: string) => {
     if (!focusable) return;
     clearCloseTimer();
@@ -195,27 +195,25 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
     const frame = requestAnimationFrame(() => { void requestTvFocus(entryTarget); });
     return () => cancelAnimationFrame(frame);
   }, [entryTarget, focusable, focusRequest]);
-  useEffect(() => { expandedChange.current(expanded); }, [expanded]);
-  useEffect(() => () => { expandedChange.current(false); }, []);
+  useEffect(() => { onExpandedChange(expanded); }, [expanded, onExpandedChange]);
+  useEffect(() => () => onExpandedChange(false), [onExpandedChange]);
 
   useEffect(() => {
-    clipWidth.stopAnimation();
+    reveal.stopAnimation();
     progress.stopAnimation();
     const animate = animateNextExpansion.current;
     animateNextExpansion.current = true;
     if (reduced || !animate) {
-      clipWidth.setValue(expanded ? sidebarExpandedWidth : sidebarRailWidth);
+      reveal.setValue(expanded ? 1 : 0);
       progress.setValue(expanded ? 1 : 0);
       return;
     }
-    // Only the clipping viewport changes size. The Liquid Glass material below
-    // keeps expanded bounds, avoiding a blur re-layout on every animation frame.
-    const reveal = Animated.timing(clipWidth, {
-      toValue: expanded ? sidebarExpandedWidth : sidebarRailWidth,
+    const opening = Animated.timing(reveal, {
+      toValue: expanded ? 1 : 0,
       duration: 210,
       easing: Easing.inOut(Easing.ease),
       isInteraction: false,
-      useNativeDriver: false,
+      useNativeDriver: true,
     });
     const labels = Animated.spring(progress, {
       toValue: expanded ? 1 : 0,
@@ -223,10 +221,10 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
       isInteraction: false,
       useNativeDriver: true,
     });
-    reveal.start();
+    opening.start();
     labels.start();
-    return () => { reveal.stop(); labels.stop(); };
-  }, [clipWidth, expanded, progress, reduced]);
+    return () => { opening.stop(); labels.stop(); };
+  }, [expanded, progress, reduced, reveal]);
 
   useEffect(() => clearCloseTimer, [clearCloseTimer]);
 
@@ -241,6 +239,12 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
     outputRange: [-10, -10, 0],
     extrapolate: "clamp",
   }), [progress]);
+
+  // The clipping viewport slides out from under the left edge while its content
+  // slides back by the same distance. Nothing changes size, so neither the glass
+  // nor the layout is recomputed during the animation, and it runs natively.
+  const clipShift = useMemo(() => reveal.interpolate({ inputRange: [0, 1], outputRange: [-hiddenWidth, 0] }), [reveal]);
+  const contentShift = useMemo(() => reveal.interpolate({ inputRange: [0, 1], outputRange: [hiddenWidth, 0] }), [reveal]);
 
   const entry = (item: TvNavigationItem) => (
     <SidebarEntry
@@ -263,8 +267,8 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
 
   return (
     <>
-      <Animated.View pointerEvents="box-none" style={[styles.sidebar, { width: clipWidth }]}>
-        <View style={styles.material}>
+      <Animated.View pointerEvents="box-none" style={[styles.sidebar, { transform: [{ translateX: clipShift }] }]}>
+        <Animated.View style={[styles.material, { transform: [{ translateX: contentShift }] }]}>
         <TvSurface radius={40}>
           <TVFocusGuideView autoFocus focusable={focusable} destinations={!expanded && entryTarget ? [entryTarget] : undefined} trapFocusLeft style={styles.focusGuide}>
             <View style={styles.brand}>
@@ -296,7 +300,7 @@ export function TvSidebar({ brandName, brandColor, onExpandedChange, current, na
             </ScrollView>
           </TVFocusGuideView>
         </TvSurface>
-        </View>
+        </Animated.View>
       </Animated.View>
       {focusable && !expanded && entryTarget && (
         <TVFocusGuideView destinations={[entryTarget]} style={styles.sidebarFocusBridge} />
@@ -315,12 +319,9 @@ const styles = StyleSheet.create({
     left: 24,
     top: 32,
     bottom: 32,
+    width: sidebarExpandedWidth,
     borderRadius: 40,
     overflow: "hidden",
-    shadowColor: colors.black,
-    shadowOpacity: 0.58,
-    shadowRadius: 30,
-    shadowOffset: { width: 16, height: 0 },
   },
   material: { flex: 1, width: sidebarExpandedWidth },
   contentFocusBridge: { position: "absolute", zIndex: 101, left: sidebarExpandedWidth + 24, top: 0, bottom: 0, width: 240 },
