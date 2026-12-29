@@ -42,6 +42,8 @@ export interface DownloadSettingDefinition {
   defaultValue: DownloadSettingValue;
 }
 
+export const DOWNLOAD_PREFETCH_MAX = 10;
+
 export const DL_DEFAULTS = {
   quality: "1080",
   compatible_format: 0,
@@ -132,14 +134,16 @@ export const DOWNLOADS_SETTINGS: DownloadSettingSource[] = [
     defaultValue: DL_DEFAULTS.default_player,
   },
   {
+    // Was a toggle: stored 0 and 1 keep their meaning as "off" and "one video".
     key: "prefetch_next_playlist_video",
-    type: "toggle",
-    label: { en: "Pre-download the next playlist video", pl: "Pobieraj następny film z playlisty z wyprzedzeniem", de: "Nächstes Playlist-Video vorab herunterladen" },
+    type: "slider",
+    label: { en: "Pre-download upcoming videos", pl: "Pobieraj kolejne filmy z wyprzedzeniem", de: "Kommende Videos vorab herunterladen" },
     description: {
-      en: "While a playlist video is playing, queue only the next video for download.",
-      pl: "Podczas oglądania filmu z playlisty dodaje do pobierania tylko następny film.",
-      de: "Während ein Playlist-Video läuft, wird nur das nächste Video zum Download vorgemerkt.",
+      en: "While you watch a playlist or Watch later, queues this many of the next videos for download. Set to 0 to turn it off.",
+      pl: "Podczas oglądania playlisty lub listy „Do obejrzenia” dodaje do pobierania tyle kolejnych filmów. Ustaw 0, aby wyłączyć.",
+      de: "Merkt beim Ansehen einer Playlist oder von „Später ansehen“ so viele der nächsten Videos zum Download vor. 0 schaltet dies aus.",
     },
+    min: 0, max: DOWNLOAD_PREFETCH_MAX, step: 1,
     defaultValue: DL_DEFAULTS.prefetch_next_playlist_video,
   },
   {

@@ -383,6 +383,8 @@ export const api = {
   watch: (id: string, playbackContext?: PlaybackQueueContext) => http(`/videos/${id}/watch`, { method: "POST", body: JSON.stringify(playbackContext ? { playback_context: playbackContext } : {}) }),
   playbackAdjacent: (id: string, direction: "oldest" | "newest", context: PlaybackQueueContext, relative: "next" | "previous" = "next") =>
     http<{ video_id: string | null }>("/playback/adjacent", { method: "POST", body: JSON.stringify({ video_id: id, direction, relative, context }) }),
+  playbackUpcoming: (id: string, direction: "oldest" | "newest", context: PlaybackQueueContext, limit: number) =>
+    http<{ video_ids: string[] }>("/playback/upcoming", { method: "POST", body: JSON.stringify({ video_id: id, direction, limit, context }) }),
   complete: (id: string) => http(`/videos/${id}/complete`, { method: "POST" }),
   markUnwatched: (id: string) => http(`/videos/${id}/complete`, { method: "DELETE" }),
   likeVideo: (id: string, liked: boolean) =>

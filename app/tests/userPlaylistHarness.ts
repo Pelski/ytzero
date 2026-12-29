@@ -38,6 +38,30 @@ assert.deepEqual((await entries()).map((row) => row.video_id), ["video000003", "
 await database.prepare("DELETE FROM user_playlist_videos WHERE playlist_id=? AND video_id='video000002'").run(playlist.id);
 assert.equal((await request(`/playlists/${playlist.id}/videos/order`, "PUT", { video_ids: ["video000002", "video000001"] })).status, 200);
 assert.deepEqual((await entries()).map((row) => row.video_id), ["video000001", "video000003", "video000004"]);
+// The chosen order belongs to the playlist; ?sort= only overrides one request.
+const listed = async (query = "") => { const page = await (await request(`/playlists/${playlist.id}${query}`)).json(); return { sort: page.sort, ids: page.videos.map((video: { video_id: string }) => video.video_id) }; };
+await database.prepare("UPDATE videos SET published_at='2026-01-01' WHERE channel_id='UC-temp'").run();
+assert.equal((await listed()).sort, "added-newest");
+for (const video_sort of ["unknown", 1, {}]) assert.equal((await request(`/playlists/${playlist.id}`, "PUT", { video_sort })).status, 400);
+assert.equal((await request(`/playlists/${playlist.id}`, "PUT", { video_sort: "title-desc" }, other)).status, 404);
+assert.equal((await request(`/playlists/${playlist.id}`, "PUT", { video_sort: "title-desc" })).status, 200);
+assert.deepEqual(await listed(), { sort: "title-desc", ids: ["video000004", "video000003", "video000001"] });
+assert.deepEqual(await listed("?sort=playlist-order"), { sort: "playlist-order", ids: ["video000001", "video000003", "video000004"] });
+assert.equal((await request(`/playlists/${playlist.id}`, "PUT", { name: "Renamed" })).status, 200);
+assert.equal((await listed()).sort, "title-desc");
+// Pre-download asks for several upcoming videos, from a playlist or Watch later.
+const upcoming = async (video_id: string, context: unknown, limit: unknown, session = token) => request("/playback/upcoming", "POST", { video_id, context, limit, direction: "newest" }, session);
+const { portable_uuid: playlistUuid } = (await database.prepare("SELECT portable_uuid FROM user_playlists WHERE id=?").get<{ portable_uuid: string }>(playlist.id))!;
+const playlistContext = { version: 1, kind: "user-playlist", playlistUuid, sort: "title-desc" };
+assert.deepEqual(await (await upcoming("video000004", playlistContext, 5)).json(), { video_ids: ["video000003", "video000001"] });
+assert.deepEqual(await (await upcoming("video000004", playlistContext, 1)).json(), { video_ids: ["video000003"] });
+assert.deepEqual(await (await upcoming("video000004", playlistContext, 5, other)).json(), { video_ids: [] });
+for (const limit of [0, 11, 1.5, "x"]) assert.equal((await upcoming("video000004", playlistContext, limit)).status, 400);
+for (const [index, id] of ["video000001", "video000003", "video000004"].entries()) {
+  await database.prepare("INSERT INTO user_videos(user_id,video_id,status,bucket,queued_at,show_from) VALUES(1,?,'queued','today','2026-01-01',?)").run(id, `2026-01-0${index + 1}`);
+}
+assert.deepEqual(await (await upcoming("video000001", { version: 1, kind: "watchlist", sort: "schedule", dueOnly: false }, 2)).json(), { video_ids: ["video000003", "video000004"] });
+await database.prepare("DELETE FROM user_videos WHERE user_id=1").run();
 const inPlaylist = await request("/external/video000001", "DELETE");
 assert.equal(inPlaylist.status, 409);
 assert.equal((await inPlaylist.json() as { code: string }).code, "playlist_video_in_use");

@@ -104,7 +104,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const commentsMode = normalizeWatchCommentsMode(settings?.watch_show_comments);
   const showComments = commentsMode !== "disabled";
   const [downloadSubtitleLanguages, setDownloadSubtitleLanguages] = useState<string[]>([]);
-  const [prefetchNextPlaylistVideo, setPrefetchNextPlaylistVideo] = useState(false);
+  const [prefetchCount, setPrefetchCount] = useState(0);
 
   useEffect(() => {
     const loadSocial = async (fresh = false) => {
@@ -213,6 +213,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const nextInPlaylistRef = useRef<string | null>(null);
   const playlistItemsRef = useRef<HTMLDivElement>(null);
   const activePlaylistItemRef = useRef<HTMLAnchorElement>(null);
+  const queueDirection = isContinuousPlaylistQueue(playbackQueue) || settings?.feed_autoplay_direction === "newest" ? "newest" : "oldest";
   // Prefetch the next durable queue item. End-of-video policy decides whether
   // a feed merely offers it or an explicitly ordered playlist advances to it.
   const {
@@ -223,13 +224,12 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
     play: goToUpNextVideo,
     playPrefetched: playNextQueueVideo,
     playPrevious: playPreviousQueueVideo,
-    prefetched: prefetchedQueueVideo,
     show: showUpNextVideo,
     skip: skipUpNextVideo,
     video: upNextVideo,
   } = useUpNextQueue({
     currentVideoId: id,
-    direction: isContinuousPlaylistQueue(playbackQueue) || settings?.feed_autoplay_direction === "newest" ? "newest" : "oldest",
+    direction: queueDirection,
     navigate,
     queue: playlistId ? null : playbackQueue,
   });
@@ -305,7 +305,7 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
       const experimentalStreaming = downloadsEnabled && Number(downloadConfig?.settings.experimental_streaming) === 1;
       const defaultPlayer = downloadConfig?.settings.default_player === "direct" ? "direct" : "youtube";
       if (cancelled) return;
-      setPrefetchNextPlaylistVideo(downloadsEnabled && Number(downloadConfig?.settings.prefetch_next_playlist_video) === 1);
+      setPrefetchCount(downloadsEnabled ? Number(downloadConfig?.settings.prefetch_next_playlist_video) || 0 : 0);
       setDownloadSubtitleLanguages(subtitleLanguages);
       setPlaybackPolicy({
         ready: true,
@@ -616,7 +616,15 @@ export function useWatchPageController(audioModeRequested: boolean = false) {
   const previousPlaylistVideo = playlistIndex > 0 ? playlistVideos[playlistIndex - 1] : undefined;
   const nextPlaylistPath = nextPlaylistVideo ? `/watch/${nextPlaylistVideo.videoId}/playlist/${playlistId}${playlistSortSearch(playlistSort)}` : null;
   const previousPlaylistPath = previousPlaylistVideo ? `/watch/${previousPlaylistVideo.videoId}/playlist/${playlistId}${playlistSortSearch(playlistSort)}` : null;
-  usePlaylistDownloadPrefetch({ enabled: prefetchNextPlaylistVideo, playlistId, routeNextVideoId: nextPlaylistVideo?.videoId, queue: playbackQueue, queueNextVideoId: prefetchedQueueVideo?.video_id });
+  usePlaylistDownloadPrefetch({
+    // The direction is only known once settings have loaded.
+    count: settings ? prefetchCount : 0,
+    currentVideoId: id,
+    direction: queueDirection,
+    playlistId,
+    routeUpcomingIds: playlistIndex >= 0 ? playlistVideos.slice(playlistIndex + 1, playlistIndex + 1 + prefetchCount).map((video) => video.videoId) : [],
+    queue: playbackQueue,
+  });
 
   useEffect(() => {
     const container = playlistItemsRef.current;

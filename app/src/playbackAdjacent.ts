@@ -36,6 +36,14 @@ export function adjacentFromPlaybackOrder(ids: readonly string[], currentVideoId
   return adjacentFromOrder(ids, currentVideoId, direction);
 }
 
+/** The next videos in viewing order, nearest first, following the same direction as autoplay. */
+export function upcomingFromPlaybackOrder(ids: readonly string[], currentVideoId: string, kind: OrderedPlaybackKind, direction: PlaybackDirection, limit: number): string[] {
+  const index = ids.indexOf(currentVideoId);
+  if (index < 0) return [];
+  const forward = direction === "newest" || kind === "user-playlist" || kind === "channel-playlist" || kind === "session";
+  return forward ? ids.slice(index + 1, index + 1 + limit) : ids.slice(Math.max(0, index - limit), index).reverse();
+}
+
 async function feedAdjacent(userId: number, currentVideoId: string, context: Extract<PlaybackContext, { kind: "feed" }>, direction: PlaybackDirection) {
   const sortColumn = feedSortSql(context.sort);
   const anchor = await database.prepare("SELECT video_id, published_at, created_at FROM videos WHERE video_id = ?").get(currentVideoId) as { video_id: string; published_at: string | null; created_at: string } | null;
@@ -120,6 +128,10 @@ async function orderedVideoIds(userId: number, context: Exclude<PlaybackContext,
   const due = context.dueOnly ? "AND (uv.show_from IS NULL OR uv.show_from <= datetime('now'))" : "";
   const rows = await database.prepare(`SELECT v.video_id,uv.bucket,uv.show_from,uv.queued_at,v.duration,v.title,COALESCE(c.custom_title,c.title) channel_title FROM user_videos uv JOIN videos v ON v.video_id=uv.video_id JOIN channels c ON c.channel_id=v.channel_id WHERE uv.user_id=? AND uv.status='queued' AND COALESCE(uv.watched,0)=0 AND ${shortsUiVisibilitySql(userId)} ${due} ORDER BY uv.queued_at DESC,v.video_id DESC`).all(userId) as WatchlistRow[];
   return watchlistOrder(rows, context.sort, localeForLanguage(getUserSetting(userId, "language")));
+}
+
+export async function resolveUpcomingPlaybackVideoIds(userId: number, currentVideoId: string, context: Exclude<PlaybackContext, { kind: "feed" }>, direction: PlaybackDirection, limit: number): Promise<string[]> {
+  return upcomingFromPlaybackOrder(await orderedVideoIds(userId, context), currentVideoId, context.kind, direction, limit);
 }
 
 export async function resolveAdjacentPlaybackVideoId(userId: number, currentVideoId: string, context: PlaybackContext, direction: PlaybackDirection, relative: "next" | "previous" = "next"): Promise<string | null> {

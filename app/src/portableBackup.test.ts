@@ -539,7 +539,7 @@ describe("portable backup classification and restore", () => {
     const entries = backup.readPortableZip(zip);
     const manifest = JSON.parse(decoder.decode(entries.get("manifest.json")!));
     const section = manifest.sections.find((item: any) => item.id === "profile.downloads");
-    expect(section.schemaVersion).toBe(5);
+    expect(section.schemaVersion).toBe(6);
     expect(JSON.parse(decoder.decode(entries.get(section.path)!)).settings.keep_downloads).toBe(1);
     expect(JSON.parse(decoder.decode(entries.get(section.path)!)).settings.default_player).toBe("direct");
 
@@ -605,7 +605,7 @@ describe("portable backup classification and restore", () => {
     db.prepare("INSERT INTO notification_delivery(user_id,provider,enabled,targets) VALUES(1,'apprise',1,'tgram://secret-token/4242')").run();
     db.prepare("INSERT INTO channel_playlists(playlist_id,channel_id,title,thumbnail) VALUES('PLportable','UCportable','Portable followed playlist','')").run();
     db.prepare("INSERT INTO user_followed_playlists(user_id,playlist_id,offline_policy,download_quality) VALUES(1,'PLportable','keep','720')").run();
-    db.prepare("INSERT INTO download_settings(user_id,key,value) VALUES(1,'enabled','1'),(1,'compatible_format','1'),(1,'download_live_archives','1'),(1,'prefetch_next_playlist_video','1'),(1,'download_schedule_enabled','1'),(1,'download_schedule_days','1,3,5'),(1,'download_schedule_start','23:00'),(1,'download_schedule_end','07:00') ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value").run();
+    db.prepare("INSERT INTO download_settings(user_id,key,value) VALUES(1,'enabled','1'),(1,'compatible_format','1'),(1,'download_live_archives','1'),(1,'prefetch_next_playlist_video','3'),(1,'download_schedule_enabled','1'),(1,'download_schedule_days','1,3,5'),(1,'download_schedule_start','23:00'),(1,'download_schedule_end','07:00') ON CONFLICT(user_id,key) DO UPDATE SET value=excluded.value").run();
     await setSetting("downloads_output_template", "portable/{id}");
     setSetting("profile_admin_only_areas", '["channels","plugins"]');
     setSetting("timezone", "Europe/London");
@@ -786,7 +786,7 @@ describe("portable backup classification and restore", () => {
     expect([...backup.readPortableZip(zip).values()].map((bytes) => decoder.decode(bytes)).join("\n")).not.toContain("apprise-secret");
     expect((db.prepare("SELECT value FROM download_settings WHERE user_id=1 AND key='compatible_format'").get() as { value: string }).value).toBe("1");
     expect((db.prepare("SELECT value FROM download_settings WHERE user_id=1 AND key='download_live_archives'").get() as { value: string }).value).toBe("1");
-    expect((db.prepare("SELECT value FROM download_settings WHERE user_id=1 AND key='prefetch_next_playlist_video'").get() as { value: string }).value).toBe("1");
+    expect((db.prepare("SELECT value FROM download_settings WHERE user_id=1 AND key='prefetch_next_playlist_video'").get() as { value: string }).value).toBe("3");
     expect(db.prepare("SELECT key,value FROM download_settings WHERE user_id=1 AND key IN ('download_schedule_days','download_schedule_enabled','download_schedule_end','download_schedule_start') ORDER BY key").all()).toEqual([
       { key: "download_schedule_days", value: "1,3,5" },
       { key: "download_schedule_enabled", value: "1" },

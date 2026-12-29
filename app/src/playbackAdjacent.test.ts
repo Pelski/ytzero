@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { adjacentFromOrder, adjacentFromPlaybackOrder, nextFromOrder, watchlistOrder } from "./playbackAdjacent";
+import { adjacentFromOrder, adjacentFromPlaybackOrder, nextFromOrder, upcomingFromPlaybackOrder, watchlistOrder } from "./playbackAdjacent";
 import { LOCALE_TAGS } from "../../shared/uiLanguages";
 
 describe("playback context adjacency", () => {
@@ -23,6 +23,16 @@ describe("playback context adjacency", () => {
     }
     expect(adjacentFromPlaybackOrder(["a", "b", "c"], "b", "session", "newest", "previous")).toBe("a");
     expect(adjacentFromPlaybackOrder(["a", "b", "c"], "b", "history", "oldest")).toBe("a");
+  });
+
+  test("lists upcoming videos nearest first in the autoplay direction", () => {
+    const ids = ["a", "b", "c", "d", "e"];
+    expect(upcomingFromPlaybackOrder(ids, "b", "user-playlist", "oldest", 2)).toEqual(["c", "d"]);
+    expect(upcomingFromPlaybackOrder(ids, "d", "channel-playlist", "newest", 5)).toEqual(["e"]);
+    expect(upcomingFromPlaybackOrder(ids, "b", "watchlist", "newest", 2)).toEqual(["c", "d"]);
+    expect(upcomingFromPlaybackOrder(ids, "d", "watchlist", "oldest", 2)).toEqual(["c", "b"]);
+    expect(upcomingFromPlaybackOrder(ids, "b", "watchlist", "oldest", 5)).toEqual(["a"]);
+    expect(upcomingFromPlaybackOrder(ids, "missing", "watchlist", "newest", 2)).toEqual([]);
   });
 
   test("recreates the sectioned Watch later order without snapshots", () => {

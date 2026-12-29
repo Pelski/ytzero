@@ -1,7 +1,8 @@
 import type { Context, Hono } from "hono";
 import { database } from "../database";
 import { parsePlaybackContext, playbackContextBelongsToUser } from "../playbackContext";
-import { resolveAdjacentPlaybackVideoId } from "../playbackAdjacent";
+import { DOWNLOAD_PREFETCH_MAX } from "../downloadSettings";
+import { resolveAdjacentPlaybackVideoId, resolveUpcomingPlaybackVideoIds } from "../playbackAdjacent";
 import { videoExistsStmt } from "../videoRoutesSupport";
 
 type ApiEnvironment = { Variables: { userId: number; sessionAdmin?: boolean; profileAdmin?: boolean } };
@@ -38,5 +39,17 @@ export function registerPlaybackRoutes(api: Api, currentUserId: (context: ApiCon
     const direction = body.direction === "oldest" ? "oldest" : "newest";
     const relative = body.relative === "previous" ? "previous" : "next";
     return c.json({ video_id: await resolveAdjacentPlaybackVideoId(uid, body.video_id, context, direction, relative) });
+  });
+
+  api.post("/playback/upcoming", async (c) => {
+    const uid = currentUserId(c);
+    const body = await c.req.json<Record<string, unknown>>().catch((): Record<string, unknown> => ({}));
+    const context = parsePlaybackContext(body.context);
+    const limit = Number(body.limit);
+    if (typeof body.video_id !== "string" || !context || context.kind === "feed" || !Number.isInteger(limit) || limit < 1 || limit > DOWNLOAD_PREFETCH_MAX) {
+      return c.json({ error: "invalid upcoming request" }, 400);
+    }
+    if (!await contextOwnedBy(context, uid)) return c.json({ video_ids: [] });
+    return c.json({ video_ids: await resolveUpcomingPlaybackVideoIds(uid, body.video_id, context, body.direction === "oldest" ? "oldest" : "newest", limit) });
   });
 }

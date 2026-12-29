@@ -642,10 +642,12 @@ contains no token, digest, signing key or label.
   configuration and defaults to disabled. When enabled, completed stream
   archives may be selected by Watch later and automatic download rules;
   active and upcoming streams remain ineligible.
-  The per-profile **Pre-download the next playlist video** preference is
-  portable configuration in `profile.downloads` schema v3 and defaults to
-  disabled. While watching either a personal playlist or a YouTube playlist,
-  it queues only the immediately following video; it does not persist the
+  The per-profile **Pre-download upcoming videos** count
+  (`prefetch_next_playlist_video`, 0–10) is portable configuration in
+  `profile.downloads` and defaults to 0 (disabled). Schemas v3–v5 stored an
+  on/off value; their `0` and `1` restore as "off" and "one video". Schema v6
+  allows larger counts. While watching a personal playlist, a YouTube playlist,
+  or Watch later, it queues that many following videos; it does not persist the
   playback queue or export download queue membership.
   The downloads domain section includes the per-profile older-device
   compatibility preference as portable configuration. It affects only future
