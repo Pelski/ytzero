@@ -541,11 +541,12 @@ export const api = {
     http<{ playlist: UserPlaylist }>("/playlists", { method: "POST", body: JSON.stringify(p) }),
   createUserPlaylistFromSessionQueue: (p: { name: string; icon?: string; video_ids: string[] }) =>
     http<{ playlist: UserPlaylist }>("/playlists/from-session-queue", { method: "POST", body: JSON.stringify(p) }),
-  updateUserPlaylist: (id: number, p: Partial<Pick<UserPlaylist, "name" | "icon" | "sort_order" | "offline_policy" | "download_quality">>) =>
+  updateUserPlaylist: (id: number, p: Partial<Pick<UserPlaylist, "name" | "icon" | "sort_order" | "offline_policy" | "download_quality" | "video_sort">>) =>
     http<{ playlist: UserPlaylist }>(`/playlists/${id}`, { method: "PUT", body: JSON.stringify(p) }),
   deleteUserPlaylist: (id: number) => http(`/playlists/${id}`, { method: "DELETE" }),
-  userPlaylist: (id: number, sort: UserPlaylistSort = "added-newest") => http<{ playlist: UserPlaylist; videos: Video[] }>(`/playlists/${id}?sort=${encodeURIComponent(sort)}`),
-  downloadUserPlaylist: (id: number, sort: UserPlaylistSort = "added-newest") => http<PlaylistDownloadResult>(`/playlists/${id}/download?sort=${encodeURIComponent(sort)}`, { method: "POST", body: "{}" }),
+  /** Without `sort` the playlist's saved order applies. */
+  userPlaylist: (id: number, sort?: UserPlaylistSort) => http<{ playlist: UserPlaylist; videos: Video[]; sort: UserPlaylistSort }>(`/playlists/${id}${sort ? `?sort=${encodeURIComponent(sort)}` : ""}`),
+  downloadUserPlaylist: (id: number, sort: UserPlaylistSort) => http<PlaylistDownloadResult>(`/playlists/${id}/download?sort=${encodeURIComponent(sort)}`, { method: "POST", body: "{}" }),
   addVideoToUserPlaylist: (id: number, video_id: string) =>
     http(`/playlists/${id}/videos`, { method: "POST", body: JSON.stringify({ video_id }) }),
   removeVideoFromUserPlaylist: (id: number, videoId: string) =>

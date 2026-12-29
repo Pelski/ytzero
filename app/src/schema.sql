@@ -215,7 +215,9 @@ CREATE TABLE IF NOT EXISTS user_playlists (
   -- none | download | keep. `keep` adds playlist-owned cleanup protection.
   offline_policy TEXT NOT NULL DEFAULT 'none' CHECK (offline_policy IN ('none', 'download', 'keep')),
   -- NULL inherits the profile's default download quality.
-  download_quality TEXT CHECK (download_quality IS NULL OR download_quality IN ('best', '1440', '1080', '720', '480'))
+  download_quality TEXT CHECK (download_quality IS NULL OR download_quality IN ('best', '1440', '1080', '720', '480')),
+  -- NULL until the owner picks an order.
+  video_sort TEXT CHECK (video_sort IS NULL OR video_sort IN ('playlist-order', 'oldest', 'newest', 'title-asc', 'title-desc', 'added-oldest', 'added-newest'))
 );
 
 CREATE TABLE IF NOT EXISTS user_playlist_videos (

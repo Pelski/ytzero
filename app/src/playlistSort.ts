@@ -9,10 +9,12 @@ export function normalizePlaylistSort(value: unknown): PlaylistSort {
     : "oldest";
 }
 
+export function isUserPlaylistSort(value: unknown): value is UserPlaylistSort {
+  return typeof value === "string" && (USER_PLAYLIST_SORTS as readonly string[]).includes(value);
+}
+
 export function normalizeUserPlaylistSort(value: unknown): UserPlaylistSort {
-  return typeof value === "string" && (USER_PLAYLIST_SORTS as readonly string[]).includes(value)
-    ? value as UserPlaylistSort
-    : "added-newest";
+  return isUserPlaylistSort(value) ? value : "added-newest";
 }
 
 export function sortPlaylistItems<T>(

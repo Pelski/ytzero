@@ -61,11 +61,11 @@ export default function SidebarPlaylists({ onPlay }: { onPlay: PlayVideo }) {
     setPlayError(false);
     try {
       // Only fetch when pressed; the sidebar's list endpoint contains counts, not videos.
-      const { videos } = await api.userPlaylist(playlist.id, "playlist-order");
+      const { videos, sort } = await api.userPlaylist(playlist.id, playlist.video_sort ?? "playlist-order");
       const video = playlistContinueTarget(videos) ?? videos[0];
       if (!video) return;
       rememberProfileAudioMode(rememberedProfileId(), audioOnly);
-      onPlay(video, { version: 1, kind: "user-playlist", playlistUuid: playlist.portable_uuid, sort: "playlist-order" });
+      onPlay(video, { version: 1, kind: "user-playlist", playlistUuid: playlist.portable_uuid, sort });
     } catch {
       setPlayError(true);
     } finally {

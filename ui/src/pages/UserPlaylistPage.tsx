@@ -43,7 +43,8 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const sort = normalizeUserPlaylistSort(searchParams.get("sort"));
+  const requestedSort = searchParams.has("sort") ? normalizeUserPlaylistSort(searchParams.get("sort")) : undefined;
+  const [sort, setSort] = useState<UserPlaylistSort>("added-newest");
   const playlistId = Number(id);
   const [playlist, setPlaylist] = useState<UserPlaylist | null>(null);
   useDocumentTitle(playlist?.name);
@@ -62,14 +63,18 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
   const [sortSaving, setSortSaving] = useState(false);
   const [sortFeedback, setSortFeedback] = useState("");
   const dragCleanup = useRef<(() => void) | null>(null);
+  const generation = useRef(0);
 
   useEffect(() => () => dragCleanup.current?.(), [playlistId]);
 
   const load = useCallback(async () => {
     if (!playlistId) return;
+    const request = ++generation.current;
     setLoading(true);
     try {
-      const r = await api.userPlaylist(playlistId, sort);
+      const r = await api.userPlaylist(playlistId, requestedSort);
+      if (request !== generation.current) return;
+      setSort(r.sort);
       setPlaylist(r.playlist);
       setVideos(r.videos);
       setName(r.playlist.name);
@@ -77,13 +82,31 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
     } catch (error) {
       console.error(error);
     } finally {
-      setLoading(false);
+      if (request === generation.current) setLoading(false);
     }
-  }, [playlistId, sort]);
+  }, [playlistId, requestedSort]);
 
   useEffect(() => {
-    load();
+    void load();
+    return () => { generation.current++; };
   }, [load]);
+
+  const changeSort = async (next: UserPlaylistSort) => {
+    if (!playlist || sortSaving) return;
+    setSortSaving(true);
+    setSortFeedback("");
+    try {
+      await api.updateUserPlaylist(playlist.id, { video_sort: next });
+      emit("playlists-changed");
+      // A linked ?sort= only overrides one visit; a new choice belongs to the playlist.
+      if (requestedSort !== undefined) setSearchParams((params) => { const updated = new URLSearchParams(params); updated.delete("sort"); return updated; }, { replace: true });
+      else await load();
+    } catch {
+      setSortFeedback(t("playlistSortSaveFailed"));
+    } finally {
+      setSortSaving(false);
+    }
+  };
 
   const persistOrder = async (ordered: Video[]) => {
     setSortSaving(true);
@@ -253,7 +276,8 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
       {sortOptions.map((option) => <HeaderSettingsOption
         key={option.value}
         selected={sort === option.value}
-        onClick={() => setSearchParams({ sort: option.value }, { replace: true })}
+        disabled={sortSaving}
+        onClick={() => void changeSort(option.value)}
       >
         {option.label}
       </HeaderSettingsOption>)}
@@ -303,8 +327,10 @@ export default function UserPlaylistPage({ onPlay }: { onPlay: PlayVideo }) {
       {downloadMenuItem}
       {!editing && <MenuItem icon={<Edit3 />} onClick={() => {
         setActionsOpen(false);
-        setLoading(true);
-        setSearchParams((params) => { const next = new URLSearchParams(params); next.set("sort", "playlist-order"); return next; }, { replace: true });
+        if (sort !== "playlist-order") {
+          setLoading(true);
+          setSearchParams((params) => { const next = new URLSearchParams(params); next.set("sort", "playlist-order"); return next; }, { replace: true });
+        }
         setEditing(true);
       }}>{t("edit")}</MenuItem>}
       {(downloadMenuItem !== null || !editing) && <MenuSeparator />}

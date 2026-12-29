@@ -1,4 +1,4 @@
-import type { PlaylistSort } from "./playlistSort";
+import type { PlaylistSort, UserPlaylistSort } from "./playlistSort";
 import type { I18nKey } from "./i18n";
 import type { EmojiSkinTone } from "./emojiSkinTone";
 import type { PlaybackQueueContext } from "./playbackQueue";
@@ -257,6 +257,8 @@ export interface UserPlaylist {
   video_count: number;
   offline_policy: "none" | "download" | "keep";
   download_quality: DownloadQuality | null;
+  /** null until the owner picks an order. */
+  video_sort: UserPlaylistSort | null;
   has_video?: 0 | 1;
 }
 

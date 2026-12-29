@@ -40,6 +40,7 @@ for (const stmt of [
   try { db.exec(stmt); } catch {}
 }
 try { db.exec("ALTER TABLE user_playlists ADD COLUMN download_quality TEXT CHECK (download_quality IS NULL OR download_quality IN ('best', '1440', '1080', '720', '480'))"); } catch {}
+try { db.exec("ALTER TABLE user_playlists ADD COLUMN video_sort TEXT CHECK (video_sort IS NULL OR video_sort IN ('playlist-order', 'oldest', 'newest', 'title-asc', 'title-desc', 'added-oldest', 'added-newest'))"); } catch {}
 
 try { db.exec("ALTER TABLE scheduling_event_log ADD COLUMN source TEXT NOT NULL DEFAULT 'manual'"); } catch {}
 

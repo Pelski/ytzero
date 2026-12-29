@@ -18,6 +18,7 @@ import { parseManualRefreshSchedule } from "./channelRefreshSchedule";
 import { listDownloadRules } from "./downloadRules";
 import { normalizeSocialReaction } from "./social";
 import { optimizeProfileAvatar, optimizedProfileAvatarToken, removeStoredProfileAvatar } from "./profileAvatars";
+import { isUserPlaylistSort } from "./playlistSort";
 import { DOWNLOAD_INSTANCE_BACKUP_SCHEMA_VERSION, DOWNLOAD_PROFILE_BACKUP_SCHEMA_VERSION, exportDownloadInstanceSettings, exportDownloadPreferences, restoreDownloadInstanceSettings, restoreDownloadPreferences } from "./downloadBackup";
 import { normalizeVideoCardSetting } from "./videoCardActions";
 import { normalizeKeyboardShortcutSetting } from "./keyboardShortcutSettings";
@@ -73,7 +74,7 @@ export const BACKUP_SECTIONS: readonly BackupSectionDefinition[] = [
   { id: "profile.followed-playlists", schemaVersion: 4, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "instance.channels"], category: "organization", path: profilePath("followed-playlists.jsonl") },
   { id: "profile.tags", schemaVersion: 2, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "library.referenced-videos"], category: "organization", path: profilePath("tags.jsonl") },
   { id: "profile.rules", schemaVersion: 1, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "profile.tags"], category: "organization", path: profilePath("rules.jsonl") },
-  { id: "profile.playlists", schemaVersion: 4, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "library.referenced-videos"], category: "organization", path: profilePath("playlists.jsonl") },
+  { id: "profile.playlists", schemaVersion: 5, scope: "profile", sensitivity: "normal", dependencies: ["profiles.index", "library.referenced-videos"], category: "organization", path: profilePath("playlists.jsonl") },
   { id: "profile.video-state", schemaVersion: 2, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "profile.tags", "profile.playlists", "library.referenced-videos"], category: "personal", path: profilePath("video-state.jsonl") },
   { id: "profile.history", schemaVersion: 1, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "personal", path: profilePath("history.jsonl") },
   { id: "profile.bookmarks", schemaVersion: 1, scope: "profile", sensitivity: "personal", dependencies: ["profiles.index", "library.referenced-videos"], category: "personal", path: profilePath("bookmarks.jsonl") },
@@ -272,7 +273,7 @@ async function sectionData(id: string, profile: any | null, referenced: Set<stri
       ...(await database.prepare("SELECT r.pattern, r.match_type, r.field, t.portable_uuid AS tag_uuid FROM auto_tag_rules r JOIN tags t ON t.id=r.tag_id WHERE r.user_id=?").all(uid) as any[]).map((r) => ({ type: "auto-tag", ...r })),
       ...(await database.prepare("SELECT pattern, match_type, field, action, channel_id FROM filter_rules WHERE user_id=? AND (channel_id IS NULL OR channel_id NOT LIKE 'local:%')").all(uid) as any[]).map((r) => ({ type: "filter", ...r })),
     ];
-    case "profile.playlists": return Promise.all((await database.prepare("SELECT id, portable_uuid, name, icon, sort_order, created_at, offline_policy, download_quality FROM user_playlists WHERE user_id=?").all(uid) as any[]).map(async (playlist) => ({ uuid: playlist.portable_uuid, name: playlist.name, icon: playlist.icon, order: playlist.sort_order, createdAt: playlist.created_at, offlinePolicy: playlist.offline_policy, downloadQuality: playlist.download_quality, videos: (await database.prepare("SELECT video_id, added_at, position FROM user_playlist_videos WHERE playlist_id=? AND video_id NOT LIKE 'local:%' ORDER BY position, video_id").all(playlist.id) as any[]), rules: await database.prepare("SELECT pattern, match_type, field FROM user_playlist_rules WHERE playlist_id=?").all(playlist.id) })));
+    case "profile.playlists": return Promise.all((await database.prepare("SELECT id, portable_uuid, name, icon, sort_order, created_at, offline_policy, download_quality, video_sort FROM user_playlists WHERE user_id=?").all(uid) as any[]).map(async (playlist) => ({ uuid: playlist.portable_uuid, name: playlist.name, icon: playlist.icon, order: playlist.sort_order, createdAt: playlist.created_at, offlinePolicy: playlist.offline_policy, downloadQuality: playlist.download_quality, videoSort: playlist.video_sort, videos: (await database.prepare("SELECT video_id, added_at, position FROM user_playlist_videos WHERE playlist_id=? AND video_id NOT LIKE 'local:%' ORDER BY position, video_id").all(playlist.id) as any[]), rules: await database.prepare("SELECT pattern, match_type, field FROM user_playlist_rules WHERE playlist_id=?").all(playlist.id) })));
     case "profile.video-state": return Promise.all((await database.prepare("SELECT video_id, status, bucket, queued_at, show_from, watch_position, watch_duration, watched, liked, playback_context_json FROM user_videos WHERE user_id=? AND video_id NOT LIKE 'local:%'").all(uid) as any[]).map(async ({ playback_context_json, ...row }) => ({ ...row, playbackContext: await exportPlaybackContext(uid, playback_context_json) })));
     case "profile.history": return await database.prepare("SELECT video_id, watched_at FROM history WHERE user_id=? AND video_id NOT LIKE 'local:%' ORDER BY watched_at").all(uid);
     case "profile.bookmarks": return await database.prepare("SELECT portable_uuid AS uuid, video_id, position_seconds, description, created_at, updated_at FROM bookmarks WHERE user_id=? AND video_id NOT LIKE 'local:%' ORDER BY updated_at, id").all(uid);
@@ -568,14 +569,17 @@ export async function commitPortableRestore(adminId: number, id: string, revisio
           }
           for (const row of get("profile.playlists") ?? []) {
             let playlistId=await mappedObject(state.manifest.sourceInstallationId,"playlist",row.uuid)??(await database.prepare("SELECT id FROM user_playlists WHERE portable_uuid=?").get(row.uuid) as any)?.id;
-            const existing = playlistId ? await database.prepare("SELECT offline_policy, download_quality FROM user_playlists WHERE id=? AND user_id=?")
-              .get(playlistId,uid) as { offline_policy: string; download_quality: DownloadQuality | null } | null : null;
+            const existing = playlistId ? await database.prepare("SELECT offline_policy, download_quality, video_sort FROM user_playlists WHERE id=? AND user_id=?")
+              .get(playlistId,uid) as { offline_policy: string; download_quality: DownloadQuality | null; video_sort: string | null } | null : null;
             const offlinePolicy=["none","download","keep"].includes(row.offlinePolicy)?row.offlinePolicy:(existing?.offline_policy??"none");
             const downloadQuality = Object.hasOwn(row, "downloadQuality")
               ? (isDownloadQuality(row.downloadQuality) ? row.downloadQuality : null)
               : (existing?.download_quality ?? null);
-            if (!playlistId) playlistId=Number((await database.prepare("INSERT INTO user_playlists(name,icon,sort_order,created_at,user_id,portable_uuid,offline_policy,download_quality) VALUES(?,?,?,?,?,?,?,?) RETURNING id").run(row.name,row.icon??"ListMusic",row.order??0,row.createdAt??new Date().toISOString(),uid,row.uuid,offlinePolicy,downloadQuality)).lastInsertRowid);
-            else await database.prepare("UPDATE user_playlists SET name=?,icon=?,sort_order=?,offline_policy=?,download_quality=? WHERE id=? AND user_id=?").run(row.name,row.icon,row.order,offlinePolicy,downloadQuality,playlistId,uid);
+            const videoSort = Object.hasOwn(row, "videoSort")
+              ? (isUserPlaylistSort(row.videoSort) ? row.videoSort : null)
+              : (existing?.video_sort ?? null);
+            if (!playlistId) playlistId=Number((await database.prepare("INSERT INTO user_playlists(name,icon,sort_order,created_at,user_id,portable_uuid,offline_policy,download_quality,video_sort) VALUES(?,?,?,?,?,?,?,?,?) RETURNING id").run(row.name,row.icon??"ListMusic",row.order??0,row.createdAt??new Date().toISOString(),uid,row.uuid,offlinePolicy,downloadQuality,videoSort)).lastInsertRowid);
+            else await database.prepare("UPDATE user_playlists SET name=?,icon=?,sort_order=?,offline_policy=?,download_quality=?,video_sort=? WHERE id=? AND user_id=?").run(row.name,row.icon,row.order,offlinePolicy,downloadQuality,videoSort,playlistId,uid);
             await saveMapping(state.manifest.sourceInstallationId,"playlist",row.uuid,playlistId);
             for (const [videoIndex,video] of (row.videos??[]).entries()) if (typeof video.video_id === "string" && !video.video_id.startsWith("local:") && await database.prepare("SELECT 1 FROM videos WHERE video_id=?").get(video.video_id)) await database.prepare("INSERT OR IGNORE INTO user_playlist_videos(playlist_id,video_id,added_at,position) VALUES(?,?,?,?)").run(playlistId,video.video_id,video.added_at??new Date().toISOString(),video.position??videoIndex);
             for (const rule of row.rules??[]) if (!await database.prepare("SELECT 1 FROM user_playlist_rules WHERE playlist_id=? AND lower(pattern)=lower(?) AND match_type=? AND field=?").get(playlistId,rule.pattern,rule.match_type,rule.field)) await database.prepare("INSERT INTO user_playlist_rules(playlist_id,pattern,match_type,field) VALUES(?,?,?,?)").run(playlistId,rule.pattern,rule.match_type,rule.field);

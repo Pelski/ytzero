@@ -62,6 +62,7 @@ describe("cross-database schema migrations", () => {
     const playlistColumns = await database.prepare('PRAGMA table_info("user_playlists")').all<{ name: string }>();
     expect(playlistColumns.some((column) => column.name === "offline_policy")).toBe(true);
     expect(playlistColumns.some((column) => column.name === "download_quality")).toBe(true);
+    expect(playlistColumns.some((column) => column.name === "video_sort")).toBe(true);
     const followedPlaylistColumns = await database.prepare('PRAGMA table_info("user_followed_playlists")').all<{ name: string }>();
     expect(followedPlaylistColumns.some((column) => column.name === "video_sort")).toBe(true);
     await database.prepare("INSERT INTO user_followed_playlists(user_id,playlist_id) VALUES(1,'legacy')").run();

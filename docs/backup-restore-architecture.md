@@ -587,6 +587,10 @@ contains no token, digest, signing key or label.
 - The equivalent followed-playlist download-quality override is portable
   configuration in `profile.followed-playlists` schema v3, with the same
   inheritance and old-backup merge behavior as personal playlists.
+- `user_playlists.video_sort` is portable configuration in `profile.playlists`
+  schema v5 (`videoSort`). `null` means the owner never picked an order. Older
+  archives keep an existing target playlist's order during merge and leave new
+  or replaced playlists without one.
 - `user_followed_playlists.video_sort` is portable per-profile configuration owned
   by `profile.followed-playlists` schema v4. Web and TV use this preference for
   browsing and playback; explicit sort query parameters override only a request.

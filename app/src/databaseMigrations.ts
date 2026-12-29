@@ -684,6 +684,23 @@ export const DATABASE_MIGRATIONS: readonly DatabaseMigration[] = [
       { kind: "sql", statement: "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_oidc_identity ON users(oidc_issuer, oidc_sub)" },
     ],
   },
+  {
+    version: 125,
+    name: "user-playlist-video-sort",
+    schemaHashes: {
+      "app/src/schema.sql": "2040c6d1cbdb7379f0835094db316ca27ce14e8beaf2a6dd6d8a611b6c414379",
+      "app/src/channelPostsSchema.sql": "70a7df33bf373524cf6cd0687e46d7987a7cd90a2619fd9586d12d6f940d45a5",
+      "app/src/tubeArchivistSchema.sql": "31e77b7af023276f38d1075b0a5a2197fef150513f010b90bab5909971871056",
+      "app/src/localChannelsSchema.sql": "438e6509240f34971d68c43ff8981b9338ef4e8c10ebd35727104d27a001fa4b",
+      "app/src/invidiousSchema.sql": "1517520947654fdd48b5458535a706ed2ad15f786ac00d4aba6d4ef89e6183df",
+    },
+    sqlite: [
+      { kind: "add-column", table: "user_playlists", column: "video_sort", definition: "TEXT CHECK (video_sort IS NULL OR video_sort IN ('playlist-order', 'oldest', 'newest', 'title-asc', 'title-desc', 'added-oldest', 'added-newest'))" },
+    ],
+    postgres: [
+      { kind: "add-column", table: "user_playlists", column: "video_sort", definition: "TEXT CHECK (video_sort IS NULL OR video_sort IN ('playlist-order', 'oldest', 'newest', 'title-asc', 'title-desc', 'added-oldest', 'added-newest'))" },
+    ],
+  },
 ];
 
 function quoteIdentifier(identifier: string): string {
