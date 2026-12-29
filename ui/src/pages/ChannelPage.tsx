@@ -23,6 +23,7 @@ import ChannelRefreshScheduleDialog from "../components/ChannelRefreshScheduleDi
 import { markYouTubeUrl } from "../youtubeUrl";
 import { isChannelSyncRateLimitMessage } from "../channelSync";
 import { useChannelSyncActivity } from "../useChannelSyncActivity";
+import { useNewTagColor } from "../newTagColor";
 import ChannelPosts from "../components/ChannelPosts";
 import NotificationSourceMenu from "../components/NotificationSourceMenu";
 import type { NotificationSourceMode } from "../components/NotificationSourceSelect";
@@ -97,7 +98,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
   const [searchVideos, setSearchVideos] = useState<Video[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState("#3ea6ff");
+  const { color: newTagColor, setColor: setNewTagColor, reset: resetNewTagColor } = useNewTagColor(allTags);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -404,6 +405,7 @@ export default function ChannelPage({ onPlay, shortsEnabled, channelOpenSync }: 
     setChannelTags((prev) => [...prev, r.tag]);
     emit("tags-changed");
     setNewTagName("");
+    resetNewTagColor();
     setTagMenuOpen(false);
   };
 

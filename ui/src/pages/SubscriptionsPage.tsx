@@ -19,6 +19,7 @@ import EmptyArt from "../components/illustrations/EmptyArt";
 import { emit, emitToast } from "../events";
 import { channelCanSync, isChannelSyncRateLimitMessage } from "../channelSync";
 import { useChannelSyncActivity } from "../useChannelSyncActivity";
+import { useNewTagColor } from "../newTagColor";
 
 type SubscriptionSort = "name-asc" | "name-desc" | "latest-video" | "subscribed-recent" | "subscribers-desc" | "videos-desc";
 const SYNC_SUMMARY_AUTO_DISMISS_MS = 8_000;
@@ -94,7 +95,7 @@ function ChannelTagPicker({ channel, tags, onApply, onTagCreated }: { channel: C
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [newTagName, setNewTagName] = useState("");
-  const [newTagColor, setNewTagColor] = useState("#3ea6ff");
+  const { color: newTagColor, setColor: setNewTagColor, reset: resetNewTagColor } = useNewTagColor(tags);
   const [creating, setCreating] = useState(false);
 
   const createAndApplyTag = async () => {
@@ -105,6 +106,7 @@ function ChannelTagPicker({ channel, tags, onApply, onTagCreated }: { channel: C
       const next = channel.tags.some((tag) => tag.id === response.tag.id) ? channel.tags : [...channel.tags, response.tag];
       onTagCreated(response.tag);
       setNewTagName("");
+      resetNewTagColor();
       setOpen(false);
       onApply(next);
       emit("tags-changed");
@@ -211,7 +213,7 @@ export default function SubscriptionsPage({ isAdmin }: { isAdmin: boolean }) {
   const [bulkTagMenuOpen, setBulkTagMenuOpen] = useState(false);
   const [bulkPending, setBulkPending] = useState(false);
   const [bulkNewTagName, setBulkNewTagName] = useState("");
-  const [bulkNewTagColor, setBulkNewTagColor] = useState("#3ea6ff");
+  const { color: bulkNewTagColor, setColor: setBulkNewTagColor, reset: resetBulkNewTagColor } = useNewTagColor(tags);
   const [localChannelDialogOpen, setLocalChannelDialogOpen] = useState(false);
   const [syncDialogOpen, setSyncDialogOpen] = useState(false);
   const [syncDialogChannelIds, setSyncDialogChannelIds] = useState<string[] | undefined>();
@@ -365,6 +367,7 @@ export default function SubscriptionsPage({ isAdmin }: { isAdmin: boolean }) {
       setTags((current) => current.some((item) => item.id === tag.id) ? current : [...current, tag]);
       setBulkTagIds((current) => current.includes(tag.id) ? current : [...current, tag.id]);
       setBulkNewTagName("");
+      resetBulkNewTagColor();
       emit("tags-changed");
     } catch (error) {
       console.error(error);

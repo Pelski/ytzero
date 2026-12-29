@@ -1,14 +1,10 @@
 import { useEffect, useState, type CSSProperties, type PointerEvent } from "react";
 import { Check } from "lucide-react";
+import { COLOR_PRESETS } from "./colorPresets";
 import { FloatingPopover } from "./FloatingPopover";
 import { Input } from "./Fields";
 import { cx } from "./utils";
 import "./ColorPicker.css";
-
-const DEFAULT_COLORS = [
-  "#f2293a", "#ff6b6b", "#e84393", "#9b59b6", "#7c5cff", "#3ea6ff",
-  "#00b8d9", "#00b894", "#2ecc71", "#fdcb6e", "#e17055", "#636e72",
-];
 
 type Hsv = { h: number; s: number; v: number };
 
@@ -42,7 +38,7 @@ function hsvToHex({ h, s, v }: Hsv) {
   return `#${[r, g, b].map((channel) => Math.round((channel + m) * 255).toString(16).padStart(2, "0")).join("")}`;
 }
 
-export function ColorPicker({ value, onChange, label, colors = DEFAULT_COLORS, disabled, id, className, variant = "default" }: { value: string; onChange: (value: string) => void; label: string; colors?: readonly string[]; disabled?: boolean; id?: string; className?: string; variant?: "default" | "swatch" }) {
+export function ColorPicker({ value, onChange, label, colors = COLOR_PRESETS, disabled, id, className, variant = "default" }: { value: string; onChange: (value: string) => void; label: string; colors?: readonly string[]; disabled?: boolean; id?: string; className?: string; variant?: "default" | "swatch" }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(value);
   const [hsv, setHsv] = useState(() => hexToHsv(value));

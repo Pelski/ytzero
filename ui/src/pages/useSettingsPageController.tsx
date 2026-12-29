@@ -41,6 +41,7 @@ import { applyVideoCardSize, parseVideoCardSize, persistVideoCardSize, VIDEO_CAR
 import { Alert, Badge, Button, ButtonAnchor, ButtonLink, Chip, ColorPicker, Dialog, Divider, EmptyState, Field, FormActions, IconButton, Inline, Input, InputGroup, PageHeader, Popover, RevealList, SectionHeader, SelectMenu, SettingRow, SettingsNav, SettingsSection, Slider, Switch, Text, type SettingsNavGroup } from "../components/ui";
 import { DEFAULT_SCREENSHOT_FILENAME_TEMPLATE, parsePlayerScreenshotFormat, type PlayerScreenshotFormat } from "../playerScreenshot";
 import { formatAppDate } from "../dateTime";
+import { useNewTagColor } from "../newTagColor";
 import { mergeRemoteChangelog } from "../changelog";
 import DatabaseSettings from "../components/DatabaseSettings";
 import { queueSettingWrite, scheduleSettingWrite } from "../settingsWriteQueue";
@@ -163,7 +164,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const [renameValue, setRenameValue] = useState("");
   const [channelQuery, setChannelQuery] = useState("");
   const [tagName, setTagName] = useState("");
-  const [tagColor, setTagColor] = useState("#3ea6ff");
+  const { color: tagColor, setColor: setTagColor, reset: resetTagColor } = useNewTagColor(tags);
   const [rulePattern, setRulePattern] = useState("");
   const [ruleTag, setRuleTag] = useState<number | "">("");
   const [ruleMatch, setRuleMatch] = useState("contains");
@@ -251,7 +252,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
   const navigate = useNavigate();
   const [tagMenuChannelId, setTagMenuChannelId] = useState<string | null>(null);
   const [newChannelTagName, setNewChannelTagName] = useState("");
-  const [newChannelTagColor, setNewChannelTagColor] = useState("#3ea6ff");
+  const { color: newChannelTagColor, setColor: setNewChannelTagColor, reset: resetNewChannelTagColor } = useNewTagColor(tags);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1171,6 +1172,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     try {
       await api.addTag(tagName.trim(), tagColor);
       setTagName("");
+      resetTagColor();
       load();
       emit("tags-changed");
     } catch (e) {
@@ -1229,6 +1231,7 @@ export function useSettingsPageController({ showToast }: { showToast: (message: 
     const result = await api.addTag(newChannelTagName.trim(), newChannelTagColor);
     await api.tagChannel(channelId, result.tag.id);
     setNewChannelTagName("");
+    resetNewChannelTagColor();
     setTagMenuChannelId(null);
     load();
   };
